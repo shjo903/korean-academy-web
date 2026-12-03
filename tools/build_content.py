@@ -249,7 +249,25 @@ CURRICULUM = """window.KOR_CURRICULUM = [
 """
 
 
+def clean_quotes(v):
+    """빈칸 정답·보기의 따옴표를 걷어 낸다 — 학생이 -지 를 직접 입력할 때 타이핑이 어긋나지 않게."""
+    if isinstance(v, str):
+        return v.replace("‘", "").replace("’", "").replace("“", "").replace("”", "")
+    return v
+
+
 def main():
+    for u in UNITS:
+        for b in u.get("blanks", []):
+            b["answer"] = clean_quotes(b["answer"])
+            b["choices"] = [clean_quotes(c) for c in b.get("choices", [])]
+            b["accept"] = [clean_quotes(a) for a in b.get("accept", [])]
+        for o in u.get("ox", []):
+            f = o.get("fix")
+            if f:
+                f["answer"] = clean_quotes(f["answer"])
+                f["choices"] = [clean_quotes(c) for c in f.get("choices", [])]
+                f["accept"] = [clean_quotes(a) for a in f.get("accept", [])]
     for u in UNITS:
         for m in u.get("mc", []):
             if not m.get("recall"):
