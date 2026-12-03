@@ -1,7 +1,7 @@
 /* 게임 학습 엔진 — 화면과 분리된 순수 로직 (0.1초 짝맞추기 · 연표 순서 배틀 · 암기 빈칸 스피드 · 풍선 터트리기) */
 window.KorGames = (function () {
   var U = window.KorUtil;
-  var BEST_KEY = 'tamsa.game.best.v1';
+  var BEST_KEY = 'kor.game.best.v1';
 
   function best() {
     try { return JSON.parse(window.localStorage.getItem(BEST_KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -1422,7 +1422,7 @@ window.KorGames = (function () {
      자기 최고 기록을 app_state `rank:<단원>` 에도 올려 두고 **선생님 화면**이 전 학생 기록을
      모아 반 전체 TOP을 보여 준다(admin.js 랭킹 탭).
      ===================================================================== */
-  var RANK_KEY = 'tamsa.rank.v1';
+  var RANK_KEY = 'kor.rank.v1';
   var RANK_TOP = 20;
   function rankAll() {
     try { return JSON.parse(window.localStorage.getItem(RANK_KEY) || '{}') || {}; } catch (e) { return {}; }

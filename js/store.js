@@ -5,10 +5,10 @@
 window.KorStore = (function(){
   var U = window.KorUtil;
   var cfg = window.KOR_CONFIG || {};
-  var SESSION_KEY = 'tamsa.session.v1';
-  var QUEUE_KEY = 'tamsa.queue.v1';
-  var DEMO_KEY = 'tamsa.demo.v1';
-  var RUN_KEY = 'tamsa.run.v1';
+  var SESSION_KEY = 'kor.session.v1';
+  var QUEUE_KEY = 'kor.queue.v1';
+  var DEMO_KEY = 'kor.demo.v1';
+  var RUN_KEY = 'kor.run.v1';
 
   var client = null;
   var mode = 'demo';
@@ -553,10 +553,10 @@ window.KorStore = (function(){
      데모 모드: 같은 모양을 이 브라우저(demoDb)에 둔다.
      ====================================================================== */
   function myId(){ return session && session.student ? session.student.id : (session && session.staff ? session.staff.id : 'anon'); }
-  /* 이 앱의 app_state 키는 모두 'tamsa:' 로 시작한다 — 같은 Supabase 프로젝트를 쓰는
+  /* 이 앱의 app_state 키는 모두 'kor:' 로 시작한다 — 같은 Supabase 프로젝트를 쓰는
      수학·영어 앱의 'settings'·'review'·'attendance:...' 와 절대 겹치지 않게 한다. */
-  var STATE_PREFIX = String(cfg.STATE_PREFIX || 'tamsa:');
-  /* 'raw:' 로 시작하는 키는 접두어 없이 저장한다 — 출석은 수학·과학사회끝판왕 앱이 같은 기록을 함께 본다. */
+  var STATE_PREFIX = String(cfg.STATE_PREFIX || 'kor:');
+  /* 'raw:' 로 시작하는 키는 접두어 없이 저장한다 — 출석은 수학·국어끝판왕 앱이 같은 기록을 함께 본다. */
   function pKey(key){
     key = String(key || '');
     if (key.indexOf('raw:') === 0) return key.slice(4);
@@ -681,7 +681,7 @@ window.KorStore = (function(){
     var data = {};
     var src = (payload && payload.data) || {};
     for (var k in src) data[k] = src[k];
-    data.app = String(cfg.ALERT_APP || 'tamsa');          /* 이 앱 알림 표시(선생님 화면 필터) */
+    data.app = String(cfg.ALERT_APP || 'kor');          /* 이 앱 알림 표시(선생님 화면 필터) */
     var rec = {
       student_id: myId(), kind: String((payload && payload.kind) || 'event'),
       payload: data, created_at: new Date().toISOString()
@@ -721,7 +721,7 @@ window.KorStore = (function(){
 
   /* ---------------- 코카톡 카드 (등원 브리핑 · 하원 리포트) ----------------
      수학 앱과 같은 서버 RPC `app_post_chat_cards` 를 쓴다.
-     서버는 같은 앱(tamsa)·같은 카드 종류를 하루 한 장만 받는다. */
+     서버는 같은 앱(kor)·같은 카드 종류를 하루 한 장만 받는다. */
   function postChatCards(cards){
     var list = (cards || []).filter(function(c){ return c && c.card_type; });
     if (!list.length) return Promise.resolve({ok: true, posted: 0, skipped: true});

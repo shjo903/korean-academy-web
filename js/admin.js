@@ -1,6 +1,6 @@
 /* 선생님 화면 — 과사역 학습 현황 · 알림 · 학생별 기록
    수학 앱과 같은 Supabase 프로젝트의 staff 계정/표를 쓰되, course id 접두어(sci-/soc-/his-)와
-   알림 payload.app='tamsa' 로 이 앱의 기록만 골라 보여 준다. */
+   알림 payload.app='kor' 로 이 앱의 기록만 골라 보여 준다. */
 (function () {
   var U = window.KorUtil;
   var Store = window.KorStore;
@@ -89,7 +89,7 @@
       attempts = (list || []).filter(function (a) { return String(a.course_id || '').indexOf('sci-') === 0 || String(a.course_id || '').indexOf('soc-') === 0 || String(a.course_id || '').indexOf('his-') === 0; });
       return Store.alertsList(3);
     }).then(function (list) {
-      alerts = (list || []).filter(function (a) { return a && a.payload && a.payload.app === 'tamsa'; });
+      alerts = (list || []).filter(function (a) { return a && a.payload && a.payload.app === 'kor'; });
       return Store.staffStateAll('raw:attendance:', 2);
     }).then(function (list) {
       attend = list || [];
@@ -338,7 +338,7 @@
 
   /* ---------- 📚 진도 배정 탭 (2026-12-03) ----------
      학생 화면의 진입 → 1차 → … → 5차 → 게임/끝판왕 순서를 원장님이 정한다.
-     저장 위치는 학생 설정(tamsa:settings.assign) — 제한시간(limits)과 같이 합쳐 저장된다. */
+     저장 위치는 학생 설정(kor:settings.assign) — 제한시간(limits)과 같이 합쳐 저장된다. */
   var ASSIGN_STAGES = ['hook', 'concept', 'blank', 'ox', 'mc', 'essay', 'game'];
   function commaNum(n) {
     var s = String(Math.round(Number(n) || 0)), out = '';
@@ -447,7 +447,7 @@
     if (!n) return;
     var byUnit = {};
     (rankRows || []).forEach(function (r) {
-      var key = String(r.key || '').replace(/^tamsa:/, '');
+      var key = String(r.key || '').replace(/^kor:/, '');
       if (key.indexOf('rank:') !== 0) return;
       var uid = key.slice(5), v = r.value || {};
       if (!v || typeof v.total !== 'number') return;

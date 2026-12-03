@@ -30,7 +30,7 @@ window.KOR_CONFIG = {
   ALERT_APP: 'kor',
 
   /* 문제당 풀이 제한시간(초) — 단계/유형별 기본값.
-     선생님 화면(admin.html) '⏱ 타이머' 탭에서 반 전체 학생 설정(tamsa:settings.limits)으로
+     선생님 화면(admin.html) '⏱ 타이머' 탭에서 반 전체 학생 설정(kor:settings.limits)으로
      바꿀 수 있고, 학생 화면은 그 값을 읽어 기본값 위에 덮어쓴다.
      hook=1차 훅, blank=2차 빈칸, ox=3차 OX 판단, oxFix=3차 X 바른 답,
      mc=4차 5지선다(다시 풀기·쌍둥이 포함), essay=5차 서술형. 0이면 그 단계는 시간 제한 없음. */

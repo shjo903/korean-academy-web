@@ -76,7 +76,7 @@
   var essayDraft = '';
   var lastAct = '';             /* 마지막 채점을 만든 동작(hook·blank·ox·fix·mc·retry·twin·essay·timeout …) */
   var missKey = '';             /* 오각별 도장을 찍어 둔 문항 키 — 다음 문항으로 가면 지운다 */
-  var customLimits = null;      /* 선생님이 학생 설정에 저장한 단계별 제한시간(tamsa:settings.limits) */
+  var customLimits = null;      /* 선생님이 학생 설정에 저장한 단계별 제한시간(kor:settings.limits) */
   var qTimer = { key: '', limit: 0, left: 0, active: false, firing: false, blocked: '', spec: null, startAt: 0 };
   var qInterval = null;
   var qPaint = null;            /* 40ms 마다 0.01초까지 다시 그리는 표시 타이머(2026-12-03) */
@@ -93,9 +93,9 @@
   var preview = false;          /* 원장님·선생님 계정으로 연 미리보기 — 기록·알림·출석 저장 안 함 */
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
 
-  var ACTIVE_KEY = 'tamsa.active.v1';
+  var ACTIVE_KEY = 'kor.active.v1';
   var BUILD = 'v1203-k1';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
-  function snapKey(uid_) { return 'tamsa.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
+  function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
   /* 과목 테마 — 고른 과목 1색 계열로 화면 전체의 CSS 변수를 갈아끼운다(2026-12-03).
@@ -115,7 +115,7 @@
           if (v) root.style.setProperty(ACCENT_VARS[i][0], v);
         }
       }
-      /* 폰 브라우저 상단 띠 색도 과목 딥톤으로 — index.html 의 기본값(과학)을 바꿔 둔다 */
+      /* 폰 브라우저 상단 띠 색도 학년군 딥톤으로 — index.html 의 기본값(코랄)을 바꿔 둔다 */
       if (document.querySelector && document.querySelector('meta[name="theme-color"]')) {
         document.querySelector('meta[name="theme-color"]').setAttribute('content', s.deep || s.color || '#20594B');
       }
@@ -233,11 +233,11 @@
     Store.attendanceToday().then(function (cur) {
       if (cur && cur.in) { attendance = cur; attendanceReady = true; renderAttLine(); maybeSendBriefing(); return; }
       var at = U.addMinutes(U.nowISO(), -5);
-      Store.attendanceMark('in', at, { app: 'tamsa' }).then(function (r) {
+      Store.attendanceMark('in', at, { app: 'kor' }).then(function (r) {
         attendance = r && r.record ? r.record : { in: at };
         attendanceReady = true;
         renderAttLine();
-        Store.alertPush({ kind: 'attendance_in', data: { at: at, app: 'tamsa', text: U.timeHM(at) + ' 등원(5분 보정)' } });
+        Store.alertPush({ kind: 'attendance_in', data: { at: at, app: 'kor', text: U.timeHM(at) + ' 등원(5분 보정)' } });
         maybeSendBriefing();
       });
     });
@@ -258,10 +258,10 @@
     if (!sid) return;
     if (preview) { endPreview(); return; }
     var at = U.addMinutes(U.nowISO(), 5);
-    Store.attendanceMark('out', at, { app: 'tamsa' }).then(function () {
+    Store.attendanceMark('out', at, { app: 'kor' }).then(function () {
       if (attendance) attendance.out = at;
-      var sum = '오늘 과학사회끝판왕 학습을 마쳤습니다.';
-      Store.alertPush({ kind: 'attendance_out', data: { at: at, app: 'tamsa', text: U.timeHM(at) + ' 하원(5분 보정)', report: sum } });
+      var sum = '오늘 국어끝판왕 학습을 마쳤습니다.';
+      Store.alertPush({ kind: 'attendance_out', data: { at: at, app: 'kor', text: U.timeHM(at) + ' 하원(5분 보정)', report: sum } });
       /* 📋 코카톡 학부모 방에 오늘의 수업 리포트 */
       return sendReport();
     }).then(function () {
@@ -384,7 +384,7 @@
     var u = todayUnit();
     if (!u) return;
     var day = U.dayKey();
-    var key = 'tamsa.koka.briefing.' + s.id + '.' + day;
+    var key = 'kor.koka.briefing.' + s.id + '.' + day;
     try { if (window.localStorage.getItem(key)) return; } catch (e) {}
     var card = window.KorKokaCards.briefing({
       unit: u, subject: subjectOf(subject), attempts: todayAttemptsList(),
@@ -606,7 +606,7 @@
     if (!s || !s.student) return null;
     var d = {};
     for (var k in (data || {})) d[k] = data[k];
-    d.app = cfg.ALERT_APP || 'tamsa';
+    d.app = cfg.ALERT_APP || 'kor';
     d.unit = unit ? unit.id : (d.unit || '');
     d.at = d.at || U.nowISO();
     return Store.alertPush({ kind: kind, data: d });
@@ -664,7 +664,7 @@
   function armNavGuard() {
     if (preview) return;
     try {
-      if (window.history && window.history.pushState) window.history.pushState({ tamsaStudy: 1 }, '', window.location.href);
+      if (window.history && window.history.pushState) window.history.pushState({ korStudy: 1 }, '', window.location.href);
     } catch (e) {}
   }
   function setListLock(on) {
@@ -832,7 +832,7 @@
     } catch (e) {}
   }
 
-  var QTIMER_KEY = 'tamsa.qtimer.v1';
+  var QTIMER_KEY = 'kor.qtimer.v1';
   function qStore() {
     try { return JSON.parse(window.localStorage.getItem(QTIMER_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
@@ -3498,11 +3498,11 @@
      → 3차 → 4차 → 5차 → 게임/끝판왕)대로 자동 진행되도록 하고, 학생이 임의로 다른 단원/단계/
      설정을 고르거나 건너뛰는 선택 UI는 잠그세요. 상단에 🙋 선생님 호출 버튼을 두고, 누르면
      선생님 인증 창이 떠서 성공 시에만 단원/단계 이동·게임 열기·설정 변경이 잠강 열리게."
-     · 배정은 선생님 화면의 '📚 진도 배정' 탭이 학생 설정(tamsa:settings.assign)에 넣는다.
+     · 배정은 선생님 화면의 '📚 진도 배정' 탭이 학생 설정(kor:settings.assign)에 넣는다.
        배정이 없으면 예전처럼 자유롭게 고른다(설정 전 학생·다른 반을 막지 않는다).
-     · 진행 상황은 이 기기에 남긴다(tamsa.assign.progress.v1) — 같은 폰에서 이어서 하기.
+     · 진행 상황은 이 기기에 남긴다(kor.assign.progress.v1) — 같은 폰에서 이어서 하기.
      ===================================================================== */
-  var PROG_KEY = 'tamsa.assign.progress.v1';
+  var PROG_KEY = 'kor.assign.progress.v1';
   var ASSIGN_STAGES = ['hook', 'concept', 'blank', 'ox', 'mc', 'essay', 'game'];
   var TEACHER_OPEN_MS = 8 * 60 * 1000;      /* 🙋 선생님 허가로 열리는 시간(8분) */
   function sidNow() { var s = sessionStudent(); return s ? String(s.id) : 'anon'; }
@@ -3577,9 +3577,9 @@
     if (pw && pw.focus) { try { pw.focus(); } catch (x) {} }
   }
   function teacherFailCount() {
-    try { return Number(window.localStorage.getItem('tamsa.teacher.fail.v1') || 0) || 0; } catch (e) { return 0; }
+    try { return Number(window.localStorage.getItem('kor.teacher.fail.v1') || 0) || 0; } catch (e) { return 0; }
   }
-  function teacherFailSet(n) { try { window.localStorage.setItem('tamsa.teacher.fail.v1', String(n)); } catch (e) {} }
+  function teacherFailSet(n) { try { window.localStorage.setItem('kor.teacher.fail.v1', String(n)); } catch (e) {} }
   function showTeacherErr(msg) {
     var e = $('teacherErr');
     if (!e) return;
