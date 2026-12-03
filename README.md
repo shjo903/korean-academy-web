@@ -83,6 +83,7 @@ python3 work/korean-academy-web/tests/run_all.py
 | `test_content.py` | 6단원 데이터 스키마·문항 수·근거 문장·정답 범위 155항목 |
 | `test_engine.py` | 6단원을 정답으로 끝까지 걸어 100% 리포트, 오답·시간초과 처리 |
 | `test_games.py` | 게임 6종 엔진 생성, 끝판왕 1,000점 정규화(정확도 700·속도 200·콤보 100), 랭킹 |
+| `test_pad_hub.py` | 코카톡 패드 iframe 자동 로그인 신호·수업 마침 함수, 원장 허브 iframe 로그인 필요 신호 |
 | `test_ui_mobile.py` | **390×844 실브라우저**로 홈·근거 터치(오답 비교/정답)·🙋 2468 인증·게임 6종·끝판왕·허브 미리보기·선생님 화면 37항목 |
 
 `test_ui_mobile.py`는 `downloads/국어끝판왕-홈.png` · `국어끝판왕-학습.png` · `국어끝판왕-게임.png`를 남깁니다.
