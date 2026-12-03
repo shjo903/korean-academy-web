@@ -1,0 +1,38 @@
+# -*- coding: utf-8 -*-
+"""국어끝판왕 전체 테스트: python3 work/korean-academy-web/tests/run_all.py
+
+브라우저 검증(test_ui_mobile.py)은 이 작업 환경의 Chromium 공용 라이브러리가 필요하다.
+run_all.py가 자동으로 LD_LIBRARY_PATH를 붙여 실행한다.
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = os.path.dirname(HERE)
+SUITES = ["test_static.py", "test_content.py", "test_engine.py", "test_games.py", "test_ui_mobile.py"]
+LIB = "/workspace/work/academy-nav-check/libs-extra:/workspace/work/tamsa-mobile-check/libs"
+
+
+def main():
+    env = dict(os.environ)
+    if os.path.isdir("/workspace/work/tamsa-mobile-check/libs"):
+        env["LD_LIBRARY_PATH"] = LIB + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        env["TMPDIR"] = APP
+    failed, passed = [], []
+    for s in SUITES:
+        print("\n" + "=" * 70)
+        print("● " + s)
+        print("=" * 70)
+        r = subprocess.run([sys.executable, os.path.join(HERE, s)], cwd=HERE, env=env)
+        (passed if r.returncode == 0 else failed).append(s)
+    print("\n" + "=" * 70)
+    if failed:
+        print("실패: " + ", ".join(failed))
+        return 1
+    print("모든 테스트 통과 (%d개 묶음)" % len(SUITES))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

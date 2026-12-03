@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#E07A5F">
+<title>국어끝판왕 · 국어 학습</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="국어끝판왕">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="preload" as="image" href="assets/mascot-coka-cut.png">
+<link rel="stylesheet" href="assets/base.css?v=20261203k1">
+<link rel="stylesheet" href="assets/student.css?v=20261203k1">
+</head>
+<body>
+<div class="shell">
+  <div id="demoBanner" class="demo-banner" hidden>
+    <span id="demoText">🧪 체험용 화면 · 기록은 이 기기에만 저장돼요.</span>
+    <span class="jump"><button data-jump="hook">진입</button><button data-jump="concept">1차</button><button data-jump="blank">2차</button><button data-jump="ox">3차</button><button data-jump="mc">4차</button><button data-jump="essay">5차</button><button id="demoGame" hidden>🎮 게임</button></span>
+    <button id="demoHome" class="demo-home">홈</button> <a href="index.html" id="demoExit">체험 끝내기</a>
+  </div>
+
+  <!-- ================= 로그인 ================= -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="login-brand">
+        <img class="mascot" src="assets/mascot-coka.png" alt="학원 마스코트 고양이 코카" width="56" height="56">
+        <div>
+          <h1>국어끝판왕</h1>
+          <p>맞춤법 · 문해력 · 내신 국어</p>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:16px">
+        <label for="loginId">이름 또는 아이디</label>
+        <input class="input" id="loginId" type="text" autocomplete="username" autocapitalize="off"
+               spellcheck="false" placeholder="예: 정현우 또는 jhw002">
+      </div>
+
+      <div class="field" style="margin-bottom:4px">
+        <label>PIN 4자리</label>
+        <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+        <div class="keypad" id="pinPad">
+          <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+          <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+          <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+          <button class="key fn" data-k="clr">지우기</button><button class="key" data-k="0">0</button><button class="key fn" data-k="del">⌫</button>
+        </div>
+      </div>
+
+      <div class="err" id="loginErr" hidden></div>
+      <button class="btn primary lg block" id="loginBtn" style="margin-top:14px" disabled>국어 시작하기</button>
+
+      <div class="staff-entry">
+        <button class="linkbtn" id="staffToggle" type="button">원장님·선생님 계정으로 열기(미리보기) →</button>
+        <div id="staffLogin" hidden>
+          <p class="tiny muted" style="margin:8px 0 6px">위 칸에 선생님 아이디(<b>admin</b>)를 적고, 선생님 비밀번호를 넣어 주세요.</p>
+          <div class="field" style="margin-bottom:8px">
+            <label for="staffPw">선생님 비밀번호</label>
+            <input class="input" id="staffPw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+          </div>
+          <button class="btn primary block" id="staffOpen" type="button">원장님 미리보기 열기</button>
+          <p class="tiny muted" style="margin-top:6px">미리보기에서는 모든 단원·단계를 자유롭게 열어 볼 수 있고, 채점·알림·출석은 <b>저장되지 않습니다</b>.</p>
+        </div>
+      </div>
+
+      <div class="login-note">
+        수학을풀다학원에서 쓰는 <b>같은 계정(이름·PIN)</b>으로 들어갑니다.
+        국어·영어·과학사회 학습 기록이 한곳에 저장돼 선생님이 함께 봅니다.
+      </div>
+      <div class="login-foot">
+        <span id="modeBadge" class="mode-badge">–</span>
+        <span class="ver" id="verLogin" title="앱 버전">v–</span>
+        <a href="admin.html">선생님 화면 →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 홈(과목·단원 목록) ================= -->
+  <div id="homeView" hidden>
+    <header class="top">
+      <div class="brand">
+        <div class="mark">국</div>
+        <div>
+          <div class="unit" id="homeTitle">국어끝판왕</div>
+          <div class="sub">초등 · 중등 · 고등을 골라 시작하세요</div>
+        </div>
+      </div>
+      <div class="tags">
+        <span class="chip preview" id="previewChip" hidden>👨‍🏫 원장님 미리보기</span>
+        <span class="ver" id="verHome" title="앱 버전">v–</span>
+        <span class="sync" id="syncChip"><i></i><span id="syncText">저장 준비</span></span>
+        <div class="who">
+          <div class="avatar" id="homeAvatar">–</div>
+          <div><b id="homeName">–</b><span id="homeMeta">–</span></div>
+        </div>
+        <button class="btn ghost sm" id="outBtn">하원</button>
+        <button class="btn ghost sm teacher-btn" id="teacherBtn" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+      </div>
+    </header>
+
+    <div class="home">
+      <div class="home-h">
+        <div>
+          <h2 id="greet">안녕하세요</h2>
+          <p id="greetSub">지문·근거 터치부터 게임·끝판왕까지, 오늘 한 단원을 끝내 봐요.</p>
+        </div>
+        <button class="btn soft sm" id="encyBtn">💡 암기법 대백과</button>
+      </div>
+
+      <!-- 🌱 [초등] [중등] [고등] — 인사·안내 줄 바로 아래에서 학년군부터 고른다 -->
+      <div class="subject-tabs" id="subjectTabs"></div>
+
+      <div id="planCard" class="plan" hidden></div>
+      <div id="attLine" class="attline" hidden></div>
+
+      <div class="unit-list" id="unitList"></div>
+
+      <div class="home-foot">
+        <span>수학을풀다학원 · 국어끝판왕</span>
+        <a href="admin.html">선생님 화면</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 학습(5단계) ================= -->
+  <div id="lessonView" hidden>
+    <header class="top">
+      <div class="brand">
+        <button class="btn ghost sm" id="listBtn" title="학습 중에는 잠겨 있어요">← 목록</button>
+        <div class="mark" id="lessonMark">🔬</div>
+        <div style="min-width:0">
+          <div class="unit" id="lessonTitle">–</div>
+          <div class="sub" id="lessonSub">–</div>
+        </div>
+      </div>
+      <div class="tags">
+        <span class="qtimer-top" id="qTimerTop" hidden title="문제당 남은 시간">⏱ 0:00</span>
+        <span class="chip preview" id="previewChip2" hidden>👨‍🏫 원장님 미리보기</span>
+        <span class="sync" id="syncChip2"><i></i><span id="syncText2">저장 준비</span></span>
+        <span class="chip" id="lessonTimer">⏱ 00:00</span>
+        <button class="btn ghost sm" id="askBtn" type="button" title="선생님께 질문">✋<span class="fsl"> 질문</span></button>
+        <button class="btn ghost sm" id="reportBtn" type="button" title="문제 오류 신고">🚨<span class="fsl"> 신고</span></button>
+        <button class="btn ghost sm teacher-btn" id="teacherBtn2" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+        <button class="btn ghost sm" id="fsBtn" type="button" title="전체화면">⛶<span class="fsl"> 전체화면</span></button>
+        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+      </div>
+    </header>
+
+    <div class="lesson-head">
+      <div class="steprail" id="stepRail"></div>
+    </div>
+    <div class="progressline"><i id="lessonProgress"></i></div>
+
+    <main class="lesson-body" id="lessonBody"></main>
+
+    <div class="actionbar" id="actionBar"><div class="inner" id="actionInner"></div></div>
+  </div>
+
+  <!-- ================= 리포트 ================= -->
+  <div id="reportView" hidden>
+    <header class="top">
+      <div class="brand">
+        <div class="mark">✓</div>
+        <div>
+          <div class="unit" id="reportTitle">학습 리포트</div>
+          <div class="sub">오늘의 학습 결과</div>
+        </div>
+      </div>
+      <div class="tags">
+        <button class="btn ghost sm" id="reportHomeTop">학습 목록</button>
+        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+      </div>
+    </header>
+    <main class="lesson-body" id="reportBody" style="padding-top:16px"></main>
+  </div>
+
+  <!-- ================= 게임 ================= -->
+  <div id="gameView" hidden>
+    <header class="top">
+      <div class="brand">
+        <button class="btn ghost sm" id="gameBack">← 나가기</button>
+        <div class="mark" id="gameMark">🎮</div>
+        <div style="min-width:0">
+          <div class="unit" id="gameTitle">게임 학습</div>
+          <div class="sub" id="gameSub">–</div>
+        </div>
+      </div>
+      <div class="tags">
+        <span class="ver" id="verGame" title="앱 버전">v–</span>
+        <span class="chip acc" id="gameScore">0점</span>
+        <button class="btn ghost sm teacher-btn" id="teacherBtn3" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+        <button class="btn ghost sm" id="gameFs">⛶<span class="fsl"> 전체화면</span></button>
+        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+      </div>
+    </header>
+    <main class="lesson-body" id="gameBody" style="padding-bottom:12px"></main>
+  </div>
+
+  <!-- ================= 암기법 대백과 ================= -->
+  <div id="encyView" hidden>
+    <header class="top">
+      <div class="brand">
+        <button class="btn ghost sm" id="encyBack">← 학습 목록</button>
+        <div class="mark">💡</div>
+        <div style="min-width:0">
+          <div class="unit">암기법 대백과</div>
+          <div class="sub">두문자 · 연상 · 비교표로 한 번에</div>
+        </div>
+      </div>
+      <div class="tags"><button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button></div>
+    </header>
+    <main class="lesson-body" id="encyBody" style="padding-bottom:40px"></main>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 정답 표시: 선생님이 빨간 색연필로 채점하듯 손으로 그린 큰 동그라미 — 수학 앱과 같은 SVG(굵기 강약·뾰족한 꼬리) -->
+<div class="stampmark" id="stampMark" hidden aria-hidden="true">
+      <svg viewBox="0 0 220 220" focusable="false">
+        <defs><mask id="stampPenMask" maskUnits="userSpaceOnUse" x="-10" y="-10" width="240" height="240">
+          <path class="pen" d="M118 150L116.1 150.9L113.5 152.3L110.4 153.9L107 155.5L103.4 156.9L100 158L96.5 158.8L92.9 159.5L89.1 160L85.3 160.3L81.6 160.3L78 160L74.5 159.3L70.9 158.3L67.4 157L64 155.5L60.8 153.8L58 152L55.5 150L53.2 147.9L51.1 145.5L49.3 143L47.6 140.5L46 138L44.6 135.5L43.3 132.9L42.1 130.2L41.2 127.6L40.5 124.8L40 122L39.8 119.1L39.8 116.1L40 113L40.4 109.9L41.1 106.9L42 104L43.1 101.2L44.5 98.4L46.1 95.6L47.9 93L49.9 90.4L52 88L54.3 85.7L56.7 83.6L59.4 81.5L62.1 79.6L65 77.7L68 76L71.1 74.4L74.2 72.9L77.5 71.6L80.9 70.3L84.4 69.1L88 68L91.7 67L95.6 66L99.6 65.2L103.7 64.4L107.8 63.7L112 63L116.2 62.3L120.6 61.6L125 61L129.4 60.5L133.8 60.1L138 60L142.2 60.1L146.4 60.3L150.5 60.6L154.5 61.2L158.4 62L162 63L165.4 64.3L168.7 65.9L171.9 67.7L174.8 69.7L177.5 71.8L180 74L182.2 76.4L184.2 78.9L185.9 81.6L187.5 84.3L188.8 87.2L190 90L191 92.9L191.7 95.9L192.3 98.9L192.7 101.9L192.9 105L193 108L192.9 111L192.6 114.1L192.2 117.1L191.6 120.1L190.9 123.1L190 126L189 128.8L187.9 131.5L186.6 134.1L185.1 136.7L183.6 139.4L182 142L180.3 144.7L178.4 147.3L176.4 150L174.3 152.7L172.2 155.3L170 158L167.8 160.7L165.5 163.3L163.1 166L160.7 168.7L158.4 171.3L156 174L153.6 176.7L151.3 179.4L148.9 182.1L146.5 184.8L144.2 187.4L142 190L139.7 192.6L137.4 195.3L135.1 198L133 200.4L131.3 202.5L130 204" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"
+                stroke-dasharray="459" stroke-dashoffset="459"/>
+        </mask></defs>
+        <g class="ink" mask="url(#stampPenMask)">
+          <path class="brush" d="M117.6 149.2L115.6 150.1L113 151.3L109.8 152.6L106.3 153.9L102.8 155L99.4 155.8L96.1 156.5L92.5 157.1L88.9 157.5L85.2 157.6L81.7 157.3L78.5 156.7L75.3 155.8L72.1 154.5L69 153.1L66 151.5L63.1 149.8L60.6 148.2L58.5 146.5L56.6 144.5L55 142.4L53.4 140L52.1 137.6L50.8 135.1L49.7 132.7L48.8 130.3L48 128L47.3 125.7L46.9 123.4L46.6 121.2L46.4 118.8L46.5 116.3L46.8 113.7L47.4 111.2L48.1 108.7L49 106.5L50.2 104.3L51.5 102.1L53 100L54.7 97.8L56.5 95.8L58.3 93.9L60.2 92L62.2 90.2L64.5 88.5L67 86.9L69.7 85.4L72.4 84L75.2 82.7L78 81.6L81 80.5L84.2 79.5L87.4 78.6L90.8 77.7L94.3 76.9L97.9 76.1L101.7 75.4L105.6 74.6L109.6 74L113.7 73.3L117.9 72.8L122.2 72.2L126.4 71.7L130.5 71.4L134.4 71.2L138.1 71.2L141.8 71.4L145.6 71.7L149.2 72.1L152.6 72.6L155.6 73.2L158.4 74L160.9 74.9L163.4 76.1L165.8 77.4L168.2 78.9L170.3 80.4L172.2 82L173.7 83.6L175.2 85.3L176.5 87.3L177.7 89.4L178.8 91.6L179.7 93.8L180.6 96L181.3 98.2L182 100.5L182.5 103L182.9 105.5L183.2 108L183.3 110.4L183.2 113L182.9 115.5L182.4 118.1L181.9 120.7L181.4 123.2L180.8 125.6L180.1 128L179.3 130.4L178.3 132.9L177 135.4L175.7 138L174.1 140.5L172.4 143L170.6 145.6L168.8 148.3L167 151.1L165.1 154L163.2 156.8L161.2 159.6L159.1 162.5L156.9 165.3L154.6 168L152.3 170.7L150.1 173.6L148 176.6L146 179.6L144 182.7L142.1 185.6L140.1 188.4L137.9 191L135.7 193.9L133.8 196.8L132.1 199.6L130.6 201.9L129.5 203.5L130.5 204.5L131.9 203.1L134 201.3L136.5 199.2L139.1 196.8L141.6 194.2L143.9 191.6L146.4 189.3L149 187L151.7 184.6L154.5 182.2L157.2 179.8L159.7 177.3L162.1 174.7L164.6 172.1L167.1 169.5L169.7 167L172.3 164.5L174.9 162L177.4 159.5L179.8 157L182.1 154.4L184.3 151.7L186.4 148.8L188.3 146L190.2 143.3L192 140.6L193.8 137.9L195.6 135L197.2 132L198.6 128.8L199.8 125.5L200.7 122.2L201.5 118.7L202 115.2L202.5 111.6L202.8 108L202.9 104.5L202.9 100.9L202.7 97.2L202.2 93.5L201.4 89.8L200.3 86.2L198.9 82.7L197.3 79.3L195.4 75.8L193.2 72.4L190.7 69.1L187.8 66L184.8 63.1L181.5 60.5L177.9 58L174.1 55.7L170 53.7L165.6 52L161.1 50.7L156.5 49.8L151.8 49.1L147.1 48.8L142.5 48.7L137.9 48.8L133.1 49L128.3 49.6L123.6 50.3L119 51.1L114.6 51.9L110.3 52.7L106.1 53.4L101.8 54.2L97.6 55L93.4 56L89.2 57.1L85.2 58.3L81.3 59.6L77.6 61.1L74 62.6L70.4 64.3L67 66.1L63.6 68L60.4 70.1L57.3 72.2L54.2 74.5L51.2 76.9L48.4 79.4L45.7 82.1L43.3 85L41.2 88.1L39.2 91.3L37.5 94.6L36.1 98L35 101.5L34.1 105.1L33.5 108.7L33.2 112.3L33.1 115.8L33.2 119.3L33.4 122.8L34.1 126.2L35 129.4L36.3 132.5L37.8 135.5L39.4 138.2L41.2 140.9L43 143.4L45.1 146L47.3 148.6L49.7 151.2L52.4 153.6L55.4 155.8L58.6 157.8L62 159.5L65.8 160.9L69.7 162L73.6 162.8L77.5 163.3L81.5 163.3L85.4 163L89.4 162.5L93.3 161.9L97 161.1L100.6 160.2L104.1 158.8L107.7 157.1L111 155.2L114 153.3L116.5 151.8L118.4 150.8Z" fill="#d81f28"/>
+          <path class="brush2" d="M119.4 151.4L117.5 152.3L114.8 153.6L111.7 155.1L108.3 156.6L104.7 157.9L101.3 158.8L97.9 159.5L94.3 160.2L90.6 160.7L86.9 160.9L83.3 160.8L79.8 160.3L76.4 159.5L73 158.4L69.7 157L66.5 155.5L63.5 153.8L60.8 152.1L58.4 150.2L56.3 148.2L54.5 145.9L52.7 143.5L51.2 141L49.8 138.5L48.5 136L47.3 133.5L46.4 131L45.6 128.5L44.9 126L44.5 123.4L44.4 120.8L44.4 118L44.7 115.1L45.2 112.3L45.9 109.5L46.8 106.9L47.9 104.4L49.3 101.9L50.8 99.4L52.6 97L54.4 94.6L56.4 92.4L58.5 90.3L60.8 88.3L63.3 86.4L65.9 84.6L68.7 83L71.6 81.4L74.5 79.9L77.5 78.6L80.7 77.4L84 76.2L87.4 75.2L90.9 74.2L94.5 73.2L98.3 72.4L102.1 71.6L106.1 70.8L110.2 70.1L114.4 69.5L118.6 68.8L122.9 68.2L127.2 67.6L131.5 67.2L135.6 66.9L139.6 66.9L143.6 67L147.6 67.2L151.5 67.6L155.2 68.1L158.7 68.8L162 69.7L165 70.9L167.9 72.3L170.8 73.9L173.4 75.6L175.9 77.5L178.1 79.4L180 81.4L181.7 83.6L183.3 85.9L184.7 88.4L185.9 91L187 93.5L187.9 96.1L188.6 98.7L189.3 101.4L189.7 104.2L190 107L190.2 109.8L190.2 112.6L190 115.4L189.6 118.2L189.1 121L188.4 123.8L187.7 126.5L186.9 129.1L186 131.7L184.9 134.2L183.6 136.8L182.3 139.4L180.8 142L179.1 144.6L177.3 147.2L175.4 149.8L173.4 152.5L171.4 155.2L169.4 158L167.3 160.7L165.2 163.5L162.9 166.2L160.6 168.9L158.3 171.6L155.9 174.3L153.7 177.1L151.4 179.9L149.2 182.8L147 185.6L144.9 188.4L142.7 191.1L140.5 193.7L138.3 196.5L136.1 199.3L134.2 201.9L132.6 204L131.4 205.6L131.8 206L133.2 204.6L135.1 202.6L137.3 200.3L139.8 197.8L142.2 195.1L144.5 192.5L146.8 190.1L149.2 187.6L151.8 185.1L154.3 182.5L156.8 179.9L159.3 177.3L161.6 174.6L164.1 172L166.5 169.4L169 166.8L171.4 164.2L173.8 161.6L176.1 159L178.4 156.4L180.6 153.8L182.7 151.1L184.6 148.3L186.4 145.6L188.2 142.9L189.9 140.3L191.4 137.6L192.9 134.9L194.3 132L195.5 129.1L196.5 126L197.3 122.9L198 119.6L198.5 116.4L198.8 113.1L199 109.8L199 106.6L198.9 103.3L198.6 99.9L198 96.6L197.3 93.3L196.2 90.1L195 86.9L193.5 83.9L191.8 80.8L189.8 77.8L187.6 74.9L185.1 72.2L182.4 69.7L179.4 67.3L176.2 65.1L172.7 63.1L169.1 61.3L165.2 59.9L161.2 58.7L157 57.8L152.7 57.3L148.3 56.9L143.9 56.7L139.6 56.7L135.1 56.9L130.5 57.4L126 58L121.5 58.7L117.1 59.4L112.8 60.1L108.7 60.9L104.5 61.6L100.3 62.4L96.2 63.3L92.2 64.3L88.3 65.4L84.6 66.7L81 67.9L77.5 69.3L74.1 70.8L70.8 72.5L67.6 74.2L64.5 76.1L61.5 78.1L58.6 80.2L55.9 82.4L53.2 84.7L50.8 87.2L48.5 89.8L46.5 92.6L44.6 95.5L43 98.5L41.6 101.6L40.4 104.7L39.6 107.9L38.9 111.2L38.5 114.5L38.4 117.8L38.4 121L38.7 124.2L39.2 127.2L40 130.2L41.1 133.1L42.4 135.8L43.8 138.5L45.4 141.1L47.1 143.6L49 146.2L51 148.7L53.2 151.1L55.7 153.4L58.4 155.5L61.4 157.4L64.7 159.1L68.3 160.6L71.9 161.8L75.7 162.7L79.4 163.3L83.1 163.5L87 163.3L90.8 162.9L94.7 162.4L98.4 161.6L101.9 160.8L105.3 159.6L108.9 158L112.3 156.2L115.3 154.6L117.9 153.1L119.8 152.2Z" fill="#f0525a"/>
+        </g>
+      </svg>
+    </div>
+<!-- 🙋 선생님 호출 — 학생은 원장님이 배정한 진도로만 움직인다. 비밀번호를 넣으면 8분 동안 열린다. -->
+<div class="modal" id="teacherModal" hidden>
+  <div class="box">
+    <button class="close" data-close="teacherModal">✕</button>
+    <h3>🙋 선생님 호출</h3>
+    <p class="small muted" id="teacherWhy" style="margin-bottom:10px">선생님 비밀번호를 넣으면 단원·단계·게임을 잠시 열 수 있어요.</p>
+    <div class="field"><label for="teacherPw">선생님 비밀번호</label>
+      <input class="input" id="teacherPw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••"></div>
+    <div class="err" id="teacherErr" hidden></div>
+    <button class="btn primary block" id="teacherOk" style="margin-top:10px">열기</button>
+    <p class="tiny muted" style="margin-top:6px">인증하면 8분 동안 단원·단계 이동과 게임 열기가 열려요.</p>
+  </div>
+</div>
+
+<div class="modal" id="askModal" hidden>
+  <div class="box">
+    <button class="close" data-close="askModal">✕</button>
+    <h3>✋ 선생님께 질문</h3>
+    <p class="small muted" style="margin-bottom:10px">질문은 선생님 화면에 바로 뜹니다. 지금 막힌 부분을 한 줄로 적어 주세요.</p>
+    <div class="field"><textarea class="input" id="askText" placeholder="예: 밀도 구하는 식에서 분모가 왜 부피인지 모르겠어요"></textarea></div>
+    <button class="btn primary block" id="askSend">질문 보내기</button>
+  </div>
+</div>
+
+<!-- 단계·단원 만점 축하: 선생님이 빨간펜으로 쓴 100 + 비스듬한 밑줄 두 줄 -->
+<div class="hundredmark" id="hundredMark" hidden aria-hidden="true">
+  <svg viewBox="0 0 320 240" focusable="false">
+    <g class="hd-ink">
+      <path pathLength="100" stroke-width="11.5" d="M46 66 L60 54 L72 40 L82 20"/>
+      <path pathLength="100" stroke-width="12" d="M82 18 L78 62 L74 108 L70 156"/>
+      <path pathLength="100" stroke-width="10.8" d="M125.3 21.6 L128.2 21.3 L131.3 21.8 L134.5 23.1 L137.7 25 L140.8 27.5 L144 30.6 L147 34.2 L150 38.4 L152.9 43 L155.6 47.9 L158.2 53.3 L160.6 59 L162.9 65 L164.9 71.3 L166.6 77.9 L168.1 84.5 L169.3 91.3 L170.1 98 L170.6 104.7 L170.7 111.1 L170.4 117.3 L169.8 123.1 L168.9 128.5 L167.7 133.4 L166.1 137.9 L164.4 141.8 L162.3 145.1 L160.1 148 L157.7 150.2 L155.1 151.9 L152.4 153 L149.5 153.5 L146.5 153.4 L143.4 152.6 L140.2 151.2 L137 149.1 L133.9 146.2 L130.7 142.8 L127.6 138.6 L124.7 134 L121.9 128.7 L119.4 123.1 L117.1 117.1 L115 110.8 L113.2 104.4 L111.6 97.8 L110.3 91.2 L109.3 84.6 L108.6 78 L108.1 71.5 L108 65.2 L108.1 59 L108.5 53.1 L109.2 47.5 L110.3 42.2 L111.6 37.5 L113.3 33.2 L115.2 29.5 L117.5 26.5 L120 24.2 L122.6 22.7 L125.5 21.9 L128.5 21.8 L131.6 22.4"/>
+      <path pathLength="100" stroke-width="10.8" d="M205.8 26.2 L208.6 25.6 L211.5 25.8 L214.6 26.6 L217.7 28.2 L220.8 30.4 L223.8 33.4 L226.9 36.9 L229.8 41.1 L232.6 45.7 L235.2 50.8 L237.6 56.2 L239.8 61.9 L241.9 67.9 L243.7 74 L245.3 80.3 L246.6 86.7 L247.7 93.1 L248.6 99.5 L249.1 105.9 L249.3 112.2 L249.3 118.3 L248.9 124.1 L248.1 129.6 L247.1 134.6 L245.7 139.1 L244 143.1 L242 146.4 L239.8 149.1 L237.3 151.2 L234.7 152.5 L232 153.3 L229.2 153.4 L226.2 153 L223.2 151.9 L220.2 150.3 L217.2 148.2 L214.1 145.5 L211.1 142.2 L208.2 138.5 L205.3 134.2 L202.6 129.4 L200 124.1 L197.7 118.4 L195.5 112.4 L193.7 106.1 L192.1 99.7 L190.8 93.2 L189.9 86.6 L189.2 80.2 L188.9 73.9 L188.9 67.8 L189.2 61.9 L189.7 56.4 L190.6 51.2 L191.6 46.3 L193 41.8 L194.6 37.8 L196.4 34.2 L198.4 31.2 L200.7 28.7 L203.2 26.9 L205.9 25.7 L208.7 25.3 L211.7 25.6"/>
+      <path pathLength="100" stroke-width="7.8" d="M106 186 L150 180 L206 170 L245 159"/>
+      <path pathLength="100" stroke-width="6.8" d="M74 213 L128 205 L206 192 L251 177"/>
+    </g>
+  </svg>
+  <div class="hd-label" id="hundredLabel"></div>
+</div>
+<div class="modal" id="errModal" hidden>
+  <div class="box">
+    <button class="close" data-close="errModal">✕</button>
+    <h3>🚨 문제 오류 신고</h3>
+    <p class="small muted" style="margin-bottom:10px">그림·정답·오타가 이상하면 알려 주세요. 선생님이 확인하고 고칩니다.</p>
+    <div class="row wrap" id="errReasons" style="margin-bottom:10px">
+      <button class="chip" data-r="정답이 이상해요">정답이 이상해요</button>
+      <button class="chip" data-r="문제가 잘못됐어요">문제가 잘못됐어요</button>
+      <button class="chip" data-r="오타가 있어요">오타가 있어요</button>
+      <button class="chip" data-r="화면이 안 보여요">화면이 안 보여요</button>
+    </div>
+    <div class="field"><textarea class="input" id="errText" placeholder="어떤 문제인지 적어 주세요(선택)"></textarea></div>
+    <button class="btn danger block" id="errSend">신고 보내기</button>
+  </div>
+</div>
+
+<script src="vendor/supabase-js-2.119.2.min.js"></script>
+<script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
+<script src="config.js"></script>
+<script src="data/subjects.js?v=20261203k1"></script>
+<script src="data/content_kor.js?v=20261203k1"></script>
+<script src="data/encyclopedia.js"></script>
+<script src="js/util.js?v=20261203k1"></script>
+<script src="js/store.js?v=20261203k1"></script>
+<script src="js/kokacards.js?v=20261203k1"></script>
+<script src="js/lesson.js?v=20261203k1"></script>
+<script src="js/tts.js?v=20261203k1"></script>
+<script src="js/games.js?v=20261203k1"></script>
+<script src="js/student.js?v=20261203k1"></script>
+<script src="js/pad-bridge.js?v=20261203k1"></script>
+</body>
+</html>

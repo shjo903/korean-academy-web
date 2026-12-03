@@ -1,0 +1,7 @@
+# 배포에 포함하지 않는 파일
+tests/
+tools/
+README.md
+UPGRADE_SPEC.md
+.vercelignore
+tmp/

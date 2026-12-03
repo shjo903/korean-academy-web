@@ -1,0 +1,61 @@
+{
+  "id": "/",
+  "name": "국어끝판왕 · 국어 학습",
+  "short_name": "국어끝판왕",
+  "description": "수학을풀다학원 국어 학습 (맞춤법·문해력·내신·수능, 공식 마스코트 코카)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "fullscreen"
+  ],
+  "orientation": "any",
+  "background_color": "#FFFDFB",
+  "theme_color": "#E07A5F",
+  "lang": "ko",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "초등",
+      "url": "./index.html?subject=ele"
+    },
+    {
+      "name": "중등",
+      "url": "./index.html?subject=mid"
+    },
+    {
+      "name": "고등",
+      "url": "./index.html?subject=hig"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#20594B">
+<title>국어끝판왕 · 선생님 화면</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/base.css?v=20261203k1">
+<link rel="stylesheet" href="assets/admin.css?v=20261203k1">
+</head>
+<body>
+<div class="shell">
+
+  <!-- 로그인 -->
+  <div id="adminLogin" class="login-wrap">
+    <div class="login-card">
+      <div class="login-brand">
+        <img class="mascot" src="assets/mascot-coka.png" alt="코카" width="56" height="56">
+        <div>
+          <h1>국어끝판왕 · 선생님</h1>
+          <p>초등 · 중등 · 고등 국어 학습 기록과 알림</p>
+        </div>
+      </div>
+      <div class="field" style="margin-top:16px">
+        <label for="staffId">선생님 아이디</label>
+        <input class="input" id="staffId" type="text" autocomplete="username" placeholder="예: admin">
+      </div>
+      <div class="field">
+        <label for="staffPin">비밀번호(숫자 4자리 이상)</label>
+        <input class="input" id="staffPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+      </div>
+      <div class="err" id="staffErr" hidden></div>
+      <button class="btn primary lg block" id="staffLoginBtn">들어가기</button>
+      <div class="login-note">
+        수학 앱(<b>suhak-academy</b>)과 <b>같은 선생님 계정</b>으로 들어갑니다.
+        학생 계정·출석·알림도 같은 서버에 쌓여 수학 앱 선생님 화면에서도 함께 보입니다.
+      </div>
+      <div class="login-foot"><span class="mode-badge" id="adminMode">–</span><a href="index.html">학생 화면 →</a></div>
+    </div>
+  </div>
+
+  <!-- 대시보드 -->
+  <div id="adminView" hidden>
+    <header class="top">
+      <div class="brand">
+        <div class="mark">과</div>
+        <div>
+          <div class="unit">국어끝판왕 · 선생님</div>
+          <div class="sub" id="adminSub">초등 · 중등 · 고등</div>
+        </div>
+      </div>
+      <div class="tags">
+        <span class="sync"><i></i><span id="adminSync">불러오는 중</span></span>
+        <button class="btn ghost sm" id="refreshBtn">새로고침</button>
+        <button class="btn ghost sm" id="adminLogout">로그아웃</button>
+      </div>
+    </header>
+
+    <div class="admin-wrap">
+      <div class="tabs" id="adminTabs">
+        <button class="tab on" data-tab="live">지금 현황</button>
+        <button class="tab" data-tab="alerts">알림 <b id="alertCount">0</b></button>
+        <button class="tab" data-tab="students">학생별 기록</button>
+        <button class="tab" data-tab="assign">📚 진도 배정</button>
+        <button class="tab" data-tab="limits">⏱ 타이머</button>
+        <button class="tab" data-tab="rank">🏆 랭킹</button>
+      </div>
+
+      <section id="tabLive">
+        <div class="kpi-row" id="kpiRow"></div>
+        <div class="card pad" style="margin-top:12px">
+          <div class="card hd"><b>오늘의 과사역 학습</b><span class="tiny muted" id="liveUpdated">–</span></div>
+          <div id="liveList" class="live-list"></div>
+        </div>
+      </section>
+
+      <section id="tabAlerts" hidden>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <p class="small muted">질문 · 오류 신고 · 이탈 · 막힘 알림입니다. 확인하면 ‘확인함’으로 바꿔 주세요.</p>
+          <button class="btn sm" id="ackAllBtn">모두 확인</button>
+        </div>
+        <div id="alertList" class="alert-list"></div>
+      </section>
+
+      <section id="tabStudents" hidden>
+        <div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <input class="input" id="studentSearch" placeholder="학생 이름·아이디 검색" style="max-width:280px">
+          <select class="input" id="unitFilter" style="max-width:260px"></select>
+        </div>
+        <div id="studentList" class="student-list"></div>
+      </section>
+
+      <section id="tabLimits" hidden>
+        <div class="card pad">
+          <div class="card hd" style="margin:-4px 0 6px"><b>문제당 제한시간</b><span class="tiny muted" id="limitSavedAt">–</span></div>
+          <p class="small muted" style="margin-bottom:10px">
+            단계/유형별 풀이 제한시간(초)입니다. 0초가 되면 그 문항은 <b>자동 오답</b>으로 넘어가고,
+            정답이면 큰 빨간 색연필 동그라미가 그려진 뒤 <b>0.9초 뒤 다음 문제</b>로 넘어갑니다.
+            저장하면 학생 설정(<code>kor:settings.limits</code>)에 들어가 다음 학습부터 적용됩니다.
+          </p>
+          <div id="limitRows" class="limit-rows"></div>
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn primary" id="limitSave"> 학생들에게 저장</button>
+            <button class="btn soft" id="limitReset">기본값으로</button>
+            <span class="small muted" id="limitNote"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="tabAssign" hidden>
+        <div class="card pad">
+          <div class="card hd" style="margin:-4px 0 6px"><b>학생 진도 배정</b><span class="tiny muted" id="assignSavedAt">–</span></div>
+          <p class="small muted" style="margin-bottom:10px">
+            학생이 로그인하면 아래 순서대로만 진행합니다(진입 → 1차 → 2차 → 3차 → 4차 → 5차 → 🎮 게임/👑 끝판왕).
+            다른 단원·과목·게임은 잠기고, 학생이 <b>🙋 선생님 호출</b>을 누른 뒤 비밀번호를 넣으면 8분 동안 열립니다.
+          </p>
+          <div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:4px">
+            <select class="input" id="assignSubject" style="max-width:220px"></select>
+            <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="assignLock" checked>
+              <span class="small">선택 잠금 사용</span></label>
+          </div>
+          <div id="assignUnits" class="assign-units"></div>
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+            <button class="btn primary" id="assignSave">학생들에게 저장</button>
+            <button class="btn soft" id="assignAll">이 과목 전체 단원</button>
+            <span class="small muted" id="assignNote"></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="tabRank" hidden>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <p class="small muted">👑 게임 끝판왕 기록(총점·클리어 스테이지·소요 시간)으로 단원별 TOP을 봅니다.</p>
+          <button class="btn sm" id="rankRefresh">새로고침</button>
+        </div>
+        <div id="rankList" class="rank-list"></div>
+      </section>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="detailModal" hidden>
+  <div class="box">
+    <button class="close" id="detailClose">✕</button>
+    <div id="detailBody"></div>
+  </div>
+</div>
+
+<script src="vendor/supabase-js-2.119.2.min.js"></script>
+<script src="config.js"></script>
+<script src="data/subjects.js?v=20261203k1"></script>
+<script src="data/content_kor.js?v=20261203k1"></script>
+<script src="js/util.js?v=20261203k1"></script>
+<script src="js/store.js?v=20261203k1"></script>
+<script src="js/admin.js?v=20261203k1"></script>
+<script src="js/hub-bridge.js?v=20261203k1"></script>
+</body>
+</html>

@@ -1,0 +1,1011 @@
+/* 공통 디자인 토큰 · 버튼 · 카드 · 모달
+   2026-12-03 과·사·역 과목별 파스텔 주색상 — 사용자 지정:
+   "과사역의 주색상을 구분하면 좋겠네 색상으로도 직관적으로 과목 구별이 되게"
+   → 홈의 과목 탭에서만 세 과목 색이 나란히 보이고(B안 · 과학 민트아쿠아 · 사회 스카이블루 · 역사 라일락퍼플),
+     과목을 고르면 그 과목 1색 계열로 화면 전체가 통일된다. 바탕은 흰색, 글자는 차콜.
+     과목별 값은 data/subjects.js 의 color·soft·deep 이고, js/student.js setAccent 가
+     아래 --acc·--acc-soft·--acc-deep … 를 그 과목 값으로 바꾼다.
+     (풍선 게임의 하늘 무대와 서술형 모범답안의 진한 파랑 강조는 기능 의도라 그대로 둔다.) */
+:root{
+  /* 글자·바탕은 과목과 무관한 고정값 — 색은 과목 1색만 */
+  --ink:#2B2320; --ink2:#4A3B35; --muted:#7C6A62;
+  --bg:#FFFDFB; --card:#ffffff; --line:#EFE3DC;
+  /* 학년군 테마 기본값 = 중등(코랄). 탭을 고르면 setAccent 가 갈아끼운다 —
+     초등(피치) · 중등(코랄) · 고등(딥코랄) 모두 같은 따뜻한 1색 계열이다. */
+  --acc:#E07A5F; --acc-soft:#FBE4DC; --acc-soft2:#F6CFC2; --acc-mid:#E89B84;
+  --acc-deep:#9C4530; --acc-deep2:#B85D42; --acc-tint:#FFF4F0; --acc-glow:#FBE9E2;
+  /* 연한 바탕 위 글자는 딥톤으로 — 파스텔 포인트의 낮은 대비를 보완한다 */
+  --acc-ink:#9C4530;
+  /* 예전 이름(네이비·세이지)은 위 과목 테마의 별칭으로 남겨 기존 규칙을 그대로 묶는다 */
+  --navy:var(--acc-deep); --navy2:var(--acc-deep2);
+  --sage-50:var(--acc-tint); --sage-100:var(--acc-soft); --sage-200:var(--acc-soft2);
+  --sage-300:var(--acc-soft2); --sage-500:var(--acc-mid); --sage-700:var(--acc); --sage-900:var(--acc-deep);
+  --ok:#3F7D5B; --ok-soft:#E4F2E9;
+  --no:#B05A62; --no-soft:#FAECEE;
+  --warn:#8F7136; --warn-soft:#F7F0DF;
+  --shadow:0 10px 28px rgba(90,58,44,.07);
+  --shadow-sm:0 3px 10px rgba(90,58,44,.06);
+  --r:18px;
+  --fs:16px;
+  --header-h:60px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(1200px 520px at 10% -10%, var(--acc-glow) 0%, var(--bg) 62%),
+    radial-gradient(900px 420px at 100% 0%, var(--acc-tint) 0%, var(--bg) 58%),
+    var(--bg);
+  color:var(--ink); font-size:var(--fs); line-height:1.55;
+  min-height:100vh; overflow-x:hidden;
+  transition:color .25s ease;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+a{color:var(--acc-ink);text-decoration:none}
+h1,h2,h3,h4{margin:0;line-height:1.3}
+p{margin:0}
+[hidden]{display:none !important}
+.shell{max-width:1080px;margin:0 auto;padding:0 16px 40px}
+
+/* ---------- 버튼 ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:46px;padding:0 18px;border-radius:13px;font-weight:800;letter-spacing:-.2px;
+  background:#fff;border:1.5px solid var(--line);color:var(--ink);
+  transition:transform .08s ease, box-shadow .15s ease, background .15s ease;
+  white-space:nowrap;
+}
+.btn:active{transform:translateY(1px) scale(.995)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 6px 16px rgba(31,45,39,.18);transition:background .3s ease,border-color .3s ease,box-shadow .2s ease}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{background:var(--no);border-color:var(--no);color:#fff}
+.btn.ghost{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff}
+.btn.soft{background:var(--acc-soft);border-color:transparent;color:var(--acc-ink)}
+.btn.sm{min-height:38px;padding:0 12px;border-radius:11px;font-size:14px}
+.btn.lg{min-height:56px;font-size:18px;border-radius:16px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;
+  background:var(--sage-50);color:var(--ink2);font-size:13px;font-weight:800;white-space:nowrap;
+}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.no{background:var(--no-soft);color:var(--no)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.acc{background:var(--acc-soft);color:var(--acc-ink)}
+
+/* ---------- 카드 ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-sm)}
+.card.pad{padding:18px}
+.card.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.tiny{font-size:12px}
+.b{font-weight:800}
+.center{text-align:center}
+.row{display:flex;align-items:center;gap:10px}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.stack{display:grid;gap:12px}
+
+/* ---------- 상단 고정 헤더 ---------- */
+.top{
+  position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:0 -16px;padding:10px 16px;background:linear-gradient(135deg,var(--acc-deep),var(--acc-deep2));
+  color:#fff;box-shadow:0 4px 18px rgba(16,32,28,.18);
+  transition:background .35s ease;
+  padding-top:calc(10px + env(safe-area-inset-top));
+}
+.top .brand{display:flex;align-items:center;gap:10px;min-width:0}
+.top .mark{
+  width:40px;height:40px;flex:0 0 auto;border-radius:13px;display:grid;place-items:center;
+  background:rgba(255,255,255,.14);font-size:20px;font-weight:900;
+}
+.top .unit{font-weight:900;font-size:15px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .sub{font-size:11.5px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.top .who{display:flex;align-items:center;gap:7px}
+.top .avatar{width:32px;height:32px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:900}
+.top .who b{font-size:13px;display:block;line-height:1.1}
+.top .who span{font-size:11px;opacity:.72}
+.sync{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.13)}
+.sync i{width:7px;height:7px;border-radius:50%;background:#BFE6CE;display:inline-block}
+.sync.err i{background:#E8A9AF}
+
+/* ---------- 토스트 · 모달 ---------- */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:90;
+  background:#20332B;color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;font-size:14px;
+  opacity:0;pointer-events:none;transition:all .22s ease;max-width:min(92vw,540px);text-align:center;
+  box-shadow:0 12px 30px rgba(0,0,0,.25);
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.ok{background:#3F7D5B}.toast.no{background:#9E4E56}
+.modal{position:fixed;inset:0;z-index:80;background:rgba(20,35,28,.42);display:grid;place-items:center;padding:20px}
+.modal .box{background:#fff;border-radius:20px;max-width:520px;width:100%;max-height:86vh;overflow:auto;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.modal .box h3{font-size:18px;margin-bottom:8px}
+.modal .box .close{position:sticky;top:0;float:right;font-size:20px;line-height:1;color:var(--muted);padding:4px}
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;font-weight:800;color:var(--ink2)}
+.input,textarea.input{
+  width:100%;border:1.5px solid var(--line);border-radius:13px;padding:12px 13px;background:#FCFDFC;
+  outline:none;transition:border .15s ease;
+}
+.input:focus,textarea.input:focus{border-color:var(--acc);background:#fff}
+textarea.input{min-height:110px;resize:vertical;line-height:1.6}
+.err{color:var(--no);font-size:13px;font-weight:700;margin-top:8px}
+
+/* ---------- 로그인 ---------- */
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:26px 0}
+.login-card{width:100%;max-width:420px;background:#fff;border-radius:24px;padding:24px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.login-brand{display:flex;align-items:center;gap:12px}
+.login-brand .mascot{width:56px;height:56px;border-radius:18px;object-fit:cover;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.login-brand h1{font-size:20px;letter-spacing:-.5px}
+.login-brand p{font-size:12.5px;color:var(--muted);font-weight:700}
+.pin-dots{display:flex;gap:10px;justify-content:center;margin:8px 0 14px}
+.pin-dots span{width:14px;height:14px;border-radius:50%;background:var(--acc-soft2);transition:all .15s ease}
+.pin-dots span.on{background:var(--acc);transform:scale(1.08)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key{height:54px;border-radius:14px;background:var(--acc-tint);font-size:20px;font-weight:800;border:1px solid var(--acc-soft2)}
+.key:active{background:#E4F1E8}
+.key.fn{font-size:14px;color:var(--ink2)}
+.login-note{margin-top:14px;padding:12px;border-radius:12px;background:var(--sage-50);color:var(--ink2);font-size:12.5px;line-height:1.55}
+.login-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:12px;color:var(--muted)}
+.mode-badge{font-size:11px;padding:3px 8px;border-radius:999px;background:var(--sage-50);color:var(--ink2);font-weight:800}
+/* 배포 버전 — 최신 반영 여부를 눈으로 확인 (좁은 화면에서도 숨기지 않음: .chip 규칙과 분리) */
+.ver{font-size:10.5px;padding:3px 7px;border-radius:999px;background:var(--sage-50);color:var(--muted);font-weight:800;letter-spacing:.2px;white-space:nowrap;flex:0 0 auto}
+
+/* ---------- 홈 ---------- */
+.home{padding-top:18px}
+.home-h{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:14px}
+.home-h h2{font-size:23px;letter-spacing:-.6px}
+.home-h p{font-size:13px;color:var(--muted);font-weight:700;margin-top:3px}
+.subject-tabs{display:flex;gap:8px;margin:6px 0 16px;overflow-x:auto;padding-bottom:4px}
+/* 과목 탭 — 여기서만 과·사·역 세 색이 나란히 보인다(각 탭이 자기 과목 파스텔).
+   고른 탭은 테두리·진한 이름으로 한 단계 올라가고, 화면 전체는 그 과목 1색으로 바뀐다. */
+.stab{
+  flex:1 0 auto;min-width:104px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  padding:12px 14px;border-radius:16px;background:var(--sc-soft,#DCF5EE);border:2px solid transparent;
+  box-shadow:var(--shadow-sm);
+  transition:background .25s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.stab:not(.on){background:#fff;background:color-mix(in srgb,var(--sc-soft,#DCF5EE) 55%,#fff)}
+.stab .mk{font-size:20px;line-height:1.15}
+.stab .nm{font-weight:900;font-size:15px;color:var(--sc-deep,var(--ink));letter-spacing:-.3px}
+.stab .tg{font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap}
+.stab.on{border-color:var(--sc,var(--acc));background:linear-gradient(160deg,#fff,var(--sc-soft,#DCF5EE));box-shadow:0 8px 22px rgba(31,45,39,.10)}
+.stab.on .nm{color:var(--sc-deep,var(--ink))}
+.unit-list{display:grid;gap:12px}
+.unit-card{display:flex;gap:14px;align-items:center;padding:16px;background:#fff;border-radius:18px;border:1px solid var(--line);border-left:4px solid var(--sc,var(--acc));box-shadow:var(--shadow-sm);transition:border-color .3s ease}
+.unit-card .no{width:46px;height:46px;flex:0 0 auto;border-radius:14px;display:grid;place-items:center;font-weight:900;color:#fff;background:var(--sc);font-size:15px}
+.unit-card h3{font-size:17px;letter-spacing:-.4px}
+.unit-card .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+/* 단원 카드의 '기록 N문제' 칩은 성공 초록 대신 그 과목 색으로 — 홈에 색이 둘 섞이지 않게 */
+.unit-card .chip.ok{background:var(--acc-soft);color:var(--acc-ink)}
+.unit-card .go{flex:0 0 auto}
+.plan{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,var(--acc-deep),var(--acc-deep2));color:#fff;box-shadow:var(--shadow);margin-bottom:14px;transition:background .35s ease}
+.plan .ico{font-size:26px}
+.plan b{font-size:15px}
+.plan p{font-size:12.5px;opacity:.82;margin-top:2px}
+.plan .btn{background:#fff;color:var(--acc-deep);border:0}
+.home-foot{display:flex;justify-content:space-between;margin-top:26px;font-size:12px;color:var(--muted)}
+.attline{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:#fff;border:1px dashed var(--acc-soft2);font-size:13px;color:var(--ink2);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.demo-banner{position:relative;z-index:60;margin:0 -16px;padding:8px 16px;background:#F3F7EF;color:#5B6B4A;
+  font-size:12.5px;font-weight:800;text-align:center;border-bottom:1px solid #E1E9D6}
+.demo-banner a{color:#5B6B4A;text-decoration:underline;margin-left:6px}
+.demo-banner .jump{display:inline-flex;gap:4px;margin:0 8px;vertical-align:middle}
+.demo-banner .jump button{padding:2px 8px;border-radius:7px;background:#fff;border:1px solid #DCE5CE;color:#5B6B4A;font-size:11.5px;font-weight:800}
+.demo-banner .demo-home{padding:2px 8px;border-radius:7px;background:#fff;border:1px solid #DCE5CE;color:#5B6B4A;font-size:11.5px;font-weight:800;margin-left:6px}
+/* 2026-12-02 개편 — 모바일에서 미리보기 띠가 3~4줄을 차지해 화면을 좁히던 문제.
+   줄 1: 안내문(넘치면 …) + 홈 + 끝내기, 줄 2: 단계 칩 — 최대 2줄로 컴팩트하게 */
+@media (max-width:600px){
+  /* 국어끝판왕(2026-12-03) — 390 화면에서 띠가 오른쪽으로 4px 넘치던 문제: 좌우 여백을 셸과 맞춘다 */
+  .demo-banner{margin:0 -12px;max-width:100vw;}
+  .demo-banner{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+    column-gap:5px;row-gap:3px;padding:5px 10px 6px;font-size:10.5px;line-height:1.3;text-align:left}
+  .demo-banner #demoText{grid-column:1;grid-row:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .demo-banner .jump{grid-column:1 / -1;grid-row:2;display:flex;gap:3px;margin:0;justify-content:flex-start;
+    flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+  .demo-banner .jump button{flex:0 0 auto;padding:1px 7px;border-radius:6px;font-size:10.5px;line-height:1.5}
+  .demo-banner .demo-home{margin:0;padding:1px 8px;border-radius:6px;font-size:10.5px;line-height:1.5}
+  .demo-banner a{margin-left:0;font-size:10.5px;white-space:nowrap}
+}
+/* ---------- 학습 화면 ---------- */
+.lesson-head{display:flex;align-items:center;gap:10px;padding:10px 0 8px;flex-wrap:wrap}
+.steprail{display:flex;gap:6px;flex:1;min-width:180px}
+.steprail .s{flex:1;display:flex;flex-direction:column;gap:4px}
+.steprail .bar{height:6px;border-radius:999px;background:var(--acc-soft2);overflow:hidden}
+.steprail .bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:999px;transition:width .25s ease}
+.steprail .s.done .bar i{width:100%;background:var(--ok)}
+.steprail .s.cur .bar i{width:55%}
+.steprail .lb{font-size:10px;font-weight:800;color:var(--muted);white-space:nowrap}
+.steprail .s.cur .lb{color:var(--acc)}
+.lesson-body{padding:8px 0 120px}
+.lesson-body.focus{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 235px)}
+.stage-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:900;color:var(--acc-ink);background:var(--acc-soft);padding:5px 11px;border-radius:999px;margin-bottom:10px}
+.qhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.qno{font-size:12px;font-weight:900;color:var(--muted)}
+.qtext{font-size:19px;font-weight:800;line-height:1.55;letter-spacing:-.3px}
+.qtext b{color:var(--acc)}
+.concept-card{padding:20px;border-radius:20px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow)}
+.concept-card h3{font-size:19px;margin-bottom:10px;letter-spacing:-.4px}
+.concept-card .body{font-size:16px;line-height:1.85;color:#2C3B33}
+.concept-card .body b{background:linear-gradient(transparent 58%, var(--acc-soft2) 58%);padding:0 2px;border-radius:3px}
+.terms{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.term{position:relative;padding:7px 12px;border-radius:999px;background:var(--sage-50);color:var(--acc-ink);font-weight:800;font-size:13.5px;border:1px dashed var(--acc-soft2)}
+.term .bubble{
+  position:absolute;left:0;bottom:calc(100% + 8px);z-index:20;width:min(280px,72vw);
+  background:var(--acc-deep);color:#fff;padding:11px 13px;border-radius:12px;font-size:12.5px;font-weight:600;line-height:1.55;
+  box-shadow:0 10px 24px rgba(0,0,0,.22);
+}
+.term .bubble b{display:block;color:var(--acc-soft);font-size:13px;margin-bottom:2px}
+.term .bubble:after{content:"";position:absolute;left:20px;top:100%;border:7px solid transparent;border-top-color:var(--acc-deep)}
+.tipcard{margin-top:14px;padding:13px 15px;border-radius:14px;background:linear-gradient(135deg,var(--acc-tint),var(--acc-soft));border:1px solid var(--acc-soft2);font-weight:800;color:var(--acc-ink);font-size:14px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.compare .col{padding:13px;border-radius:14px;background:var(--sage-50);border:1px solid var(--line)}
+.compare .col h4{font-size:14px;margin-bottom:7px;color:var(--acc)}
+.compare .col li{font-size:13px;margin-left:16px;color:var(--ink2)}
+.compare .diff{margin-top:10px;padding:10px 13px;border-radius:12px;background:var(--acc-deep);color:#fff;font-size:13px;font-weight:800}
+.dualview{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.dualmain{margin-top:10px;border-radius:16px;background:var(--acc-deep);color:#fff;padding:18px;min-height:150px;position:relative;overflow:hidden}
+.dualmain .line{font-size:15.5px;line-height:1.9;opacity:.92}
+.dualmain .pen{position:absolute;inset:0;pointer-events:none}
+.dualmain .pen path{fill:none;stroke:var(--acc-soft2);stroke-width:4;stroke-linecap:round;stroke-dasharray:600;stroke-dashoffset:600;animation:draw 1.6s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.blank-sentence{font-size:20px;line-height:2.1;font-weight:700;letter-spacing:-.2px}
+.blank-slot{display:inline-block;min-width:96px;padding:2px 10px;margin:0 3px;border-bottom:3px solid var(--acc);text-align:center;color:var(--acc);font-weight:900}
+.blank-slot.filled{background:var(--acc-soft);border-radius:8px}
+.choice-grid{display:grid;gap:9px;margin-top:16px}
+.choice{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:14px 15px;border-radius:14px;
+  background:#fff;border:2px solid var(--line);font-weight:700;font-size:15.5px;line-height:1.45;
+  transition:all .12s ease;
+}
+.choice .num{width:26px;height:26px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:var(--sage-50);font-weight:900;font-size:13px;color:var(--ink2)}
+.choice.on{border-color:var(--acc);background:var(--acc-soft)}
+.choice.ok{border-color:var(--ok);background:var(--ok-soft)}
+.choice.no{border-color:var(--no);background:var(--no-soft)}
+.choice:disabled{opacity:1}
+/* 개념어 단어 상자(2차 빈칸·3차 X 바른 답) — 번호 없는 칩 그리드 */
+.wordbank-wrap{margin-top:14px;padding:12px;border-radius:16px;background:var(--acc-tint);border:1.5px dashed var(--acc-soft2)}
+.wb-hint{margin:0 0 9px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:-.2px}
+.wordbank{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:7px}
+.wb-chip{
+  display:block;width:100%;padding:9px 8px;border-radius:11px;background:#fff;border:1.5px solid var(--line);
+  font-weight:800;font-size:14px;line-height:1.3;letter-spacing:-.3px;word-break:keep-all;
+  transition:all .12s ease;
+}
+.wb-chip:active{transform:scale(.97);border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
+.wb-chip.ok{border-color:var(--ok);background:var(--ok-soft)}
+.wb-chip.no{border-color:var(--no);background:var(--no-soft)}
+@media (max-width:430px){
+  .wordbank{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}
+  .wb-chip{padding:8px 6px;font-size:13.5px}
+}
+.oxrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.oxbtn{height:110px;border-radius:20px;font-size:34px;font-weight:900;border:3px solid var(--line);background:#fff}
+.oxbtn.o{border-color:#C3E3D0;color:var(--ok);background:#F4FAF6}
+.oxbtn.x{border-color:#EACBD0;color:var(--no);background:#FDF7F8}
+.oxbtn:active{transform:scale(.98)}
+.blank-input{display:flex;gap:8px;margin-top:12px;align-items:stretch}
+.blank-input .input{min-height:54px}
+.blank-input .btn{min-height:54px}
+.blank-input .input{font-size:18px;font-weight:800;text-align:center}
+.fixbox{margin-top:14px;padding:15px;border-radius:16px;background:#F7F3E9;border:1px solid #E8DCC3}
+.fixbox .fixq{font-size:16px;font-weight:800;margin-bottom:10px}
+.progressline{height:8px;border-radius:999px;background:var(--acc-soft2);overflow:hidden;margin:4px 0 14px}
+.progressline i{display:block;height:100%;background:linear-gradient(90deg,var(--sage-700),var(--sage-500));width:0;transition:width .25s ease}
+.meta-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+
+/* ---------- 피드백 ---------- */
+.feedback{margin-top:14px;border-radius:16px;padding:15px 16px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+.feedback.ok{background:var(--ok-soft);border-color:#C3E3D0}
+.feedback.no{background:var(--no-soft);border-color:#EACBD0}
+.feedback.warn{background:var(--warn-soft);border-color:#E8DCC3}
+.feedback h4{font-size:16px;margin-bottom:6px;color:var(--ink)}
+.feedback.no h4{color:#8E4650}
+.feedback.ok h4{color:#356B4E}
+.feedback.warn h4{color:#6F5A2B}
+.feedback .ans{font-weight:900;color:var(--ok);margin:4px 0}
+.feedback .why{font-size:14px;color:var(--ink2);line-height:1.7}
+.feedback .why b{color:var(--ink)}
+.split-list{display:grid;gap:8px;margin-top:10px}
+.split-row{display:flex;gap:8px;align-items:center;padding:9px 10px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.split-row .txt{flex:1;font-size:14px;font-weight:700;line-height:1.45}
+.split-row .btns{display:flex;gap:5px}
+.split-row .btns button{width:38px;height:34px;border-radius:9px;border:1.5px solid var(--line);font-weight:900;background:#F7FBF8}
+.split-row .btns button.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.split-row .btns button.o.on,
+.split-row .btns button.x.on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.split-row .btns button.bad{border:2px dashed var(--no);color:var(--no);background:#FDF7F8}
+.split-row .why{font-size:12px;color:var(--muted);margin-top:2px}
+.split-row .why.redo{color:var(--no);font-weight:800}
+.actionbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.96);
+  backdrop-filter:blur(8px);border-top:1px solid var(--line);
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+.actionbar .inner{max-width:1080px;margin:0 auto;display:flex;gap:9px;align-items:center}
+.actionbar .inner .btn{flex:1}
+.keyhint{font-size:12px;color:var(--muted);font-weight:700}
+
+/* ---------- 서술형 ---------- */
+.essay-cond{margin:10px 0;padding:12px 14px;border-radius:13px;background:var(--sage-50);border:1px solid var(--acc-soft2);font-size:13.5px;color:var(--ink2)}
+.essay-cond b{color:var(--acc-deep)}
+.kwlist{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.kw{padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:800;background:var(--sage-50);color:var(--muted)}
+.kw.hit{background:var(--ok-soft);color:var(--ok)}
+.kw.miss{background:var(--no-soft);color:var(--no)}
+.model{margin-top:12px;padding:14px;border-radius:14px;background:#FAFCFB;border:1px dashed var(--line);font-size:14.5px;line-height:1.75}
+/* 모범답안 핵심어 강조 (2026-12-02 사용자 지정: "밑줄보다 진하게 다른색으로 강조") —
+   채점 키워드·별칭을 굵고 진한 파랑 + 은은한 파랑 배경으로. 폰에서도 한눈에 들어오게. */
+.model-key{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:999px;background:#e8efff;color:#1d4ed8;
+  font-size:11.5px;font-weight:800;letter-spacing:-.2px;vertical-align:middle;white-space:nowrap}
+.model .hl{color:#1d4ed8;font-weight:900;background:rgba(29,78,216,.11);border-radius:4px;padding:0 2px;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+@media (max-width:430px){
+  .model{padding:12px;font-size:14px;line-height:1.78}
+  .model-key{display:block;margin:6px 0 0;width:-moz-fit-content;width:fit-content;white-space:normal;line-height:1.35}
+  .model .hl{background:rgba(29,78,216,.13)}
+}
+
+/* ---------- 리포트 ---------- */
+.hl-item{padding:8px 10px;margin-top:6px;border-radius:8px;background:linear-gradient(transparent 45%, var(--acc-soft2) 45%);font-size:14px;line-height:1.6}
+.report-hero{padding:24px;border-radius:22px;background:linear-gradient(145deg,var(--acc-deep),var(--acc-deep2));color:#fff;box-shadow:var(--shadow);transition:background .35s ease}
+.report-hero h2{font-size:26px;letter-spacing:-.6px}
+.report-hero p{font-size:13.5px;opacity:.8;margin-top:4px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat{background:rgba(255,255,255,.12);border-radius:14px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px;line-height:1.2}
+.stat span{font-size:11.5px;opacity:.8;font-weight:700}
+.report-list{display:grid;gap:10px;margin-top:14px}
+
+/* ---------- 게임 ----------
+   2026-12-03 파스텔 세이지그린 개편 — 사용자가 보내 준 참고 화면(영단어 게임 8종 카드 그리드)처럼
+   '게임별 파스텔 카드 + 미리보기 그림 + PLAY! + 코카'로 골라 보기 화면을 꾸몄다.
+   카드 한 장은 한 가지 파스텔 포인트 색만 쓰고(--gc/--gc-soft/--gc-ink), 바탕은 흰색·미스트 화이트. */
+.game-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.game-card{padding:18px;border-radius:18px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px}
+.game-card .ico{font-size:26px}
+.game-card h3{font-size:17px}
+.game-card p{font-size:12.5px;color:var(--muted);font-weight:700;flex:1}
+
+.game-menu{display:grid;gap:12px}
+.gm-head{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:18px;
+  background:linear-gradient(135deg,#FFFFFF,#EDF6F0);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.gm-head .gm-t{flex:1;min-width:0}
+.gm-head b{display:block;font-size:15.5px;letter-spacing:-.3px;color:var(--ink)}
+.gm-head span{font-size:12px;color:var(--muted);font-weight:700}
+.gm-head img{width:44px;height:44px;object-fit:contain;flex:0 0 auto}
+.gm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.gm-card{display:flex;flex-direction:column;padding:0;overflow:hidden;background:#fff;
+  border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-sm);text-align:center;
+  transition:transform .1s ease, box-shadow .16s ease;
+  --gc:#4E8C69;--gc-soft:#DDF0E5;--gc-ink:#35604A}
+.gm-card:active{transform:translateY(1px) scale(.995);box-shadow:0 2px 8px rgba(31,45,39,.08)}
+.gm-band{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 10px;
+  background:var(--gc-soft);color:var(--gc-ink);font-weight:900;font-size:14.5px;letter-spacing:-.3px}
+.gm-band .gm-ico{font-size:17px;line-height:1}
+.gm-art{display:grid;place-items:center;height:92px;margin:10px 11px 0;border-radius:14px;
+  background:linear-gradient(180deg,#FDFEFD,#F7F8F7);border:1px solid #EDEFEE;overflow:hidden}
+.gm-desc{padding:8px 12px 0;min-height:44px;font-size:11.5px;line-height:1.45;color:var(--muted);font-weight:700;word-break:keep-all}
+.gm-play{margin:8px 12px 4px;padding:8px 0;border-radius:999px;background:var(--gc);color:#fff;
+  font-weight:900;font-size:13px;letter-spacing:.6px;box-shadow:0 4px 12px rgba(31,45,39,.16)}
+.gm-best{padding:0 12px 11px;font-size:10.5px;color:var(--muted);font-weight:800}
+/* 리포트·좁은 자리의 간략 카드 — 미리보기 그림 없이 이름·설명·PLAY!만 */
+.gm-card.compact .gm-desc{min-height:0;padding:7px 10px 0}
+.gm-card.compact .gm-play{margin:7px 10px 3px;padding:6px 0;font-size:12px}
+.gm-card.compact .gm-best{padding:0 10px 9px;font-size:10px}
+.gm-card.compact .gm-band{padding:8px 8px;font-size:13.5px}
+.gm-grid.compact-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+/* 게임별 파스텔 포인트 1색 */
+.gm-card.tone-butter{--gc:#B08E3A;--gc-soft:#F7EFD7;--gc-ink:#6B5720}
+.gm-card.tone-sand{--gc:#A98466;--gc-soft:#F5ECE3;--gc-ink:#6A5442}
+.gm-card.tone-sky{--gc:#6B90AB;--gc-soft:#E4EEF4;--gc-ink:#3F5D72}
+.gm-card.tone-blush{--gc:#B87C88;--gc-soft:#F8E6EA;--gc-ink:#7A4A54}
+.gm-card.tone-lilac{--gc:#867DAE;--gc-soft:#ECE9F5;--gc-ink:#4E4770}
+.gm-card.tone-mint{--gc:#4E8C69;--gc-soft:#DDF0E5;--gc-ink:#35604A}
+.gm-card.tone-sage{--gc:#7B9B72;--gc-soft:#E8F0E2;--gc-ink:#4A6141}
+/* 카드 안 미리보기 그림 — 그림 대신 CSS 모양으로 가볍고 선명하게 */
+.gm-art .ga{display:grid;gap:5px}
+.ga-mem{grid-template-columns:repeat(3,24px)}
+.ga-mem i{display:grid;place-items:center;height:24px;border-radius:6px;background:#fff;border:1.5px solid var(--gc);
+  color:var(--gc-ink);font-style:normal;font-size:10px;font-weight:900}
+.ga-mem i.on{background:var(--gc-soft)}
+.ga-hang{justify-items:center;gap:4px}
+.ga-hang b{font-size:14px;letter-spacing:2px;color:var(--gc-ink)}
+.ga-hang em{font-style:normal;font-size:13px;letter-spacing:3px;color:var(--gc)}
+.ga-hang u{display:flex;gap:3px;margin-top:2px;text-decoration:none}
+.ga-hang u i{width:7px;height:7px;border-radius:50%;background:var(--gc);opacity:.85}
+.ga-ttt{grid-template-columns:repeat(3,20px)}
+.ga-ttt i{display:grid;place-items:center;height:20px;border-radius:5px;background:#fff;border:1px solid var(--gc-soft);
+  font-style:normal;font-size:11px;font-weight:900;color:var(--gc-ink)}
+.ga-tiles{grid-template-columns:repeat(2,40px)}
+.ga-tiles i{height:18px;border-radius:6px;background:var(--gc-soft);border:1px solid var(--gc)}
+.ga-chip{grid-template-columns:repeat(3,32px)}
+.ga-chip i{height:17px;border-radius:5px;background:#fff;border:1px solid var(--gc-soft)}
+.ga-bars{grid-template-columns:1fr;gap:5px;width:96px}
+.ga-bars i{height:11px;border-radius:4px;background:var(--gc-soft);border-left:3px solid var(--gc)}
+.ga-balloon{position:relative;width:96px;height:64px}
+.ga-balloon i{position:absolute;bottom:6px;width:22px;height:26px;border-radius:50% 50% 46% 46%;background:var(--gc-soft);border:1.5px solid var(--gc)}
+.ga-balloon i:nth-child(1){left:6px;bottom:10px}
+.ga-balloon i:nth-child(2){left:37px;bottom:22px}
+.ga-balloon i:nth-child(3){left:68px;bottom:6px}
+.ga-balloon i:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:var(--gc)}
+
+.match-board{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}
+.match-btn{min-height:62px;padding:10px;border-radius:13px;background:#fff;border:2px solid var(--line);font-weight:800;font-size:13.5px;line-height:1.4}
+.match-btn.on{border-color:var(--acc);background:var(--acc-soft);box-shadow:0 0 0 3px var(--acc-soft2);transform:translateY(-1px)}
+.match-btn.pick{border-color:var(--acc);background:var(--acc-soft)}
+.match-btn.done{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);opacity:.75}
+/* 2026-12-02 리뉴얼 — 좌우 4쌍 고정 보드 · 맞히면 초록 반짝임 뒤 즉시 리필 · 오답은 빨간 흔들림 */
+.match2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
+.match2 .col{display:grid;grid-auto-rows:1fr;gap:8px;align-content:stretch}
+.match2 .mm{min-height:80px;padding:10px 8px;border-radius:15px;background:#fff;border:2px solid var(--line);
+  font-weight:800;font-size:15.5px;line-height:1.35;word-break:keep-all;transition:all .12s ease}
+.match2 .mm:active{transform:scale(.98)}
+.match2 .mm.pick{border-color:var(--acc);background:var(--acc-soft);box-shadow:0 0 0 3px var(--acc-soft2)}
+.match2 .mm.hit{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);animation:matchPop .3s ease}
+.match2 .mm.bad{border-color:var(--no);background:var(--no-soft);color:var(--no);animation:matchShake .34s ease}
+.match2 .mm.empty{border-style:dashed;background:var(--acc-tint);opacity:.5}
+.match2 .mm:disabled{opacity:1}
+@keyframes matchPop{0%{transform:scale(1)}45%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes matchShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.combo-badge{display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:999px;background:var(--sage-100);color:var(--acc-ink);
+  font-weight:900;font-size:14px;animation:matchPop .3s ease}
+/* 연속 콤보 더블 가점 배지 — 2연속 ×2! +200 처럼 크게 */
+.combo-fx{margin:2px 0 9px;padding:10px 12px;border-radius:14px;text-align:center;font-weight:900;font-size:20px;letter-spacing:-.3px;
+  background:linear-gradient(135deg,var(--acc-mid),var(--acc));color:#fff;box-shadow:0 8px 20px rgba(31,45,39,.18);
+  animation:comboPop .45s cubic-bezier(.3,.1,.3,1)}
+.combo-fx b{color:#EFF9F2;font-size:21px}
+@keyframes comboPop{0%{transform:scale(.82);opacity:.5}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@media (max-width:430px){
+  .match2 .mm{min-height:72px;font-size:15px}
+}
+.order-list{display:grid;gap:8px;margin-top:12px}
+.order-item{display:flex;align-items:center;gap:11px;padding:16px 15px;border-radius:15px;background:#fff;border:2px solid var(--line);font-weight:800;font-size:16px}
+.order-item .handle{font-weight:900;color:var(--muted)}
+.order-item.pick{border-color:var(--acc);background:var(--acc-soft)}
+.sprint-q{font-size:24px;font-weight:900;line-height:1.6;margin:14px 0}
+.sprint-q .bl{display:inline-block;min-width:80px;border-bottom:3px solid var(--acc);color:var(--acc);text-align:center}
+/* 2026-12-02 개편 — 키보드 없이 개념어 보기 10개를 터치로. 문제·타이머·보기가 한 화면에 */
+.sprint-card{padding:16px}
+.sprint-card .sprint-q{font-size:26px;line-height:1.42;margin:6px 0 14px}
+.sprint-bank{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:7px}
+.sprint-bank .wb-chip{font-size:16.5px;padding:13px 8px;min-height:54px}
+.sprint-fb{margin-top:11px;padding:10px 13px;border-radius:12px;font-weight:900;font-size:14px;line-height:1.45}
+.sprint-fb.ok{background:var(--ok-soft);color:#356B4E;border:1.5px solid #C3E3D0}
+.sprint-fb.no{background:var(--no-soft);color:#8E4650;border:1.5px solid #EACBD0}
+.sprint-fb b{color:inherit}
+.sprint-tip{margin-top:10px}
+@media (max-width:430px){
+  .sprint-bank{grid-template-columns:repeat(3,1fr);gap:7px}
+  .sprint-bank .wb-chip{font-size:15.5px;padding:12px 6px;min-height:52px}
+  .sprint-card .sprint-q{font-size:19px;line-height:1.5}
+}
+
+/* ---------- 🃏 카드 뒤집기 (2026-12-03) ---------- */
+.mem-board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.mem-card{min-height:96px;padding:8px 6px;border-radius:16px;border:2px solid var(--line);
+  background:linear-gradient(150deg,#FFFFFF,#F3F9F5);color:#9BAEA3;font-weight:900;font-size:19px;
+  display:grid;place-items:center;word-break:keep-all;line-height:1.28;transition:all .14s ease}
+.mem-card:active{transform:scale(.985)}
+.mem-card.up{background:#fff;border-color:var(--sage-300);color:var(--ink);font-size:13.5px;box-shadow:0 2px 8px rgba(31,45,39,.07)}
+.mem-card.on{background:var(--sage-100);border-color:var(--sage-500);color:var(--acc-deep);box-shadow:0 0 0 3px rgba(31,45,39,.10)}
+.mem-card.matched{background:var(--sage-100);border-color:var(--sage-500);color:var(--acc-deep);opacity:.9;animation:matchPop .3s ease}
+.mem-card.bad{background:var(--no-soft);border-color:#E3B9BF;color:#8E4650;animation:matchShake .34s ease}
+.mem-card:disabled{opacity:1}
+.mem-card.matched:disabled{opacity:.9}
+@media (max-width:430px){
+  .mem-board{gap:7px}
+  .mem-card{min-height:88px}
+  .mem-board .mem-card{font-size:18px}
+  .mem-card.up{font-size:13px}
+}
+.mem-stats{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-weight:800}
+/* 2026-12-03 z7 — 한 판 2세트(12문제): 지금 세트와 그 세트에서 맞힌 짝을 한눈에 */
+.mem-stats .mem-set{color:var(--acc-deep)}
+.mem-stats .mem-set b{font-weight:900}
+/* 게임 화면 아래 코카 한마디 — 남는 아래 공간을 코카로 채운다 */
+.game-foot{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px 2px 0;padding:10px 13px;
+  border-radius:15px;background:var(--sage-50);border:1px solid var(--acc-soft2)}
+.game-foot .gf-koka{width:36px;height:36px;object-fit:contain;flex:0 0 auto}
+.game-foot span{font-size:12px;font-weight:800;color:#4A6356;word-break:keep-all}
+
+/* ---------- 🍫 코카 간식 행맨 (2026-12-03) ---------- */
+.hang-card{padding:15px}
+.hang-snacks{display:flex;gap:5px;justify-content:center;margin:0 0 9px}
+.hang-snacks .hs{font-size:19px;line-height:1;filter:saturate(1);transition:all .2s ease}
+.hang-snacks .hs.gone{filter:grayscale(1);opacity:.22;transform:scale(.86)}
+.hang-cho{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px}
+.hang-cho .hc-lab{font-size:11px;font-weight:900;color:var(--muted);letter-spacing:.4px}
+.hang-cho .hc-val{font-size:16px;font-weight:900;letter-spacing:3px;color:var(--sage-700);background:var(--sage-50);
+  border:1px dashed var(--acc-soft2);border-radius:10px;padding:2px 11px}
+.hang-word{display:flex;gap:7px;justify-content:center;margin:4px 0 10px;flex-wrap:wrap}
+.hang-word .hw{display:grid;place-items:center;width:52px;height:58px;border-radius:12px;background:#fff;
+  border:2px dashed var(--acc-soft2);font-style:normal;font-weight:900;font-size:25px;color:var(--sage-700)}
+.hang-word .hw.filled{border-style:solid;border-color:var(--sage-500);background:var(--sage-100);color:var(--acc-deep)}
+.hang-word .hw.cur{border-color:var(--sage-700);box-shadow:0 0 0 3px rgba(120,184,144,.22)}
+.hang-word .hw.reveal{border-style:solid;border-color:#E3B9BF;background:var(--no-soft);color:#8E4650}
+.hang-mean{text-align:center;font-size:12.5px;font-weight:700;color:var(--ink2);line-height:1.5;margin:0 0 11px;word-break:keep-all}
+.hang-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:7px}
+.hang-chip{min-height:60px;border-radius:14px;background:#fff;border:1.5px solid var(--line);font-weight:900;font-size:23px;color:var(--ink)}
+.hang-chip:active{transform:scale(.97)}
+.hang-chip.used{background:var(--sage-100);border-color:var(--sage-500);color:var(--acc-deep);opacity:.55}
+.hang-chip.bad{background:var(--no-soft);border-color:#E3B9BF;color:#8E4650;animation:matchShake .34s ease}
+.hang-chip:disabled{opacity:1}
+.hang-fb{margin-top:10px;padding:9px 12px;border-radius:12px;font-weight:900;font-size:13.5px;text-align:center}
+.hang-fb.ok{background:var(--ok-soft);color:#356B4E;border:1.5px solid #C3E3D0}
+.hang-fb.no{background:var(--no-soft);color:#8E4650;border:1.5px solid #EACBD0}
+@media (max-width:430px){
+  .hang-card{padding:12px}
+  .hang-word .hw{width:46px;height:52px;font-size:22px}
+  .hang-chips{grid-template-columns:repeat(5,1fr);gap:6px}
+  .hang-chip{min-height:56px;font-size:21px}
+}
+
+/* ---------- ⭕❌ 3×3 코카와 틱택토 (2026-12-03)
+   2026-12-03 사용자 재지시 — "윗쪽도 한줄정도로 줄이고 칸을 올리지"
+   → 중복 제목 줄·상태 줄·코카 말풍선을 위쪽 한 줄(.ttt-koka)로 합치고,
+     초성 칸은 문제 문장의 빈칸 자리에 인라인(.ttt-q .ttt-slots)으로 넣어
+     390×844 폰에서 스크롤 없이 판·문제·자음 키보드가 다 보이게 한다. */
+.ttt-koka{display:flex;align-items:center;gap:5px;margin:0 auto 6px;padding:3px 8px;
+  border-radius:12px;background:#F7FBF8;border:1px solid var(--acc-soft2);min-height:42px}
+.ttt-koka .tk-img{width:28px;height:auto;flex:0 0 auto}
+.ttt-koka .tk-face{font-size:15px;line-height:1;flex:0 0 auto}
+.ttt-koka .who{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:#fff;
+  border:1px solid var(--acc-soft2);font-size:10.5px;font-weight:900;color:#4A6356;white-space:nowrap;flex:0 0 auto}
+.ttt-koka .tk-msg{flex:1 1 auto;min-width:0;font-size:11.5px;font-weight:900;color:#4A6356;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttt-koka .tk-clock{min-width:0;padding:1px 8px;font-size:13.5px;flex:0 0 auto}
+.ttt-koka.cheer{background:#E8F7EE;border-color:#A9D8BC;animation:tkCheer .6s ease-in-out 2}
+.ttt-koka.cheer .tk-img{animation:tkJump .5s ease-in-out 2}
+.ttt-koka.sad{background:#FDF0F2;border-color:#EACBD0;animation:tkSad .8s ease-in-out 1}
+.ttt-koka.sad .tk-img{transform:translateY(4px) rotate(-9deg);filter:grayscale(.35)}
+.ttt-board{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:300px;margin:0 auto 8px}
+.ttt-cell{aspect-ratio:1/1;border-radius:16px;background:#fff;border:2px solid var(--line);display:grid;place-items:center;
+  font-size:38px;font-weight:900;color:#A9BCB1;line-height:1;transition:all .12s ease}
+.ttt-cell:active{transform:scale(.98)}
+.ttt-cell.o{background:var(--sage-100);border-color:var(--sage-500);color:var(--acc-deep)}
+.ttt-cell.x{background:#F5EEE6;border-color:#DCC7B4;color:#8A6242}
+.ttt-cell.win{box-shadow:0 0 0 3px rgba(120,184,144,.38)}
+.ttt-cell:disabled{opacity:1}
+.ttt-quiz{padding:10px 12px 11px;border-radius:14px;background:var(--sage-50);border:1px solid var(--acc-soft2)}
+.ttt-q{font-size:16px;font-weight:800;line-height:1.5;margin:0 0 6px;color:var(--ink);word-break:keep-all}
+/* 문제 문장 속 빈칸 자리의 인라인 초성 칸 — 글자 흐름을 따라 줄바꿈된다 */
+.ttt-q .ttt-slots{display:inline;white-space:nowrap}
+.ttt-slot{display:inline-grid;place-items:center;width:25px;height:29px;margin:0 2px;vertical-align:-5px;
+  border-radius:7px;background:#fff;border:1.5px dashed var(--acc-soft2);
+  font-style:normal;font-weight:900;font-size:15px;color:var(--sage-700)}
+.ttt-slot.on{border-style:solid;border-color:var(--sage-500);background:var(--sage-100);color:var(--acc-deep)}
+.ttt-slot.cur{border-color:var(--sage-700);box-shadow:0 0 0 2px rgba(120,184,144,.20)}
+.ttt-choices{display:grid;gap:7px}
+.ttt-choice{text-align:left;padding:11px 13px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font-weight:800;font-size:13.5px;line-height:1.4}
+.ttt-choice:active{transform:scale(.99)}
+.ttt-choice.ok{border-color:var(--sage-500);background:var(--sage-100)}
+.ttt-choice.no{border-color:#E3B9BF;background:var(--no-soft);color:#8E4650}
+.ttt-choice:disabled{opacity:1}
+.ttt-empty{text-align:center;font-size:13px;color:var(--muted);font-weight:800;padding:6px 0}
+.ttt-keys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.ttt-key{min-height:46px;border-radius:12px;background:#fff;border:1.5px solid var(--line);font-weight:900;
+  font-size:19px;color:var(--ink);padding:0}
+.ttt-key:active{transform:scale(.97)}
+.ttt-key.del{background:#F5EEE6;color:#8A6242;font-size:16px}
+.ttt-key.go{grid-column:span 2;background:var(--acc);color:#fff;font-size:15px;border-color:var(--acc)}
+.ttt-key:disabled{opacity:.5}
+/* 채점 한 줄 — 늘 같은 높이를 차지해 키보드가 위아래로 튀지 않는다 */
+.ttt-fb{margin:0 0 7px;padding:3px 8px;min-height:20px;border-radius:9px;font-size:12px;font-weight:900;
+  text-align:center;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttt-fb.ok{background:var(--ok-soft);color:#356B4E;border:1.5px solid #C3E3D0}
+.ttt-fb.no{background:var(--no-soft);color:#8E4650;border:1.5px solid #EACBD0}
+.ttt-fb.quiet{background:transparent;border:0}
+.ttt-fb b{color:inherit}
+@media (max-width:430px){
+  .ttt-board{max-width:300px;gap:6px}
+  .ttt-cell{font-size:34px;border-radius:15px}
+  .ttt-choice{padding:10px 11px;font-size:13px}
+  .ttt-key{min-height:43px;font-size:18px}
+  .ttt-keys{gap:4px}
+  .ttt-q{font-size:15.5px;line-height:1.48}
+  .ttt-slot{width:24px;height:27px;font-size:14px;vertical-align:-5px}
+}
+/* 아주 좁은 폰(360×640)에서도 한 화면에 — 판 폭을 화면에 맞춰 줄인다 */
+@media (max-width:380px){
+  .ttt-board{max-width:min(300px,76vw)}
+  .ttt-cell{font-size:30px}
+}
+
+/* ---------- 🎈 풍선 터트리기 (2026-12-02 z11) ----------
+   사용자 지정: "위에 모두 없애고 상단 맨위까지 하늘로, 풍선크기는 더 줄이고, 문제수는 빈칸넣기 정도로,
+   코카가 줄에 매달린 풍선을 잡고 있다가 놓치고 하늘로 좌우로 역동적으로 움직이며 올라갔으면"
+   → 화면 맨 위부터 맨 아래까지 하늘(고정 레이어). 헤더·카드 여백 없음.
+     점수·진행·나가기는 하늘 위 모서리의 반투명 칩, 문제는 아래 얇은 띠 하나. */
+.balloon-stage{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#bfe3ff;
+  -webkit-user-select:none;user-select:none;overflow:hidden}
+.balloon-sky{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;
+  background:linear-gradient(180deg,#2e8ed8 0%,#57aee8 24%,#8fd0f5 50%,#c6eaff 76%,#ecfaff 100%)}
+.balloon-sky .bsun{position:absolute;right:9%;top:5%;width:88px;height:88px;border-radius:50%;
+  background:radial-gradient(circle,#fffde7 0%,#fff3b0 46%,rgba(255,243,176,0) 70%);opacity:.95}
+.balloon-sky .bcloud{position:absolute;height:30px;width:118px;border-radius:999px;background:#fff;opacity:.86;
+  box-shadow:0 10px 26px rgba(37,99,235,.07);animation:bCloudDrift 46s linear infinite}
+.balloon-sky .bcloud::before,.balloon-sky .bcloud::after{content:"";position:absolute;border-radius:50%;background:#fff}
+.balloon-sky .bcloud::before{width:58px;height:58px;left:16px;top:-26px}
+.balloon-sky .bcloud::after{width:42px;height:42px;left:64px;top:-18px}
+.balloon-sky .bcloud.c1{left:4%;top:16%;opacity:.9}
+.balloon-sky .bcloud.c2{right:12%;top:40%;width:96px;opacity:.62;animation-duration:62s;animation-direction:reverse}
+.balloon-sky .bcloud.c3{left:38%;top:68%;width:132px;opacity:.5;animation-duration:78s}
+@keyframes bCloudDrift{0%{transform:translateX(-16px)}50%{transform:translateX(16px)}100%{transform:translateX(-16px)}}
+.blive{position:absolute;inset:0;z-index:5}
+
+/* 위쪽 모서리 칩 — 놀이 면적을 가리지 않게 반투명·작게 */
+.bhud{position:absolute;top:0;left:0;right:0;z-index:9;display:flex;align-items:center;gap:6px;
+  padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none}
+.bhud-chip{display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;
+  background:rgba(10,32,54,.34);color:#fff;font-size:12.5px;font-weight:900;letter-spacing:.2px;white-space:nowrap;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(10,30,50,.16)}
+.bhud-chip b{font-variant-numeric:tabular-nums}
+.bhud-chip.score{margin-left:auto;background:rgba(255,255,255,.42);color:#08243c}
+.bhud-chip.score.down{background:rgba(216,31,40,.9);color:#fff}
+.bhud-x{pointer-events:auto;margin-left:2px;width:34px;height:34px;border-radius:50%;flex:0 0 auto;
+  background:rgba(10,32,54,.34);color:#fff;font-size:14px;font-weight:900;display:grid;place-items:center;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+
+/* 하단 문제 띠 — 얇게. 풍선이 이 위에서 사라진다 */
+.balloon-q{position:relative;z-index:7;flex:0 0 auto;padding:9px 14px calc(9px + env(safe-area-inset-bottom));
+  color:#fff;background:linear-gradient(180deg,rgba(13,34,54,.95),rgba(8,24,40,.99));
+  box-shadow:0 -10px 26px rgba(10,30,50,.22)}
+.balloon-q .bq-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:3px}
+.balloon-q .bq-no{font-size:11.5px;font-weight:900;letter-spacing:.3px;color:#ffd166}
+.balloon-q .bq-hint{font-size:11px;font-weight:800;color:rgba(255,255,255,.62)}
+.balloon-q .bq-hint b{color:#9be7ff}
+.balloon-q .bq-head,.balloon-q p{max-width:780px;margin-left:auto;margin-right:auto}
+.balloon-q p{margin:0 auto;font-size:15.5px;font-weight:800;line-height:1.45;letter-spacing:-.3px;word-break:keep-all;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.balloon-q p .bl{display:inline-block;min-width:50px;border-bottom:3px solid #ffd166;color:#ffd166;text-align:center}
+.balloon-q .bq-hint b:last-child{color:#ffd166}
+
+/* 풍선 — 예전 4열 21%보다 작게(16%). 자리·기울기는 엔진이 인라인으로 준다 */
+.balloon{position:absolute;aspect-ratio:1/1.12;max-width:132px;padding:0;background:none;cursor:pointer;
+  will-change:left,top,transform;touch-action:manipulation;z-index:5}
+.balloon .bbody{position:relative;display:grid;place-items:center;width:100%;height:100%;padding:2px 3px;
+  border-radius:50% 50% 48% 48%/46% 46% 54% 54%;text-align:center;word-break:break-word;overflow-wrap:anywhere;
+  font-weight:900;font-size:clamp(9.5px,2.65vw,13px);line-height:1.08;letter-spacing:-.4px;color:#12314f;
+  background:radial-gradient(circle at 32% 24%,rgba(255,255,255,.95),rgba(255,255,255,.15) 46%),var(--bc,#7dc4ff);
+  box-shadow:inset -3px -6px 12px rgba(0,0,0,.10),0 6px 14px rgba(16,42,67,.20)}
+.balloon.long .bbody{font-size:clamp(8.5px,2.25vw,11.5px);letter-spacing:-.5px;line-height:1.05}
+.balloon .bknot{position:absolute;left:50%;bottom:-5px;width:9px;height:6px;margin-left:-4.5px;
+  background:var(--bc,#7dc4ff);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.balloon .bstr{position:absolute;left:50%;top:100%;width:1.5px;margin-left:-.75px;border-radius:2px;
+  background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.12));
+  transform-origin:top center;animation:bStrSway 3.4s ease-in-out infinite}
+.balloon.bc0{--bc:#8fd0ff}.balloon.bc1{--bc:#a9e5c1}.balloon.bc2{--bc:#ffd88a}
+.balloon.bc3{--bc:#ffb3c8}.balloon.bc4{--bc:#c9c3ff}.balloon.bc5{--bc:#9fe7e0}
+.balloon:active .bbody{filter:brightness(.96)}
+.balloon.pop{pointer-events:none}
+.balloon.pop .bbody{animation:bPopGood .55s cubic-bezier(.3,.9,.3,1) forwards}
+.balloon.pop .bbody::after{content:"펑! +100";position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);
+  font-size:13px;font-weight:900;color:#0b6b4a;white-space:nowrap}
+/* 오답 — 풍선은 터지지 않고 빨갛게 흔들리기만 한다(계속 올라감) */
+.balloon.bad .bbody{background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.9),rgba(255,255,255,.12) 46%),#ff9aa5;
+  color:#7a1220;animation:bShake .45s ease}
+.balloon.bad .bbody::after{content:"−80";position:absolute;left:50%;top:-11px;transform:translateX(-50%);
+  background:#d81f28;color:#fff;font-size:11px;font-weight:900;padding:1px 8px;border-radius:999px}
+@keyframes bStrSway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes bPopGood{0%{transform:scale(1)}28%{transform:scale(1.18);filter:brightness(1.1)}
+  70%{transform:scale(1.32);opacity:1}100%{transform:scale(1.44);opacity:0}}
+@keyframes bShake{0%{transform:translateX(0)}18%{transform:translateX(-7px) rotate(-4deg)}
+  38%{transform:translateX(7px) rotate(4deg)}58%{transform:translateX(-5px)}100%{transform:translateX(0)}}
+
+/* 하늘 아래에서 기다리는 코카 — 앱 아이콘과 같은 마스코트 얼굴 그대로(누끼 PNG).
+   풍선이 그를 스쳐 올라간다. */
+.bkoka{position:absolute;left:50%;bottom:2px;width:120px;transform:translateX(-50%);z-index:6;
+  pointer-events:none;animation:bKokaBob 2.6s ease-in-out infinite;
+  filter:drop-shadow(0 6px 14px rgba(10,36,62,.28))}
+.bkoka .koka-img{width:100%;height:auto;display:block}
+@keyframes bKokaBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-4px)}}
+
+/* 오프닝 — 코카가 줄에 매단 풍선을 쥐고 있다가 손을 놓는다 */
+.bintro{position:absolute;inset:0;z-index:8;display:flex;align-items:flex-end;justify-content:center;
+  pointer-events:none;background:radial-gradient(120% 62% at 50% 100%,rgba(255,255,255,.42),rgba(255,255,255,0) 62%);
+  transition:opacity .28s ease}
+.bintro.out{opacity:0}
+.bi-wrap{position:relative;width:min(74%,340px);margin-bottom:1%}
+.bi-svg{width:100%;height:auto;display:block;overflow:visible}
+/* 코카 얼굴 — 아이콘과 같은 그림. 줄·풍선(SVG) 위에 올라간다 */
+.bi-coka{position:absolute;left:18.75%;bottom:0;width:62.5%;height:auto;display:block;z-index:2;
+  filter:drop-shadow(0 8px 16px rgba(10,36,62,.26));animation:biKoka 1s ease-in-out}
+.bi-strings path{fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.6;stroke-linecap:round;
+  animation:biRelease .32s ease .62s forwards}
+.bi-bunch{animation:biBob .5s ease-in-out 1 both,biFly .58s cubic-bezier(.25,.7,.35,1) .64s forwards}
+.bi-msg{position:absolute;right:0;top:46%;z-index:3;padding:5px 12px;border-radius:999px;background:#fff;color:#0d2b45;
+  font-size:13px;font-weight:900;white-space:nowrap;transform:scale(0);transform-origin:0 100%;
+  box-shadow:0 6px 16px rgba(10,40,70,.18);animation:biMsg .9s cubic-bezier(.3,1.4,.5,1) .64s forwards}
+@keyframes biBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes biFly{0%{transform:translateY(0) rotate(0)}55%{transform:translateY(-56px) rotate(-2deg)}
+  100%{transform:translateY(-330px) rotate(3deg);opacity:0}}
+@keyframes biRelease{to{opacity:0}}
+@keyframes biKoka{0%,62%{transform:translateY(0)}72%{transform:translateY(6px)}86%{transform:translateY(2px)}100%{transform:translateY(0)}}
+@keyframes biMsg{0%{transform:scale(0)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .balloon-sky .bcloud,.bkoka,.balloon .bstr{animation:none}
+}
+
+@media (max-width:430px){
+  /* 게임 목록 — 폰에서는 카드 2열(2026-12-02 z7 → 2026-12-03 세이지 카드로 다시 맞춤) */
+  .game-grid{grid-template-columns:1fr 1fr;gap:9px}
+  .game-card{padding:13px 11px;border-radius:16px;gap:5px}
+  .game-card .ico{font-size:21px}
+  .game-card h3{font-size:14px;letter-spacing:-.4px}
+  .game-card p{font-size:11.5px;line-height:1.45}
+  .gm-grid{grid-template-columns:1fr 1fr;gap:9px}
+  .gm-head{padding:10px 12px;gap:9px;border-radius:15px}
+  .gm-head b{font-size:14px}
+  .gm-head span{font-size:11px}
+  .gm-head img{width:36px;height:36px}
+  .gm-card{border-radius:17px}
+  .gm-band{padding:8px 6px;font-size:13px;gap:4px}
+  .gm-band .gm-ico{font-size:15px}
+  .gm-art{height:74px;margin:8px 8px 0;border-radius:11px}
+  .gm-art .ga{gap:4px}
+  .gm-desc{padding:6px 8px 0;min-height:47px;font-size:10.5px;line-height:1.4}
+  .gm-play{margin:7px 8px 3px;padding:7px 0;font-size:12px}
+  .gm-best{padding:0 8px 9px;font-size:10px}
+  .balloon-q{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  .balloon-q p{font-size:15px}
+  .balloon-q .bq-hint{font-size:10px}
+  .bhud{padding:calc(6px + env(safe-area-inset-top)) 8px 0}
+  .bhud-chip{font-size:12px;padding:4px 9px}
+  .bkoka{width:96px;bottom:0}
+}
+/* ---------- 암기 대백과 ---------- */
+.ency-item{padding:14px 16px;border-radius:14px;background:#fff;border:1px solid var(--line);margin-bottom:9px}
+.ency-item h4{font-size:15px;margin-bottom:4px}
+.ency-item .key{display:inline-block;margin:4px 0 6px;padding:4px 10px;border-radius:8px;background:var(--sage-50);color:var(--acc-ink);font-weight:900;font-size:13px}
+.ency-item p{font-size:13px;color:var(--ink2);line-height:1.65}
+
+/* ---------- 반응형 ---------- */
+@media (max-width:760px){
+  :root{--fs:15.5px}
+  .shell{padding:0 12px 30px}
+  .top{margin:0 -12px;padding-left:12px;padding-right:12px}
+  .top .who b{display:none}
+  .qtext{font-size:17.5px}
+  .blank-sentence{font-size:18px}
+  .concept-card{padding:16px}
+  .stat-grid{grid-template-columns:repeat(3,1fr)}
+  .compare{grid-template-columns:1fr}
+  .oxbtn{height:92px}
+  .fsl{display:none}
+  .home-h h2{font-size:20px}
+}
+@media (max-width:420px){
+  .steprail .lb{font-size:9px}
+  .top .tags .chip{display:none}
+}
+
+/* ---------- 좁은 화면: 상단 헤더를 두 줄로 — 단원명이 잘리지 않게 ---------- */
+@media (max-width:560px){
+  .top{flex-wrap:wrap;row-gap:8px;align-items:flex-start}
+  .top .brand{flex:1 1 100%;order:1;min-width:0}
+  .top .tags{flex:1 1 100%;order:2;justify-content:flex-end}
+  .top .unit{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .top .sub{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+}
+@media (max-width:400px){
+  #listBtn{padding:6px 9px;font-size:12px}
+}
+@media print{.actionbar,.top{display:none}}
+
+/* ---------- 폰 홈 화면: 과학·사회·역사 3개가 한 화면에 (2026-12-02 제보) ----------
+   과목 카드 설명 문장이 길어 가로로 넘치며 사회가 잘리고 역사가 화면 밖으로 밀리던 문제,
+   미리보기 모드에서 상단 헤더가 3~4줄로 커져 본문을 가리던 문제를 함께 다듬었다. */
+@media (max-width:600px){
+  .home{padding-top:8px}
+  .home-h{gap:8px;margin-bottom:10px}
+  .home-h h2{font-size:19px;line-height:1.3}
+  .subject-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 12px;
+    overflow:visible;padding-bottom:0}
+  .stab{flex:none;min-width:0;width:auto;padding:9px 6px;border-radius:13px;align-items:center;text-align:center;gap:1px}
+  .stab .mk{font-size:19px;line-height:1.1}
+  .stab .nm{font-size:13.5px;letter-spacing:-.4px;white-space:nowrap}
+  .stab .tg{display:none}                       /* 긴 설명은 숨기고 이름만 — 3개가 잘리지 않게 */
+  .unit-card{flex-wrap:wrap;padding:13px;gap:9px;align-items:flex-start}
+  .unit-card .no{width:38px;height:38px;border-radius:11px;font-size:13px}
+  .unit-card h3{font-size:15.5px;line-height:1.32;word-break:keep-all}
+  .unit-card .meta{gap:4px}
+  .unit-card .meta .chip{font-size:11px;padding:3px 8px}
+  .unit-card .go{flex:1 1 100%;display:flex;justify-content:flex-end;gap:6px;margin-top:2px}
+  .unit-card .go .btn{flex:1}
+  .unit-card .go .btn[data-game]{flex:0 0 52px;margin-left:0 !important}
+  /* 미리보기 모드 헤더: 띠에 이미 표시된 미리보기 칩·저장 칩을 숨겨 2줄 이하로 */
+  .top .tags{gap:4px}
+  .top .tags .chip.preview{display:none !important}
+  .top .tags .sync{display:none}
+  /* 오늘의 추천 카드: 제목이 버튼에 밀려 중간에서 끊기지 않게 버튼을 아래 줄로 */
+  .plan{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ico txt" "btn btn";gap:8px 10px;align-items:center;padding:13px 14px}
+  .plan .ico{grid-area:ico}
+  .plan .grow{grid-area:txt}
+  .plan .btn{grid-area:btn;width:100%}
+  .plan b{word-break:keep-all}
+}
+
+/* ==========================================================================
+   2026-12-03 게임 5가지 개선 — 공통 0.01초 제한시간 · 20초 외우기 · 코카 연출 · 초성 키패드
+   ========================================================================== */
+
+/* ---------- 게임 공통 0.01초 제한시간 (라벨 없이 숫자만 · 마감엔 파스텔 핑크 맥박) ---------- */
+.gt-right{display:flex;align-items:center;gap:8px}
+.gclock{display:inline-flex;align-items:center;justify-content:center;min-width:74px;padding:3px 10px;border-radius:999px;
+  background:#EDF6F0;color:#3C6B52;font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:-.4px;
+  white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(60,107,82,.12)}
+.gclock.warn{background:#FFE4EF;color:#E23E7E;border:1.5px solid #FF9BC4;
+  animation:timerBeat 1.1s ease-in-out infinite,timerGlow 1.1s ease-in-out infinite}
+.gclock.danger{background:#FFD3E4;color:#D6246A;border:1.5px solid #FF4D8D;text-shadow:0 0 10px rgba(255,77,141,.6);
+  animation:timerBeat .62s ease-in-out infinite,timerGlow .62s ease-in-out infinite}
+
+/* ---------- 🃏 카드 뒤집기 — 20초 외우기 배너 ---------- */
+.mem-prev{margin:2px 0 8px;padding:11px 13px;border-radius:16px;text-align:center;
+  background:linear-gradient(135deg,#FFF3F8,#FFFCFE);border:1.5px dashed #FF9BC4}
+.mem-prev .mp-line{display:flex;align-items:baseline;justify-content:center;gap:6px;font-weight:900;color:#B03A6A}
+.mem-prev .mp-line b{font-size:13.5px}
+.mem-prev .mp-num{font-size:27px;font-variant-numeric:tabular-nums;color:#D6246A;letter-spacing:-.6px}
+.mem-prev .mp-sub{margin:2px 0 8px;font-size:11.5px;font-weight:800;color:#8E5D71}
+.mem-prev .mp-set{padding:1px 7px;border-radius:9px;background:#FFD9E8;color:#B03A6A;font-size:11px;font-weight:900}
+.mem-prev .btn{margin-top:2px}
+.mem-card.preview{border-style:solid;border-color:var(--sage-300);background:#fff;color:var(--ink);font-size:12px;opacity:1}
+
+/* ---------- 🍫 코카 간식 행맨 — 간식 옆 코카가 한 입씩 냠냠 ---------- */
+.hang-stage{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.hang-koka{position:relative;flex:0 0 auto;width:92px;display:flex;flex-direction:column;align-items:center;padding-top:20px}
+.hang-koka .hk-img{width:70px;height:auto;display:block;filter:drop-shadow(0 4px 10px rgba(31,45,39,.18))}
+.hang-koka.eat .hk-img{animation:hkEat .6s ease-in-out 2}
+.hang-koka .hk-bubble{position:absolute;left:50%;top:2px;transform:translate(-50%,-100%) scale(1);transform-origin:50% 100%;
+  background:#fff;color:#35604A;font-size:10.5px;font-weight:900;padding:4px 9px;border-radius:999px;white-space:nowrap;
+  border:1.5px solid #C3E3D0;box-shadow:0 4px 10px rgba(31,45,39,.12)}
+.hang-koka.eat .hk-bubble{animation:hkBubble .5s cubic-bezier(.3,1.5,.5,1)}
+.hang-koka .hk-heart{position:absolute;right:10px;top:16px;font-size:16px;animation:hkHeart 1s ease-out forwards}
+.hang-snackbox{flex:1;min-width:0;text-align:center}
+.hang-snackbox .hang-snacks{justify-content:center;flex-wrap:wrap;margin:0 0 3px}
+.hang-snacklab{font-size:10.5px;font-weight:900;color:var(--muted)}
+.hang-snacklab b{color:var(--acc-deep)}
+@keyframes hkEat{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-7px) rotate(-7deg) scale(1.07)}
+  62%{transform:translateY(2px) rotate(5deg) scale(.98)}}
+@keyframes hkBubble{0%{transform:translate(-50%,-100%) scale(.6)}60%{transform:translate(-50%,-100%) scale(1.14)}
+  100%{transform:translate(-50%,-100%) scale(1)}}
+@keyframes hkHeart{0%{opacity:1;transform:translateY(0) scale(.6)}100%{opacity:0;transform:translateY(-24px) scale(1.25)}}
+
+/* ---------- ⭕❌ 코카와 틱택토 — 판 위 코카(만세/실망) 연출만 (모양은 위 블록에서) ---------- */
+@keyframes tkCheer{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes tkJump{0%,100%{transform:translateY(0)}40%{transform:translateY(-9px) rotate(-5deg)}}
+@keyframes tkSad{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+
+/* ---------- 🎈 풍선 — 하늘 위 0.01초 남은 시간 칩 ---------- */
+.bhud-chip.clock{font-variant-numeric:tabular-nums;min-width:58px;justify-content:center;letter-spacing:-.4px}
+.bhud-chip.clock.warn{background:rgba(255,77,141,.88);color:#fff;animation:timerBeat 1.1s ease-in-out infinite}
+.bhud-chip.clock.danger{background:#FF4D8D;color:#fff;animation:timerBeat .62s ease-in-out infinite}
+
+@media (max-width:430px){
+  .gclock{min-width:66px;font-size:15px;padding:2px 8px}
+  .gt-right{gap:6px}
+  .mem-prev .mp-num{font-size:24px}
+  .hang-koka{width:84px}
+  .hang-koka .hk-img{width:62px}
+  .hang-koka .hk-bubble{font-size:10px;padding:3px 8px}
+  .ttt-koka{gap:4px;padding:2px 7px;min-height:40px}
+  .ttt-koka .tk-img{width:26px}
+  .ttt-koka .tk-msg{font-size:10.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  .gclock.warn,.gclock.danger,.ttt-koka.cheer,.ttt-koka.cheer .tk-img,.ttt-koka.sad,
+  .hang-koka.eat .hk-img,.hang-koka.eat .hk-bubble,.bhud-chip.clock.warn,.bhud-chip.clock.danger{animation:none}
+}
+
+/* ==========================================================================
+   2026-12-03 사용자 지시 — "본창의 공간이 최대한 넓어야" : 학습·게임 상단 배너를 슬림 1줄로
+   기존 헤더는 폰에서 3~4줄(아이콘·단원명·설명·버전·태그)이 되어 화면 위 30%를 먹었다.
+   → 높이 44px 한 줄: [← 뒤로] 제목 타이머/점수 [⛶] 만 남기고, 남는 높이는 본문이 쓴다.
+   ========================================================================== */
+#lessonView>.top,#gameView>.top{
+  flex-wrap:nowrap;align-items:center;gap:6px;
+  padding:calc(3px + env(safe-area-inset-top)) 10px 3px;
+  min-height:44px;max-height:58px;
+}
+#lessonView>.top .brand,#gameView>.top .brand{flex:1 1 auto;gap:5px;flex-wrap:nowrap;min-width:0;order:1}
+#lessonView>.top .mark,#gameView>.top .mark{display:none}
+#lessonView>.top .sub,#gameView>.top .sub{display:none}
+#lessonView>.top .ver,#gameView>.top .ver{display:none}
+#lessonView>.top .unit,#gameView>.top .unit{
+  font-size:14.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:block;-webkit-line-clamp:none;
+}
+#lessonView>.top .tags,#gameView>.top .tags{flex:0 0 auto;flex-wrap:nowrap;gap:5px;justify-content:flex-end;order:2}
+#lessonView>.top .tags .btn.sm,#gameView>.top .tags .btn.sm{padding:5px 8px;font-size:12px}
+#gameView>.top .tags .chip#gameScore{display:inline-flex;font-size:12.5px;padding:3px 9px;margin:0}
+#lessonView>.top .qtimer-top{font-size:13.5px;padding:2px 8px;margin-top:0}
+#lessonView>.top .chip#lessonTimer{display:inline-flex;font-size:12px;padding:2px 8px;margin-top:0}
+#lessonView>.top .chip#previewChip2,#lessonView>.top .sync,
+#gameView>.top .chip#previewChip{display:none}
+#lessonView .lesson-head{padding:4px 0 3px}
+#lessonView .steprail .bar{height:5px}
+#lessonView .steprail .lb{font-size:9.5px}
+#lessonView .lesson-body{padding-top:2px}
+#gameView .lesson-body{padding-top:2px;padding-bottom:20px}
+/* 게임 중에는 아래 여백을 걷어 한 판이 폰 한 화면에 들어오게 한다(2026-12-03 틱택토 한 화면 맞춤) */
+body.game-playing .shell{padding-bottom:0}
+/* 게임을 하는 동안에는 체험용 띠(진입·1차·2차…)도 숨겨 게임 공간을 넓힌다 */
+body.game-playing #demoBanner{display:none}
+@media (max-width:560px){
+  #lessonView>.top,#gameView>.top{row-gap:0;align-items:center}
+  /* 한 줄에 다 들어가게 — 문제 타이머(qtimer)만 남기고 전체 학습시간 칩은 숨긴다 */
+  #lessonView>.top .chip#lessonTimer{display:none}
+  #lessonView>.top .tags,#gameView>.top .tags{gap:4px}
+  #lessonView>.top .brand,#gameView>.top .brand{flex:1 1 auto;order:1}
+  #lessonView>.top .tags,#gameView>.top .tags{flex:0 0 auto;order:2;justify-content:flex-end}
+  #lessonView>.top .unit,#gameView>.top .unit{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+}
+@media (max-width:430px){
+  /* 체험용 띠는 한 줄 마디만 — 학습 본창을 가리지 않게 */
+  .demo-banner{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;padding:3px 8px;overflow-x:auto}
+  .demo-banner #demoText{display:none}
+  .demo-banner .jump{display:flex;gap:3px;margin:0}
+  .demo-banner .jump button{padding:1px 6px;font-size:10px}
+  .demo-banner .demo-home,.demo-banner a{font-size:10px;padding:1px 6px;margin:0}
+  #lessonView>.top .unit,#gameView>.top .unit{font-size:13.5px}
+}
+
+/* ---------- 🎯 근거 문장 터치 (국어끝판왕 · 2026-12-03) ----------
+   지문 속 문장을 직접 눌러 ‘정답의 근거’를 고른다. 틀리면 고른 문장과 근거 문장을
+   1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다. 화면 색은 그 학년군 1색만 쓴다. */
+.ev-box{margin-top:14px;padding:14px;border-radius:16px;background:var(--acc-tint);border:1px solid var(--acc-soft2)}
+.ev-ask{font-weight:900;font-size:14.5px;color:var(--acc-deep);margin-bottom:10px;line-height:1.45}
+.ev-passage{display:flex;flex-direction:column;gap:8px}
+.ev-sent{display:flex;gap:9px;align-items:flex-start;width:100%;text-align:left;padding:11px 12px;border-radius:13px;
+  background:#fff;border:1.5px solid var(--line);font-size:14.5px;line-height:1.5;color:var(--ink);transition:border-color .15s,background .15s}
+.ev-sent:active{transform:scale(.995)}
+.ev-sent .ev-no{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  background:var(--acc-soft);color:var(--acc-deep);font-size:12px;font-weight:900}
+.ev-sent .ev-t{flex:1;min-width:0}
+.ev-sent.ok{border-color:var(--ok);background:var(--ok-soft)}
+.ev-sent.ok .ev-no{background:var(--ok);color:#fff}
+.ev-sent.no{border-color:var(--no);background:var(--no-soft)}
+.ev-sent.no .ev-no{background:var(--no);color:#fff}
+.ev-sent.dim{opacity:.55}
+.ev-fb{margin-top:12px;padding:12px 13px;border-radius:13px;font-size:13.5px;line-height:1.6}
+.ev-fb.ok{background:var(--ok-soft);border:1px solid var(--ok);color:var(--ink)}
+.ev-fb.no{background:var(--no-soft);border:1px solid var(--no);color:var(--ink)}
+.ev-fb b{display:block;margin-bottom:6px}
+.ev-fb p{margin:4px 0 0}
+.ev-cmp{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0 4px}
+@media (min-width:560px){.ev-cmp{grid-template-columns:1fr 1fr}}
+.ev-side{padding:10px 12px;border-radius:11px;background:#fff;border:1px solid var(--line);font-size:13.5px;line-height:1.55}
+.ev-side.win{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok-soft)}
+.ev-lab{display:block;font-size:11px;font-weight:900;letter-spacing:.3px;color:var(--muted);margin-bottom:5px}
+.ev-diff{font-style:normal;font-weight:900;color:#C0392B;background:#FFECEA;border-radius:4px;padding:0 2px}
+.ev-retry{margin-top:10px}
+
+/* ---------- 국어끝판왕 · 좁은 화면 헤더 정리 (2026-12-03) ----------
+   브리프의 내비게이션은 ‘← 나가기 · 🏠 · 🙋 선생님 호출’ 셋. 390 폰에서 제목이 잘리지 않도록
+   질문·신고처럼 덜 쓰는 아이콘은 좁은 화면에서 숨긴다(기능은 넓은 화면에 그대로). */
+@media (max-width:480px){
+  #lessonView>.top #askBtn, #lessonView>.top #reportBtn{display:none}
+}
+
+/* ---------- 국어끝판왕 · 게임 카드도 한 화면 1색 (2026-12-03) ----------
+   과사역 앱은 게임마다 다른 파스텔을 썼지만, 국어끝판왕은 브리프의 ‘한 화면 파스텔 1색’ 원칙에 따라
+   모든 게임 카드를 따뜻한 피치/코랄 계열 안에서만 갈라 쓴다(아이콘·그림으로 구분). */
+.gm-card.tone-butter{--gc:#B06A3F;--gc-soft:#FDEFE3;--gc-ink:#7A4426}
+.gm-card.tone-sand{--gc:#B97454;--gc-soft:#FBEDE6;--gc-ink:#7D4A34}
+.gm-card.tone-sky{--gc:#C97A5E;--gc-soft:#FBE9E1;--gc-ink:#83452F}
+.gm-card.tone-blush{--gc:#C2685A;--gc-soft:#FAE6E1;--gc-ink:#7E3B31}
+.gm-card.tone-lilac{--gc:#B96A63;--gc-soft:#F9E7E4;--gc-ink:#7A3F3A}
+.gm-card.tone-mint{--gc:#A9603E;--gc-soft:#FCEFE4;--gc-ink:#74402A}
+.gm-card.tone-sage{--gc:#C07A50;--gc-soft:#FCEFE6;--gc-ink:#7E4A2F}
+
+/* 원장님 미리보기 중에는 좁은 화면에서도 ‘미리보기’ 표시를 숨기지 않는다 */
+@media (max-width:420px){
+  .top .tags .chip.preview{display:inline-flex}
+}
