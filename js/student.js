@@ -3539,7 +3539,7 @@
     if (st.phase === 'between') return st.boardResult === 'win' ? '⭕ 이 판 승리!' : (st.boardResult === 'lose' ? '❌ 코카가 이 판을 가져감' : '🤝 이 판 무승부');
     var quiz = (st.phase === 'quiz' && game) ? game.quizzes[st.cell] : null;
     if (quiz) return rd + ' · 칸 ' + (st.cell + 1) + ' · 초성 ' + quiz.letters.length + '글자';
-    return rd + ' · 빈 칸을 눌러요';
+    return rd + ' · 3판 2선승 · 빈 칸을 눌러요';
   }
   /* 판이 끝난 뒤 결과 한 줄 — 몇 대 몇인지, 다음에 무슨 일이 생기는지 */
   function tttBoardMsg(st) {

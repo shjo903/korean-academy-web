@@ -185,6 +185,7 @@ with sync_playwright() as p:
     pg.click("#gameBack"); pg.wait_for_timeout(300)
     pg.click('.gm-card[data-game="tictactoe"]'); pg.wait_for_timeout(500)
     ok("D9 틱택토 화면", len(pg.query_selector_all(".ttt-cell")) == 9, len(pg.query_selector_all(".ttt-cell")))
+    ok("D9b 틱택토 3판 2선승 안내", "3판 2선승" in pg.inner_text("#gameBody"), pg.inner_text("#gameBody")[:80])
     pg.click("#gameBack"); pg.wait_for_timeout(300)
 
     # 👑 국어 끝판왕 — 첫 스테이지 시작
