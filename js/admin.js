@@ -615,6 +615,7 @@
         '<label class="row" style="gap:6px;align-items:center"><input type="checkbox" data-rvkeep="' + esc(s.id) + '"' + (keep ? ' checked' : '') + '>' +
         '<span class="small">이전 학기 오답 이어 풀기</span></label></div></div>' +
         '<div class="tiny muted" style="margin:6px 0 8px">지금 복습할 문항 <b>' + due + '</b>개' +
+        (set.term ? '' : ' (학기 미정 — 학생 학년 ' + esc(s.grade || '?') + ' 기준)') +
         (arch ? ' · 보관된 이전 학기 오답 <b>' + arch + '</b>개' : '') + '</div>' +
         termRows + '</div>';
     }).join('') || '<p class="muted small">학생이 없습니다.</p>';
