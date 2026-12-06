@@ -58,6 +58,13 @@
   .limit-row .lr-default{grid-column:1 / -1;order:3}
 }
 
+/* ---------- 🎮 게임 설정 탭 (2026-12-05) ---------- */
+.set-group{margin:14px 0 6px;font-size:12.5px;font-weight:900;color:var(--acc-deep,#20594B);
+  letter-spacing:-.2px;padding:2px 2px 0}
+.set-group:first-child{margin-top:0}
+.set-row{background:#FBFDFC}
+.set-row .lr-input{width:100%}
+
 /* ---------- 📚 진도 배정 탭 ---------- */
 .assign-units{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .assign-row{display:grid;grid-template-columns:22px 30px 1fr auto;align-items:center;gap:8px;

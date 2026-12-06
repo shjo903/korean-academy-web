@@ -43,19 +43,20 @@ for uid in ids:
 
 # 3. 끝판왕 1,000점 정규화 — 만점/0점/게이트
 sc = json_eval(ctx, r"""
+/* 2026-12-04 — 제한시간이 모두 같아져 '남은 시간' 대신 '제한시간 안에 얼마나 많이 풀었나(progress)'로 속도 점수 */
 function s(o){ return window.KorGames.stageScore(o); }
 return {
- perfect: s({asked:10, correct:10, wrong:0, limit:100, seconds:0, combo:1}),
- zero: s({asked:10, correct:0, wrong:10, limit:100, seconds:100, combo:0}),
- fastWrong: s({asked:10, correct:1, wrong:9, limit:100, seconds:0, combo:0}),
- cap: s({asked:10, correct:10, wrong:0, limit:100, seconds:-5, combo:1})
+ perfect: s({asked:10, correct:10, wrong:0, progress:1, combo:1}),
+ zero: s({asked:10, correct:0, wrong:10, progress:0, combo:0}),
+ fastWrong: s({asked:10, correct:1, wrong:9, progress:1, combo:0}),
+ cap: s({asked:10, correct:10, wrong:0, progress:1.4, combo:1})
 };
 """)
 ok("3 만점 1,000점", sc["perfect"]["total"] == 1000, sc["perfect"])
-ok("4 정확도 700·속도 200·콤보 100", (sc["perfect"]["accuracy"], sc["perfect"]["speed"], sc["perfect"]["combo"]) == (700, 200, 100), sc["perfect"])
+ok("4 정확도 700·진행량 200·콤보 100", (sc["perfect"]["accuracy"], sc["perfect"]["speed"], sc["perfect"]["combo"]) == (700, 200, 100), sc["perfect"])
 ok("5 0점", sc["zero"]["total"] == 0, sc["zero"])
-ok("6 빨리 틀려도 정확도 60% 미만이면 속도 보너스 비례 축소", sc["fastWrong"]["speed"] <= 40, sc["fastWrong"])
-ok("7 1,000점 상한", sc["cap"]["total"] == 1000, sc["cap"])
+ok("6 정확도 60% 미만이면 진행 보너스 비례 축소", sc["fastWrong"]["speed"] <= 40, sc["fastWrong"])
+ok("7 1,000점 상한(진행량이 넘쳐도)", sc["cap"]["total"] == 1000, sc["cap"])
 
 # 4. 게임 → 점수 요약
 res = json_eval(ctx, r"""

@@ -15,6 +15,7 @@
   var rankRows = [];
   var limitsDraft = null;
   var assignDraft = null;
+  var gameDraft = null;
   var tab = 'live';
   var filterUnit = '';
   var search = '';
@@ -134,6 +135,7 @@
     renderStudents();
     renderLimits();
     renderAssign();
+    renderGames();
     renderRank();
     var unacked = alerts.filter(function (a) { return !a.ack_at; }).length;
     if ($('alertCount')) $('alertCount').textContent = unacked;
@@ -336,6 +338,121 @@
     });
   }
 
+  /* ---------- 🎮 게임 설정 탭 (2026-12-05 사용자 지시) ----------
+     "게임 관리자 설정할수 있게해줘 지금 세팅한건 기본값으로 하고 시간 횟수, 점수,감점등"
+     · 칸 목록과 기본값은 games.js(GAME_SETTING_ROWS · GAME_DEFAULTS)가 유일한 원본이다.
+     · 저장하면 ①이 기기(localStorage → 학생 화면 미리보기에 바로 적용)
+                ②학생 설정(kor:settings.games → Supabase app_state, 학생 기기에 적용)에 함께 들어간다.
+     · 지금까지 저장된 값이 없으면 기본값이 곧 적용값이다. */
+  function gameApi() { return window.KorGames || null; }
+  function gameRows() { var G = gameApi(); return (G && G.gameSettingRows) ? G.gameSettingRows : []; }
+  function gameDefaults() { var G = gameApi(); return (G && G.gameDefaults) ? G.gameDefaults() : {}; }
+  function savedGamesOf(row) {
+    var v = row && row.value;
+    return (v && v.games && typeof v.games === 'object') ? v.games : null;
+  }
+  function gameValuesOf(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return (raw.values && typeof raw.values === 'object') ? raw.values : raw;
+  }
+  function currentGameValues() {
+    var G = gameApi(), pick = null, at = '';
+    (settingsRows || []).forEach(function (r) {
+      var g = savedGamesOf(r);
+      if (!g) return;
+      var t = String(g.updatedAt || (r.value && r.value.updatedAt) || '');
+      if (!pick || t > at) { pick = g; at = t; }
+    });
+    var base = (G && G.gameSettings) ? G.gameSettings() : gameDefaults();
+    var v = gameValuesOf(pick), out = {};
+    gameRows().forEach(function (row) {
+      var raw = (v && v[row.k] !== undefined) ? Math.round(Number(v[row.k])) : Math.round(Number(base[row.k]));
+      out[row.k] = (isFinite(raw) && raw >= row.min && raw <= row.max) ? raw : Math.round(Number(gameDefaults()[row.k]));
+    });
+    return out;
+  }
+  function sameAsDefaults(cur) {
+    var base = gameDefaults(), rows = gameRows();
+    for (var i = 0; i < rows.length; i++) if (Number(cur[rows[i].k]) !== Number(base[rows[i].k])) return false;
+    return true;
+  }
+  function renderGames() {
+    var n = $('gameSetRows');
+    if (!n) return;
+    var rows = gameRows();
+    if (!rows.length) { n.innerHTML = '<p class="muted small">게임 설정을 불러오지 못했습니다.</p>'; return; }
+    var cur = gameDraft || currentGameValues(), base = gameDefaults(), html = '', group = '';
+    rows.forEach(function (row) {
+      if (row.g !== group) { group = row.g; html += '<div class="set-group">' + esc(group) + '</div>'; }
+      html += '<label class="limit-row set-row"><span class="lr-name"><b>' + esc(row.label) + '</b><i>' + esc(row.hint) + '</i></span>' +
+        '<span class="lr-default">기본 ' + esc(base[row.k]) + esc(row.unit) + '</span>' +
+        '<input class="input lr-input" type="number" min="' + row.min + '" max="' + row.max + '" step="' + row.step +
+        '" inputmode="numeric" data-gset="' + row.k + '" value="' + cur[row.k] + '">' +
+        '<span class="lr-unit">' + esc(row.unit) + '</span></label>';
+    });
+    n.innerHTML = html;
+    n.querySelectorAll('[data-gset]').forEach(function (inp) {
+      var k0 = inp.getAttribute('data-gset');
+      if (cur[k0] !== undefined) { inp.value = String(cur[k0]); inp.setAttribute('value', String(cur[k0])); }
+      inp.addEventListener('input', function () {
+        gameDraft = gameDraft || currentGameValues();
+        var v = Math.round(Number(inp.value));
+        if (isFinite(v)) gameDraft[inp.getAttribute('data-gset')] = v;
+      });
+    });
+    var cnt = (settingsRows || []).filter(function (r) { return savedGamesOf(r); }).length;
+    if ($('gameSetSavedAt')) {
+      $('gameSetSavedAt').textContent = (sameAsDefaults(cur) ? '지금 세팅 = 기본값' : '선생님 설정 적용 중') +
+        (cnt ? ' · ' + cnt + '명 저장됨' : ' · 아직 저장한 학생 없음');
+    }
+  }
+  function collectGameValues() {
+    var n = $('gameSetRows'), base = gameDefaults(), out = {}, bad = '';
+    gameRows().forEach(function (row) {
+      var inp = n ? n.querySelector('[data-gset="' + row.k + '"]') : null;
+      var v = Math.round(Number(inp ? inp.value : base[row.k]));
+      if (!isFinite(v) || v < row.min || v > row.max) {
+        bad = bad || (row.label + '은(는) ' + row.min + '~' + row.max + row.unit + ' 사이로 넣어 주세요.');
+        v = Math.round(Number(base[row.k]));
+      }
+      out[row.k] = v;
+    });
+    return { values: out, bad: bad };
+  }
+  function saveGames() {
+    var c = collectGameValues();
+    if (c.bad) { toast(c.bad, 'no'); return; }
+    var G = gameApi();
+    if (G && G.saveGameSettings) G.saveGameSettings(c.values);      /* 이 기기 — 지금 보고 있는 화면에 바로 적용 */
+    var payload = { values: c.values, updatedAt: new Date().toISOString() };
+    var ids = students.map(function (s) { return s.id; });
+    if (!ids.length) {
+      gameDraft = null; renderGames();
+      if ($('gameSetNote')) $('gameSetNote').textContent = '이 기기에만 저장했어요(등록된 학생 없음).';
+      toast('게임 설정을 저장했어요.', 'ok');
+      return;
+    }
+    if ($('gameSetNote')) $('gameSetNote').textContent = '저장 중…';
+    Promise.all(ids.map(function (id) { return Store.settingsSaveFor(id, { games: payload }); })).then(function (res) {
+      var ok = res.filter(function (r) { return !(r && r.ok === false); }).length;
+      gameDraft = null;
+      if ($('gameSetNote')) $('gameSetNote').textContent = ok + '명에게 저장했어요. 학생이 게임을 열 때 바로 적용됩니다.';
+      toast('게임 설정을 ' + ok + '명에게 저장했어요.', 'ok');
+      loadAll();
+    }, function () {
+      if ($('gameSetNote')) $('gameSetNote').textContent = '저장하지 못했습니다.';
+      toast('저장하지 못했습니다.', 'no');
+    });
+  }
+  function resetGames() {
+    var base = gameDefaults(), rows = gameRows();
+    gameDraft = {};
+    rows.forEach(function (r) { gameDraft[r.k] = Math.round(Number(base[r.k])); });
+    renderGames();
+    if ($('gameSetNote')) $('gameSetNote').textContent = '기본값을 채웠어요 — [학생들에게 저장]을 누르면 그 값으로 적용됩니다.';
+    toast('기본값을 채웠어요. 저장을 누르면 적용됩니다.');
+  }
+
   /* ---------- 📚 진도 배정 탭 (2026-12-03) ----------
      학생 화면의 진입 → 1차 → … → 5차 → 게임/끝판왕 순서를 원장님이 정한다.
      저장 위치는 학생 설정(kor:settings.assign) — 제한시간(limits)과 같이 합쳐 저장된다. */
@@ -505,6 +622,9 @@
     });
     if ((b = $('studentSearch'))) b.addEventListener('input', function () { search = b.value; renderStudents(); });
     if ((b = $('limitSave'))) b.addEventListener('click', saveLimits);
+    /* 🎮 게임 설정 */
+    if ((b = $('gameSetSave'))) b.addEventListener('click', saveGames);
+    if ((b = $('gameSetReset'))) b.addEventListener('click', resetGames);
     /* 📚 진도 배정 */
     if ((b = $('assignSave'))) b.addEventListener('click', saveAssign);
     if ((b = $('assignAll'))) b.addEventListener('click', function () {
@@ -536,7 +656,9 @@
         document.querySelectorAll('#adminTabs .tab').forEach(function (x) { x.classList.toggle('on', x === t); });
         show('tabLive', tab === 'live'); show('tabAlerts', tab === 'alerts'); show('tabStudents', tab === 'students');
         show('tabLimits', tab === 'limits'); show('tabAssign', tab === 'assign'); show('tabRank', tab === 'rank');
+        show('tabGames', tab === 'games');
         if (tab === 'assign') renderAssign();
+        if (tab === 'games') { gameDraft = null; renderGames(); }
         if (tab === 'rank') renderRank();
       });
     });

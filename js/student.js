@@ -49,6 +49,9 @@
   var hangTimerId = null;
   var tttFb = null;             /* { ok, pick, answer, cell, quiz } — 칸 채점 표시 */
   var tttTimerId = null;
+  var tlNextId = null;          /* 연표 — 한 판을 맞힌 뒤 다음 판으로 넘어가는 짧은 대기 */
+  var tlPreviewId = null;       /* 연표 — 정답 순서를 보여 주는 5초 타이머 */
+  var tlPrevStop = null;        /* 연표 — 남은 초 표시 갱신 정지 함수 */
   /* 2026-12-03 게임 공통 0.01초 제한시간 — 모든 게임에 적용(사용자 지정) */
   var gclk = { limit: 0, left: 0, active: false, paused: false, startAt: 0, label: '', firing: false, onTimeout: null, kind: '' };
   var gTickId = null, gPaintId = null;
@@ -77,6 +80,7 @@
   var lastAct = '';             /* 마지막 채점을 만든 동작(hook·blank·ox·fix·mc·retry·twin·essay·timeout …) */
   var missKey = '';             /* 오각별 도장을 찍어 둔 문항 키 — 다음 문항으로 가면 지운다 */
   var customLimits = null;      /* 선생님이 학생 설정에 저장한 단계별 제한시간(kor:settings.limits) */
+  var customGames = null;       /* 선생님이 저장한 게임 설정(kor:settings.games) — KorGames 에 그대로 적용 */
   var qTimer = { key: '', limit: 0, left: 0, active: false, firing: false, blocked: '', spec: null, startAt: 0 };
   var qInterval = null;
   var qPaint = null;            /* 40ms 마다 0.01초까지 다시 그리는 표시 타이머(2026-12-03) */
@@ -94,7 +98,7 @@
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1203-k1';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1206-k2';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -841,9 +845,19 @@
     try {
       Store.settingsGet().then(function (v) {
         customLimits = (v && v.limits && typeof v.limits === 'object') ? v.limits : null;
+        /* 2026-12-05 — 선생님이 저장한 게임 설정도 함께 받아 게임 엔진에 적용한다 */
+        customGames = (v && v.games && typeof v.games === 'object') ? v.games : null;
+        applyCustomGames();
         if (view === 'lesson' && engine) syncQTimer();
       }, function () {});
     } catch (e) {}
+  }
+  /* 게임 설정 적용 — 저장된 값이 있을 때만 덮어쓴다(없으면 이 기기에 저장된 값·기본값 그대로) */
+  function applyCustomGames() {
+    var G = window.KorGames;
+    if (!G || !G.applyGameSettings || !customGames) return;
+    var v = (customGames.values && typeof customGames.values === 'object') ? customGames.values : customGames;
+    try { G.applyGameSettings(v); } catch (e) {}
   }
 
   var QTIMER_KEY = 'kor.qtimer.v1';
@@ -1939,7 +1953,7 @@
     setGamePlaying(false);
     if ($('gameBack')) $('gameBack').textContent = '← 나가기';
     $('gameTitle').textContent = u.title + ' · 게임';
-    $('gameSub').textContent = '오늘 배운 내용으로 ' + list.length + '가지 게임 + 👑 국어 끝판왕';
+    $('gameSub').textContent = '오늘 배운 내용으로 ' + list.length + '가지 중 골라요';
     $('gameMark').textContent = '🎮';
     setAccent(s);
     $('gameBody').innerHTML = '<div class="game-menu">' +
@@ -1958,7 +1972,7 @@
   }
 
   /* =====================================================================
-     👑 게임 끝판왕 — 등록된 게임을 1번부터 끝까지 연속 플레이 (2026-12-03)
+     👑 국어 끝판왕 — 등록된 게임을 1번부터 끝까지 연속 플레이 (2026-12-03)
      · 스테이지 목록은 games.js 레지스트리에서 자동으로 온다(finaleStages) — 게임을 더하면 자동 삽입
      · 스테이지마다 1,000점 만점(정확도 700 · 속도 200 · 콤보 100)으로 정규화해 총점을 낸다
      · 각 스테이지가 끝나면 점수 요약을 잓간 보여 주고 바로 다음 스테이지로
@@ -1996,7 +2010,10 @@
      · 2판까지 끝나면 게임 결과 화면 아래에 두 판 점수·합계·평균(1,000점 환산)을 붙인다.
      · 👑 끝판왕은 레지스트리 게임을 각 1판씩 도는 판이라 이 흐름을 타지 않는다.
      ===================================================================== */
-  var SOLO_ROUNDS = 2;
+  /* 2026-12-04 사용자 지정 — "개별 게임은 총 2분(120초). 2분씩 2판이 아니다"
+     → 개별 게임은 한 판(120초)만 한다. (끝판왕은 스테이지마다 60초) */
+  var SOLO_ROUNDS = 1;
+  var FINALE_STAGE_SEC = 60;   /* 기본값 — 선생님이 게임 설정에서 바꾸면 그 값(finaleLimit)을 쓴다 */
   var SOLO_SUMMARY_MS = 1800;
   function clearSolo() {
     if (soloTimerId && window.clearTimeout) window.clearTimeout(soloTimerId);
@@ -2077,7 +2094,7 @@
     finale = { unit: u, stages: stages, idx: 0, results: [], startedAt: Date.now(), done: false };
     startGame(stages[0], u);
     finaleHeader();
-    toast('👑 끝판왕 시작! ' + stages.length + '개 스테이지를 연속으로 통과해요.', 'ok');
+    toast('👑 국어 끝판왕 시작! ' + stages.length + '개 스테이지를 연속으로 통과해요.', 'ok');
   }
   function clearFinale() {
     if (finaleTimerId && window.clearTimeout) window.clearTimeout(finaleTimerId);
@@ -2087,7 +2104,7 @@
   function finaleHeader() {
     if (!finale) return;
     var i = Math.min(finale.idx, finale.stages.length - 1) + 1;
-    if ($('gameTitle')) $('gameTitle').textContent = '👑 끝판왕 ' + i + '/' + finale.stages.length;
+    if ($('gameTitle')) $('gameTitle').textContent = '👑 국어 끝판왕 ' + i + '/' + finale.stages.length;
     if ($('gameSub')) $('gameSub').textContent = finale.unit ? finale.unit.title : '';
     if ($('gameMark')) $('gameMark').textContent = '👑';
   }
@@ -2259,6 +2276,7 @@
   /* 게임 모음에서 ← 나가기 — 들어왔던 단원 학습 화면으로(풀던 단계 그대로) */
   function backToLesson() {
     if (!engine || !unit) { setView('home'); refreshHome(); return; }
+    cancelWaitNext();
     gameMenuShown = false;
     setView('lesson');
     if ($('lessonTitle')) $('lessonTitle').textContent = unit.title;
@@ -2296,6 +2314,11 @@
     hangTimerId = null;
     if (tttTimerId && window.clearTimeout) window.clearTimeout(tttTimerId);
     tttTimerId = null;
+    if (tlNextId && window.clearTimeout) window.clearTimeout(tlNextId);
+    tlNextId = null;
+    if (tlPreviewId && window.clearTimeout) window.clearTimeout(tlPreviewId);
+    tlPreviewId = null;
+    if (tlPrevStop) { tlPrevStop(); tlPrevStop = null; }
     memoryLock = false; memoryWrong = null;
     hangLock = false; hangFb = null; hangReveal = false; hangShake = -1;
     hangMsg = ''; hangEat = false; hangEatCount = 0;
@@ -2313,6 +2336,17 @@
      · 화면의 모든 [data-gclk] 요소에 같은 숫자를 그린다 — 게임마다 자기 자리에 타이머를 둔다.
      · 0 이 되면 그 게임의 onTimeout()을 딱 한 번 부른다(그 문항·판은 오답/실패).
      ===================================================================== */
+  /* 2026-12-06 사용자 지시 — "읽는 글자수에 따라 시간 조절".
+     다음 판이 깔리면 그 판 6쌍의 글자를 읽는 시간(games.js 가 계산한 boardExtra)만큼 시계에 더한다. */
+  function gClockAdd(sec) {
+    sec = Math.max(0, Number(sec) || 0);
+    if (!sec || !gclk.active) return 0;
+    gclk.left = gClockLeft() + sec;
+    gclk.limit = (gclk.limit || 0) + sec;
+    gclk.startAt = Date.now();
+    paintGClock();
+    return gclk.left;
+  }
   function gClockLeft() {
     if (!gclk.active) return 0;
     var passed = gclk.startAt ? Math.max(0, Math.min(0.999, (Date.now() - gclk.startAt) / 1000)) : 0;
@@ -2322,8 +2356,9 @@
     var s = gClockLeft();
     if (s < 0.005) s = 0;
     var out;
-    if (s > 60) {
-      var m = Math.floor(s / 60), sec = s - m * 60;
+    if (s >= 60 || gclk.limit >= 60) {
+      var m = Math.floor(s / 60), sec = Math.round((s - m * 60) * 100) / 100;
+      if (sec >= 60) { sec = 0; m += 1; }              /* 1:60.00 으로 보이지 않게 */
       out = m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(2);
     } else {
       out = s.toFixed(2);
@@ -2439,10 +2474,22 @@
   }
 
   /* opts.prev — 개별 게임 2판째에 1판 순서 키를 넘겨 같은 순서가 나오지 않게 한다(games.js roundPick) */
+  /* 👑 끝판왕 스테이지 제한시간 — 게임 설정(finaleLimit)이 있으면 그 값(2026-12-05) */
+  function finaleStageSec() {
+    var G = window.KorGames;
+    try {
+      if (G && G.gameSettings) return Number(G.gameSettings().finaleLimit) || FINALE_STAGE_SEC;
+    } catch (e) {}
+    return FINALE_STAGE_SEC;
+  }
+
   function startGame(type, u, opts) {
     if (finale && finale.done) clearFinale();
     stopGameTimer();
-    var gopt = (opts && opts.prev && opts.prev.length) ? { prev: opts.prev } : null;
+    applyCustomGames();          /* 선생님이 바꾼 게임 설정을 게임을 열 때마다 다시 적용(2026-12-05) */
+    var gopt = (opts && opts.prev && opts.prev.length) ? { prev: opts.prev } : {};
+    /* 👑 끝판왕 스테이지 — 게임마다 60초로 줄인다(7게임을 도는 구조) */
+    if (finale && !finale.done) gopt.limit = finaleStageSec();
     unit = u;
     gameType = type;
     gameMenuShown = false;
@@ -2468,7 +2515,7 @@
       game = window.KorGames.timeline(u, gopt);
       if (!game) return gameFail('이 단원에는 연표가 없어요.');
       renderTimeline(body);
-      startGClock(game.limit, timelineTimeout, '', 'timeline');
+      startGClock(game.limit, timelineTimeout, '', 'timeline');      /* 전체 2분 */
     } else if (type === 'balloon') {
       game = window.KorGames.balloon(u, gopt);
       if (!game) return gameFail('이 단원에는 풍선 문제가 없어요.');
@@ -2476,12 +2523,13 @@
       balloonPoppedId = null;
       renderBalloon(body);
       startBalloonLoop();
+      startGClock(game.state.limit, function () { finishBalloonUI('time'); }, '', 'balloon');   /* 전체 2분 */
     } else if (type === 'memory') {
       game = window.KorGames.memory(u, gopt);
       if (!game) return gameFail('이 단원에는 짝지을 카드가 모자라요.');
       memoryLock = false; memoryWrong = null;
       renderMemory(body);
-      /* 2026-12-03 — 시작하면 20초 외우기. 20초가 지나면 자동으로 뒤집혀 본 게임 시작 */
+      /* 시작하면 20초 외우기 → 그 뒤 본 게임 2분(세트는 제한시간 안에서 계속) */
       startGClock(game.previewLimit, memoryPreviewDone, '', 'memory');
     } else if (type === 'hangman') {
       game = window.KorGames.hangman(u, gopt);
@@ -2489,19 +2537,20 @@
       hangLock = false; hangFb = null; hangReveal = false; hangShake = -1;
       hangMsg = ''; hangEat = false; hangEatCount = 0;
       renderHangman(body);
-      startGClock(game.limit, hangmanTimeout, '', 'hangman');
+      startGClock(game.limit, hangmanTimeout, '', 'hangman');        /* 전체 2분 */
     } else if (type === 'tictactoe') {
       game = window.KorGames.tictactoe(u, gopt);
       if (!game) return gameFail('이 단원에는 칸 문제가 모자라요.');
       tttFb = null;
       renderTtt(body);
+      startGClock(game.limit, tttTimeout, '', 'tictactoe');          /* 전체 2분 — 칸마다 새로 걸지 않는다 */
     } else {
       game = window.KorGames.sprint(u, gopt);
       if (!game) return gameFail('이 단원에는 스피드 문항이 없어요.');
       sprintLock = false;
       sprintFb = null;
       renderSprint(body);
-      startGClock(game.state.limit, failSprint, '', 'sprint');
+      startGClock(game.state.limit, finishSprintUI, '', 'sprint');   /* 전체 2분 */
     }
     $('gameScore').textContent = game ? (game.score ? game.score() : 0) + '점' : '0점';
     /* 🔁 2판째 순서 섞기 — 이번 판의 순서를 기억해 두었다가 다음 판(2판)에 넘긴다 */
@@ -2519,49 +2568,110 @@
     return null;
   }
 
-  /* 2026-12-02 리뉴얼 — 좌우 4쌍만 보여 주고, 맞히면 0.32초 초록 반짝임 뒤 바로 새 쌍으로 리필.
-     40초 타임어택 · 연속 콤보(🔥) · 오답은 빨간 흔들림과 함께 콤보 리셋.
-     2026-12-03 — 타이머는 0.01초 공통 게임 시계(clockChip)로 보여 주고, 시간이 다 되면 그 판은 끝난다.
-     2026-12-03 z7 — 60초 → 40초(더 타이트하게). */
+  /* =====================================================================
+     ⚡ 짝짓기 게임 (2026-12-05 6쌍 확장)
+     사용자 지정 — "한 판에 왼쪽 ↔ 오른쪽이 모두 1:1 짝이 되게. 왼쪽과 오른쪽을
+     차례로 클릭하면 실제 선(SVG)이 이어지게. 잘못 짝지으면 감점과 잠깐 빨간 흔들림만 하고
+     그 판을 포기하지 않고 여러 번 다시 시도. 짝을 다 맞추면 즉시 다음 판이 생겨,
+     제한 시간(90초) 안에 빨리 맞출수록 더 많은 판을 깨워 점수가 더 올라간다."
+     2026-12-05 사용자 지시 — "짝짓기게임은 4대4 보다 더 늘리면 좋겠다 5대5나 6대6"
+     → 한 판을 좌 6 ↔ 우 6 = 12장으로. 카드가 1.5배가 되어 제한시간도 60초 → 90초(한 쌍 15초).
+     · 타이머는 공통 0.01초 시계(.gclock) — 막판에는 파스텔 핑크 맥박(기존 그대로).
+     · 맞힌 두 장은 초록으로 남고, 두 장 사이에 초록 선이 그어진다(누를 때마다 다시 그린다).
+     ===================================================================== */
   function renderMatch(body) {
     var st = game.state;
     var sel = st.selected || { side: '', idx: -1 };
     function cls(side, idx) {
+      var item = (side === 'a' ? st.left : st.right)[idx];
       var c = 'mm';
+      if (item && item.matched) c += ' on';
       if (sel.side === side && sel.idx === idx) c += ' pick';
       if (matchFlash) {
-        var slot = (side === 'a') ? matchFlash.left : matchFlash.right;
-        if (slot === idx) c += (matchFlash.ok ? ' hit' : ' bad');
+        var slot = side === 'a' ? matchFlash.left : matchFlash.right;
+        if (slot === idx) c += matchFlash.ok ? ' hit' : ' bad';
       }
       return c;
     }
-    function card(side, idx) {
-      var item = (side === 'a' ? st.left : st.right)[idx];
-      if (!item) return '<div class="mm empty" aria-hidden="true"></div>';
-      return '<button type="button" class="' + cls(side, idx) + '" data-mm="' + side + '" data-mi="' + idx + '"' +
-        (matchLock ? ' disabled' : '') + '>' + esc(item.text) + '</button>';
+    function col(side) {
+      var arr = side === 'a' ? st.left : st.right, out = '';
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        out += '<button type="button" class="' + cls(side, i) + '" data-mm="' + side + '" data-mi="' + i + '"' +
+          ((matchLock || (it && it.matched)) ? ' disabled' : '') + '>' + esc(it ? it.text : '') + '</button>';
+      }
+      return out;
     }
-    var rows = [];
-    for (var i = 0; i < st.visible; i++) rows.push(i);
-    var multNow = matchMult(st.combo);
-    var fx = (matchFlash && matchFlash.ok && matchFlash.combo >= 2)
-      ? '<div class="combo-fx">🔥 ' + matchFlash.combo + '연속 ×' + matchFlash.mult + '! <b>+' + matchFlash.gain + '점</b></div>'
-      : '';
-    body.innerHTML = '<div class="game-top"><div><b>⚡ 0.1초 짝맞추기 · ' + (game.limit || 40) + '초 타임어택</b> <span class="best">최고 ' + game.best + '점</span></div>' +
+    var badge = '';
+    if (matchFlash && matchFlash.clear) {
+      /* 판 클리어 사실은 아래 'N판 클리어 · 6/6짝' 줄이 이미 알려 준다 — 배지는 받은 점수만 크게 */
+      badge = '<span class="mz-badge ok">🎉 +' + matchFlash.bonus + '</span>';
+    } else if (matchFlash && !matchFlash.ok) {
+      badge = '<span class="mz-badge no">😣 짝이 아니에요 −' + matchFlash.penalty + '</span>';
+    } else if (matchFlash && matchFlash.ok && matchFlash.combo >= 2) {
+      badge = '<span class="mz-badge ok">🔥 ' + matchFlash.combo + '연속 ×' + matchFlash.mult + '</span>';
+    } else if (st.combo >= 2) {
+      badge = '<span class="combo-badge">🔥 ' + st.combo + '연속 ×' + matchMult(st.combo) + '</span>';
+    }
+    var left = (st.left || []).length;
+    var dots = '';
+    for (var d = 0; d < left; d++) dots += '<i class="' + (d < st.boardMatched ? 'on' : '') + '"></i>';
+    body.innerHTML = '<div class="game-top"><div><b>🔗 짝짓기 게임 · ' + Math.round(st.limit || game.limit || 90) + '초</b> <span class="best">최고 ' + game.best + '점</span></div>' +
       '<div class="gt-right">' + clockChip('gt-clock', 'matchTimer') + '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
       '<div class="timerbar"><span class="bar"><i id="matchBar" data-gbar="1" style="width:' +
-      Math.max(0, Math.min(100, (gClockLeft() / (gclk.limit || 40)) * 100)).toFixed(1) + '%"></i></span>' +
-      (st.combo >= 2 ? '<span class="combo-badge">🔥 ' + st.combo + '연속 ×' + multNow + '</span>' : '') +
-      '<span class="tiny">' + st.matched + '쌍</span></div>' +
-      fx +
-      '<div class="match2"><div class="col">' + rows.map(function (i) { return card('a', i); }).join('') + '</div>' +
-      '<div class="col">' + rows.map(function (i) { return card('b', i); }).join('') + '</div></div>';
+      Math.max(0, Math.min(100, (gClockLeft() / (gclk.limit || 90)) * 100)).toFixed(1) + '%"></i></span>' +
+      badge + '<span class="tiny">' + st.boards + '판 클리어 · <b class="mz-dots">' + dots + '</b>' + st.boardMatched + '/' + left + '쌍' +
+      (st.boardExtra ? ' · 📖 ' + st.boardChars + '자 +' + st.boardExtra + '초' : '') + '</span></div>' +
+      '<div class="mz-board" id="mzBoard"><svg class="mz-lines" aria-hidden="true"></svg>' +
+      '<div class="mz-col">' + col('a') + '</div><div class="mz-col">' + col('b') + '</div></div>' +
+      '<p class="mz-hint">왼쪽 → 오른쪽 차례로 눌러 선을 이어요 · 틀리면 −' + (window.KorGames.MATCH ? window.KorGames.MATCH.penalty : 50) + '</p>';
     if (!matchLock) {
       body.querySelectorAll('[data-mm]').forEach(function (n) {
         n.addEventListener('click', function () { pickMatch(n.getAttribute('data-mm'), Number(n.getAttribute('data-mi'))); });
       });
     }
+    mzDrawLines();
     if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
+  }
+
+  /* 선 그리기 — 왼쪽 카드 오른쪽 끝에서 오른쪽 카드 왼쪽 끝까지 SVG 선을 긋는다.
+     레이아웃을 못 읽는 환경(테스트)에서는 자리 순서로 계산해 선은 그대로 남긴다. */
+  function mzDrawLines() {
+    var host = document.getElementById ? document.getElementById('mzBoard') : null;
+    if (!host || !game || gameType !== 'match') return 0;
+    var svg = host.querySelector('.mz-lines');
+    if (!svg) return 0;
+    var st = game.state, links = st.links || [];
+    var hb = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
+    var w = (hb && hb.width) || host.offsetWidth || 0;
+    var h = (hb && hb.height) || host.offsetHeight || 0;
+    var out = '', drawn = 0;
+    for (var i = 0; i < links.length; i++) {
+      var lk = links[i];
+      var le = host.querySelector('[data-mm="a"][data-mi="' + lk.l + '"]');
+      var re = host.querySelector('[data-mm="b"][data-mi="' + lk.r + '"]');
+      if (!le || !re) continue;
+      var lb = le.getBoundingClientRect ? le.getBoundingClientRect() : null;
+      var rb = re.getBoundingClientRect ? re.getBoundingClientRect() : null;
+      var x1, y1, x2, y2, laid = !!(lb && rb && hb && w > 0 &&
+        (lb.right !== rb.right || lb.top !== rb.top || lb.left !== hb.left));
+      if (laid) {
+        x1 = lb.right - hb.left; y1 = lb.top + lb.height / 2 - hb.top;
+        x2 = rb.left - hb.left; y2 = rb.top + rb.height / 2 - hb.top;
+      } else {
+        x1 = w ? w * 0.30 : 60; x2 = w ? w * 0.36 : 74;
+        y1 = ((lk.l + 0.5) / Math.max(1, st.left.length)) * (h || 240);
+        y2 = ((lk.r + 0.5) / Math.max(1, st.right.length)) * (h || 240);
+      }
+      out += '<line class="mz-line' + (lk.n === links.length && matchFlash && matchFlash.ok ? ' new' : '') + '"' +
+        ' x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"' +
+        ' data-l="' + lk.l + '" data-r="' + lk.r + '" />';
+      out += '<circle class="mz-dot" cx="' + x1.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="3.4" />' +
+        '<circle class="mz-dot" cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="3.4" />';
+      drawn += 1;
+    }
+    svg.innerHTML = out;
+    return drawn;
   }
 
   /* 연속 콤보 배수 — 1연속 ×1 · 2연속 ×2 · 3연속 ×4 · 4연속부터 ×8(상한) */
@@ -2574,40 +2684,53 @@
   function pickMatch(side, idx) {
     if (!game || gameType !== 'match' || matchLock || game.isDone()) return;
     var r = game.pick(side, idx);
-    if (r.state === 'pick' || r.state === 'unpick' || r.state === 'none') { renderMatch($('gameBody')); return; }
-    $('gameScore').textContent = game.score() + '점';
-    matchLock = true;
-    gClockPause(true);              /* 반짝임 동안에는 시간을 멈춘다 */
-    if (r.state === 'match') {
-      matchFlash = { ok: true, left: r.left, right: r.right, combo: r.combo, mult: r.mult, gain: r.gain };
-      beep(true);
+    if (r.state === 'pick' || r.state === 'unpick' || r.state === 'none' || r.state === 'taken') {
       renderMatch($('gameBody'));
-      if (window.setTimeout) matchTimerId = window.setTimeout(afterMatch, 480);
-      else afterMatch();
       return;
     }
-    /* 오답 — 두 카드 빨간 흔들림, 콤보 리셋 */
-    matchFlash = { ok: false, left: r.left, right: r.right };
+    if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
+    if (r.state === 'match' || r.state === 'clear') {
+      matchFlash = { ok: true, left: r.left, right: r.right, combo: r.combo, mult: r.mult, gain: r.gain,
+                     clear: r.state === 'clear', board: r.boards, bonus: r.bonus, speedBonus: r.speedBonus };
+      beep(true);
+      if (r.state === 'clear') {
+        matchLock = true;                       /* 판이 바뀌는 0.9초만 잠근다 */
+        renderMatch($('gameBody'));
+        if (window.setTimeout) matchTimerId = window.setTimeout(afterMatch, 900);
+        else afterMatch();
+        return;
+      }
+      renderMatch($('gameBody'));               /* 맞힌 선은 그대로 — 바로 다음 짝을 이어 갈 수 있다 */
+      return;
+    }
+    /* 오답 — 빨간 흔들림 + 감점, 그 판은 계속(재시도 무제한). 시간은 멈추지 않는다 */
+    matchFlash = { ok: false, left: r.left, right: r.right, penalty: r.penalty };
     beep(false);
+    matchLock = true;
     renderMatch($('gameBody'));
-    if (window.setTimeout) matchTimerId = window.setTimeout(clearMatchFlash, 360);
+    if (window.setTimeout) matchTimerId = window.setTimeout(clearMatchFlash, 420);
     else clearMatchFlash();
   }
   function clearMatchFlash() {
     matchTimerId = null;
     if (!game || gameType !== 'match') return;
     matchFlash = null; matchLock = false;
-    gClockPause(false);
     renderMatch($('gameBody'));
   }
+  /* 판을 다 이은 뒤 — 다음 판을 깐다(남은 시간이 있으면 계속). 시간이 다 되면 종료 화면 */
   function afterMatch() {
     matchTimerId = null;
     if (!game || gameType !== 'match') return;
-    game.advance();
     matchFlash = null; matchLock = false;
+    var r = game.advance();
     if (game.isDone()) { finishMatchUI('time'); return; }
-    gClockPause(false);
+    var extra = (game.state && game.state.boardExtra) || 0;
+    if (extra) {
+      gClockAdd(extra);
+      toast('📖 이 판은 글자가 ' + game.state.boardChars + '자 — 읽는 시간 +' + extra + '초', 'ok');
+    }
     renderMatch($('gameBody'));
+    return r;
   }
 
   function finishMatchUI(reason) {
@@ -2621,10 +2744,12 @@
     Store.submitAttempt(unit.id, { item_id: unit.id + '-match', kind: 'game', fmt: 'game', is_correct: true,
       answer_value: String(st.score), seconds: Math.round(game.elapsed()) });
     var bestNow = window.KorGames.bestOf(unit.id + ':match');
-    var head = '⏱ ' + (game.limit || 40) + '초 종료';
+    var head = '⏱ ' + (game.limit || 90) + '초 종료';
     body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">🏆</div>' +
       '<h2 style="margin:8px 0">' + st.score + '점!</h2><p class="muted">' + head +
-      ' · 맞힌 쌍 ' + st.matched + ' · 최대 콤보 🔥 ' + st.maxCombo + ' (×' + matchMult(st.maxCombo) + ')</p>' +
+      ' · 판 클리어 <b>' + st.boards + '판</b> · 맞힌 쌍 ' + st.matched + ' · 최대 콤보 🔥 ' + st.maxCombo + ' (×' + matchMult(st.maxCombo) + ')' +
+      (st.misses ? ' · 틀린 짝 ' + st.misses + '번' : '') + '</p>' +
+      '<p class="small muted">' + (game.limit || 90) + '초 안에 ' + (st.perBoard || 6) + '쌍을 다 이으면 판 클리어 — 빨리 이을수록 보너스가 커요</p>' +
       '<p class="small muted">최고 기록 ' + bestNow + '점</p>' +
       (st.score >= bestNow && st.score > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
@@ -2634,40 +2759,99 @@
   }
 
   function renderTimeline(body) {
-    body.innerHTML = '<div class="game-top"><div><b>⏳ 연표 순서 배틀</b> <span class="best">최고 ' + game.best + '점</span></div>' +
+    var st = game.state;
+    var preview = st.phase === 'preview';        /* 판마다 정답 순서를 5초 먼저 보여 준다 */
+    var head = preview
+      ? '<div class="tl-prev">👀 <b>정답 순서</b> · <span id="tlPrevLeft">' + Math.ceil(game.previewLeft()) + '</span>초 뒤 섞여요</div>'
+      : '';
+    body.innerHTML = '<div class="game-top"><div><b>📜 연표 순서</b> <span class="best">' + (st.round || 1) + '판 · 최고 ' + game.best + '점</span></div>' +
       '<div class="gt-right">' + clockChip('gt-clock', 'tlTimer') + '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
-      '<div class="order-list">' + game.items.map(function (t, i) {
-        return '<button class="order-item' + (game.state.picks.indexOf(i) >= 0 ? ' pick' : '') + '" data-tl="' + i + '">' +
-          '<span class="idx">' + (i + 1) + '</span><span class="grow">' + esc(t.event) + '</span></button>';
+      head +
+      '<div class="order-list' + (preview ? ' preview' : '') + '">' + game.items.map(function (t, i) {
+        return '<button class="order-item' + (preview ? ' fixed' : (st.picks.indexOf(i) >= 0 ? ' pick' : '')) + '" data-tl="' + i + '"' +
+          (preview ? ' disabled' : '') + '>' +
+          '<span class="idx">' + (i + 1) + '</span><span class="grow">' + esc(t.event) + '</span>' +
+          (preview ? '<span class="tl-year">' + esc(t.year) + '</span>' : '') + '</button>';
       }).join('') + '</div>' +
-      '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-g="check">순서 확인</button></div>';
+      '<div class="row" style="margin-top:14px"><button class="btn primary grow" data-g="' + (preview ? 'shuffle' : 'check') + '">' +
+        (preview ? '바로 시작 ▶' : '순서 확인') + '</button></div>';
     body.querySelectorAll('[data-tl]').forEach(function (n) {
       n.addEventListener('click', function () { game.tap(Number(n.getAttribute('data-tl'))); renderTimeline(body); });
     });
     var ck = body.querySelector('[data-g="check"]');
     if (ck) ck.addEventListener('click', function () {
       var r = game.check();
-      if (r.ok) { timelineDone(); return; }
-      toast('아직 순서가 달라요. ' + (r.wrongAt + 1) + '번째를 다시 봐요.', 'no');
+      /* 2026-12-04 — 위쪽 점수 칩이 연표에서 0점에 머물던 것: 채점할 때마다 함께 고친다 */
+      if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
+      if (r.ok) {                                  /* 판을 맞혔어요 — +300, 곧바로 다음 판 */
+        toast('🎉 정답! +300점', 'ok');
+        if (window.setTimeout) tlNextId = window.setTimeout(timelineNextRound, 700);
+        else timelineNextRound();
+        return;
+      }
+      toast('아쉬워요 −' + (game.penalty || 20) + '점', 'no');
       renderTimeline(body);
     });
+    var sh = body.querySelector('[data-g="shuffle"]');
+    if (sh) sh.addEventListener('click', timelineShuffle);
+    if (preview) scheduleTimelineShuffle();
+  }
+  /* 정답 순서를 5초 보여 준 뒤 자동으로 섞는다(두 번째 판부터도 같다) */
+  function scheduleTimelineShuffle() {
+    if (tlPrevStop) { tlPrevStop(); tlPrevStop = null; }
+    if (!window.setTimeout) { timelineShuffle(); return; }
+    if (!tlPreviewId) {
+      var wait = Math.max(300, Math.round(game.previewLeft() * 1000));
+      tlPreviewId = window.setTimeout(timelineShuffle, wait);
+    }
+    tlPrevStop = repeat(function () {
+      var el = $('tlPrevLeft');
+      if (el) el.textContent = String(Math.max(0, Math.ceil(game.previewLeft())));
+      if (game.state.phase !== 'preview') { if (tlPrevStop) tlPrevStop(); tlPrevStop = null; }
+    }, 200);
+  }
+  function timelineShuffle() {
+    if (tlPreviewId && window.clearTimeout) window.clearTimeout(tlPreviewId);
+    tlPreviewId = null;
+    if (tlPrevStop) { tlPrevStop(); tlPrevStop = null; }
+    if (!game || gameType !== 'timeline') return;
+    if (game.state.phase !== 'preview') return;
+    game.shuffleNow();
+    renderTimeline($('gameBody'));
+    toast('순서를 섞었어요!', 'ok');
+  }
+  /* 한 판을 맞힌 뒤 — 2분이 남아 있으면 다음 연표 판(같은 순서가 다시 나오지 않게) */
+  function timelineNextRound() {
+    tlNextId = null;
+    if (!game || gameType !== 'timeline') return;
+    if (game.isDone()) { finishTimelineUI('time'); return; }
+    var r = game.nextRound();
+    if (r.state !== 'next') return;
+    renderTimeline($('gameBody'));
   }
   function timelineDone() { finishTimelineUI('clear'); }
-  /* 시간 초과 — 그 판은 오답(실패). 2026-12-03 사용자 지정 */
+  /* 전체 2분 종료 */
   function timelineTimeout() { finishTimelineUI('time'); }
   function finishTimelineUI(reason) {
-    if (soloRoundGate('timeline', game, reason || 'clear')) return;
-    if (finaleStageActive('timeline')) return finaleStageEnd('timeline', game, reason || 'clear');
+    if (soloRoundGate('timeline', game, reason || 'time')) return;
+    if (finaleStageActive('timeline')) return finaleStageEnd('timeline', game, reason || 'time');
     stopGameTimer();
     if (!game || gameType !== 'timeline') return;
-    var clear = reason !== 'time';
-    if (!clear) game.timeout();
-    var body = $('gameBody');
+    if (tlNextId && window.clearTimeout) window.clearTimeout(tlNextId);
+    tlNextId = null;
+    if (tlPreviewId && window.clearTimeout) window.clearTimeout(tlPreviewId);
+    tlPreviewId = null;
+    if (tlPrevStop) { tlPrevStop(); tlPrevStop = null; }
+    game.finish(reason || 'time');
+    var st = game.state, body = $('gameBody');
     if (unit) Store.submitAttempt(unit.id, { item_id: unit.id + '-timeline', kind: 'game', fmt: 'game',
-      is_correct: clear, answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
-    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">' + (clear ? '🏆' : '⏱') + '</div>' +
-      '<h2 style="margin:8px 0">' + (clear ? game.score() + '점!' : '시간 초과 — 오답 처리') + '</h2>' +
-      '<p class="muted">' + (clear ? game.elapsed().toFixed(1) + '초 · 도전 ' + game.state.tries + '번' : (game.limit || 40) + '초 안에 순서를 다 맞히지 못했어요') + '</p>' +
+      is_correct: st.solvedRounds > 0, answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
+    var bestNow = window.KorGames.bestOf(unit.id + ':timeline');
+    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">⏳</div>' +
+      '<h2 style="margin:8px 0">' + game.score() + '점!</h2>' +
+      '<p class="muted">2분 동안 연표 ' + st.solvedRounds + '판 완성 · 확인 ' + (st.solvedRounds + st.missedChecks) + '번(틀린 확인 ' + st.missedChecks + '번)</p>' +
+      '<p class="small muted">최고 기록 ' + bestNow + '점</p>' +
+      (game.score() >= bestNow && game.score() > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
       '<button class="btn primary" data-g="again">한 번 더</button><button class="btn" data-g="menu">게임 목록</button>' +
       '<button class="btn" data-g="home">학습 목록</button></div></div>';
@@ -2692,11 +2876,11 @@
         ? '<div class="sprint-fb ok">✅ 정답! +' + sprintFb.gain + '점' + (game.state.streak > 1 ? ' · ' + game.state.streak + '연속' : '') + '</div>'
         : '<div class="sprint-fb no">' + (sprintFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(it.a) + '</b></div>';
     }
-    body.innerHTML = '<div class="game-top"><div><b>💨 암기 빈칸 스피드</b> <span class="best">최고 ' + game.best + '점</span></div>' +
+    body.innerHTML = '<div class="game-top"><div><b>⚡ 암기 스피드</b> <span class="best">최고 ' + game.best + '점</span></div>' +
       '<div class="gt-right">' + clockChip('gt-clock', 'sprintTimer') + '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
       '<div class="timerbar"><span class="bar"><i id="sprintBar" data-gbar="1" style="width:' +
-      Math.max(0, Math.min(100, (gClockLeft() / (gclk.limit || 7)) * 100)).toFixed(1) + '%"></i></span>' +
-      '<span class="tiny">' + (game.state.idx + 1) + ' / ' + game.state.items.length + '</span></div>' +
+      Math.max(0, Math.min(100, (gClockLeft() / (gclk.limit || game.state.limit || 120)) * 100)).toFixed(1) + '%"></i></span>' +
+      '<span class="tiny">' + (game.state.idx + 1) + '번째 · 맞힌 <b>' + (game.state.correct || 0) + '</b> · 틀린 <b>' + (game.state.misses || 0) + '</b></span></div>' +
       '<div class="card pad sprint-card"><div class="sprint-q">' + qHtml + '</div>' +
       '<div class="wordbank sprint-bank">' + bank.map(function (c) {
         var cls = 'wb-chip';
@@ -2718,25 +2902,16 @@
     if (!game || gameType !== 'sprint' || sprintLock || sprintFb) return;
     var it = game.current();
     if (!it || game.isDone()) return;
-    var before = game.score();
     var r = game.answer(v);
     sprintLock = true;
-    gClockPause(true);                 /* 채점 표시 동안 시간을 멈춘다 */
-    sprintFb = { ok: r.ok, pick: v, gain: Math.max(0, r.score - before) };
+    sprintFb = { ok: r.ok, pick: v, gain: r.gain };      /* +100 / −100 */
     $('gameScore').textContent = game.score() + '점';
     renderSprint($('gameBody'));
     scheduleSprintAdvance();
   }
+  /* (2026-12-04) 문항별 7초 제한은 없앴다 — 전체 2분 시계 하나가 시간을 잰다 */
   function failSprint() {
-    if (!game || gameType !== 'sprint' || sprintLock || sprintFb) return;
-    var it = game.current();
-    if (!it || game.isDone()) return;
-    var r = game.answer('__timeout__');
-    sprintLock = true;
-    gClockPause(true);
-    sprintFb = { ok: false, pick: '', gain: 0, timeout: true, answer: r.answer };
-    renderSprint($('gameBody'));
-    scheduleSprintAdvance();
+    finishSprintUI('time');
   }
   function scheduleSprintAdvance() {
     if (window.setTimeout) sprintAdvanceId = window.setTimeout(advanceSprint, 500);
@@ -2747,22 +2922,24 @@
     sprintAdvanceId = null;
     if (!game || gameType !== 'sprint') return;
     sprintFb = null; sprintLock = false;
-    game.next();
-    if (game.isDone()) { sprintDone(); return; }
+    game.next();                      /* 문항이 떨어지면 엔진이 같은 단원 문항을 이어 붙인다(2분 계속) */
+    if (game.isDone()) { finishSprintUI('time'); return; }
     renderSprint($('gameBody'));
-    startGClock(game.state.limit, failSprint, '', 'sprint');     /* 다음 문항도 7초 */
   }
-  function sprintDone() {
-    if (soloRoundGate('sprint', game, 'clear')) return;
-    if (finaleStageActive('sprint')) return finaleStageEnd('sprint', game, 'clear');
+  /* 전체 2분 종료 — 결과 화면 */
+  function finishSprintUI(reason) {
+    if (soloRoundGate('sprint', game, reason || 'time')) return;
+    if (finaleStageActive('sprint')) return finaleStageEnd('sprint', game, reason || 'time');
     stopGameTimer();
-    var body = $('gameBody');
-    Store.submitAttempt(unit.id, { item_id: unit.id + '-sprint', kind: 'game', fmt: 'game', is_correct: true,
-      answer_value: String(game.score()), seconds: 60 });
+    if (!game || gameType !== 'sprint') return;
+    game.finish(reason || 'time');
+    var st = game.state, body = $('gameBody');
+    Store.submitAttempt(unit.id, { item_id: unit.id + '-sprint', kind: 'game', fmt: 'game', is_correct: st.correct > 0,
+      answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
     var bestNow = window.KorGames.bestOf(unit.id + ':sprint');
-    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">🏆</div>' +
-      '<h2 style="margin:8px 0">' + game.score() + '점!</h2><p class="muted">맞힌 문제 ' + (game.state.items.length - game.state.misses) + ' / ' + game.state.items.length +
-      ' · 최고 ' + bestNow + '점</p>' +
+    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">💨</div>' +
+      '<h2 style="margin:8px 0">' + game.score() + '점!</h2>' +
+      '<p class="muted">2분 동안 ' + (st.correct + st.misses) + '문제 · 맞힌 ' + st.correct + ' · 틀린 ' + st.misses + ' · 최고 ' + bestNow + '점</p>' +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
       '<button class="btn primary" data-g="again">한 번 더</button><button class="btn" data-g="menu">게임 목록</button>' +
       '<button class="btn" data-g="home">학습 목록</button></div></div>';
@@ -2822,6 +2999,7 @@
           '<span class="bcloud c1"></span><span class="bcloud c2"></span><span class="bcloud c3"></span>' +
           '<div class="bhud">' +
             '<span class="bhud-chip" id="bProg">🎈 <b>1</b>/' + n + '</span>' +
+            clockChip('bhud-chip', 'bTotal') +
             '<span class="bhud-chip clock" id="bClock">0.00</span>' +
             '<span class="bhud-chip score" id="bScore">0점</span>' +
             '<button type="button" class="bhud-x" id="bExit" aria-label="그만하기">✕</button>' +
@@ -2924,7 +3102,7 @@
         if (rl.state === 'gone') { finishBalloonUI('gone'); return rl; }
         if (rl.state === 'lost') {
           renderBalloonQ(); paintBalloons();
-          if (window.setTimeout) toast('⏱ 시간 초과 — 풍선을 놓쳤어요 · 다음 문제!', 'no');
+          if (window.setTimeout) toast('⏱ 시간 초과!', 'no');
         }
       }
     }
@@ -2935,7 +3113,7 @@
     /* 지금 문제의 풍선을 놓치면 다음 문제로 넘어간다 — 아래 문제 띠와 진행 칩도 함께 바꾼다 */
     if (r.state === 'escaped') {
       renderBalloonQ();
-      if (window.setTimeout) toast('🌤 풍선이 하늘로 날아갔어요 · 다음 문제!', 'no');
+      if (window.setTimeout) toast('🌤 놓쳤어요!', 'no');
     }
     if (r.state === 'gone') { finishBalloonUI('gone'); return r; }
     return r;
@@ -3023,10 +3201,10 @@
     var bestNow = window.KorGames.bestOf(unit.id + ':balloon');
     var clear = st.finishReason === 'clear';
     var body = $('gameBody');
-    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">' + (clear ? '🏆' : '🌤') + '</div>' +
+    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">🎈</div>' +
       '<h2 style="margin:8px 0">' + st.score + '점</h2>' +
-      '<p class="muted">' + (clear ? '🎈 ' + st.n + '문제를 모두 맞혔어요!' : '풍선이 모두 하늘로 날아갔어요') + '</p>' +
-      '<p class="small muted">터트린 정답 ' + st.hits + ' / ' + st.n + ' · 오답 ' + st.wrongs + '개 · 놓친 풍선 ' + st.lost + '개 · 최고 기록 ' + bestNow + '점</p>' +
+      '<p class="muted">' + (clear ? '🎈 문제를 모두 맞혔어요!' : '2분 종료 — ' + st.hits + '문제를 맞혔어요') + '</p>' +
+      '<p class="small muted">터트린 정답 ' + st.hits + ' · 오답 ' + st.wrongs + '개 · 놓친 풍선 ' + st.lost + '개 · 최고 기록 ' + bestNow + '점</p>' +
       (st.score >= bestNow && st.score > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
       '<button class="btn primary" data-g="again">한 번 더</button><button class="btn" data-g="menu">게임 목록</button>' +
@@ -3073,8 +3251,8 @@
       '<div class="gt-right">' + (preview ? '' : clockChip('gt-clock', 'memClock')) +
       '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
       prevBanner +
-      '<div class="mem-stats"><span>짝 ' + st.solved + ' / ' + (st.pairsTotal || st.n) + '</span><span>·</span>' +
-        '<span class="mem-set">' + setNo + '/' + setN + '세트 <b>' + st.matched + ' / ' + st.n + '</b></span>' +
+      '<div class="mem-stats"><span class="mem-set">' + setNo + '세트 <b>' + st.matched + ' / ' + st.n + '</b></span><span>·</span>' +
+        '<span>맞힌 짝 ' + st.solved + '</span>' +
         '<span>·</span><span>시도 ' + st.tries + '번</span>' +
         '<span>·</span><span id="memTime">' + game.elapsed().toFixed(0) + '초</span></div>' +
       '<div class="mem-board">' + st.cards.map(function (c, i) {
@@ -3097,14 +3275,16 @@
     if (game.state.phase !== 'preview') return;
     game.beginPlay();
     renderMemory($('gameBody'));
-    startGClock(game.limit, memoryTimeout, '', 'memory');     /* 세트마다 45초 새로 */
+    /* 2026-12-04 — 본 게임 2분 시계는 한 번만 건다. 외우기(20초/8초) 시계가 걸려 있으면 갈아 끼운다 */
+    if (!gclk.active || gclk.limit !== game.limit) startGClock(game.limit, memoryTimeout, '', 'memory');
   }
-  /* 1세트를 다 맞혀 2세트로 — 8초 외우기부터(그 뒤 본 게임 45초) */
+  /* 한 세트를 다 맞히면 다음 세트 — 짧게 외우고(전체 시계는 계속 흐른다) 이어서 */
   function memoryNextSet() {
     memoryLock = false; memoryWrong = null;
     renderMemory($('gameBody'));
-    startGClock(game.preview2Limit || 8, memoryPreviewDone, '', 'memory');
-    toast('1세트 클리어! 2세트 카드가 나와요.', 'ok');
+    toast('세트 클리어! 다음 세트', 'ok');
+    if (window.setTimeout) memoryTimerId = window.setTimeout(memoryPreviewDone, (game.preview2Limit || 8) * 1000);
+    else memoryPreviewDone();
   }
   /* 제한시간(두 세트 합계 180초) 초과 — 그 판은 오답(실패) */
   function memoryTimeout() {
@@ -3165,18 +3345,15 @@
     if (finaleStageActive('memory')) return finaleStageEnd('memory', game, reason || 'clear');
     stopGameTimer();
     if (!game || gameType !== 'memory') return;
-    var clear = reason !== 'time';
-    if (clear) game.finish('clear'); else game.timeout();
+    game.finish(reason || 'time');
     var st = game.state;
-    if (unit) Store.submitAttempt(unit.id, { item_id: unit.id + '-memory', kind: 'game', fmt: 'game', is_correct: clear,
+    if (unit) Store.submitAttempt(unit.id, { item_id: unit.id + '-memory', kind: 'game', fmt: 'game', is_correct: (st.solved || 0) > 0,
       answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
     var bestNow = window.KorGames.bestOf(unit.id + ':memory');
     var body = $('gameBody');
-    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">' + (clear ? '🃏' : '⏱') + '</div>' +
-      '<h2 style="margin:8px 0">' + (clear ? game.score() + '점!' : '시간 초과 — 오답 처리') + '</h2>' +
-      '<p class="muted">' + (clear
-        ? (st.pairsTotal || st.n) + '쌍(' + ((st.sets && st.sets.length) || 2) + '세트)을 모두 맞혔어요 · 시도 ' + st.tries + '번 · ' + game.elapsed().toFixed(1) + '초'
-        : '제한시간 안에 다 맞히지 못했어요 · ' + st.solved + ' / ' + (st.pairsTotal || st.n) + '쌍') + '</p>' +
+    body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">🃏</div>' +
+      '<h2 style="margin:8px 0">' + game.score() + '점!</h2>' +
+      '<p class="muted">2분 동안 ' + ((st.sets && st.sets.length) || 1) + '세트 · 맞힌 짝 ' + st.solved + ' · 헛짚음 ' + st.misses + '번</p>' +
       '<p class="small muted">최고 기록 ' + bestNow + '점</p>' +
       (game.score() >= bestNow && game.score() > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
@@ -3212,7 +3389,7 @@
     }
     var lock = hangLock || st.done;
     var msg = hangMsg || (st.wrongs ? '냠냠… 이건 내 간식이야!' : '간식은 내가 지킬게!');
-    body.innerHTML = '<div class="game-top"><div><b>🍫 코카 간식 행맨</b> <span class="best">' + (st.idx + 1) + ' / ' + st.words.length + '</span></div>' +
+    body.innerHTML = '<div class="game-top"><div><b>🍪 코카 간식 게임</b> <span class="best">' + (st.idx + 1) + ' / ' + st.words.length + '</span></div>' +
       '<div class="gt-right">' + clockChip('gt-clock', 'hangTimer') + '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
       '<div class="card pad hang-card">' +
       '<div class="hang-stage">' +
@@ -3276,22 +3453,22 @@
     }
     if (r.state === 'failed') {
       hangLock = true; hangReveal = true; hangFb = { ok: false, word: r.word }; beep(false);
-      gClockPause(true);
       hangEat = true; hangEatCount += 1; hangMsg = '냠냠! 간식은 다 내 거다냥~';
       renderHangman($('gameBody'));
-      scheduleHangNext(1400);
+      /* 2026-12-04 — 간식을 다 먹으면 2분이 남아도 즉시 종료 */
+      if (r.done) scheduleHangFinish(1200);
+      else scheduleHangNext(1400);
     }
   }
   /* 단어 제한시간(10초) 초과 — 그 단어는 실패(정답 공개)하고 코카가 간식을 다 먹는다 */
+  /* 전체 2분 종료 */
   function hangmanTimeout() {
-    if (!game || gameType !== 'hangman' || hangLock || game.isDone()) return;
-    var r = game.wordTimeout();
-    if (r.state !== 'failed') return;
-    hangLock = true; hangReveal = true; hangFb = { ok: false, word: r.word, timeout: true };
-    beep(false);
-    hangEat = true; hangEatCount += 1; hangMsg = '시간 초과! 남은 간식은 내 거다냥~';
-    renderHangman($('gameBody'));
-    scheduleHangNext(1600);
+    if (!game || gameType !== 'hangman' || game.isDone()) return;
+    finishHangmanUI('time');
+  }
+  function scheduleHangFinish(ms) {
+    if (window.setTimeout) hangTimerId = window.setTimeout(function () { hangTimerId = null; finishHangmanUI('eaten'); }, ms);
+    else finishHangmanUI('eaten');
   }
   function scheduleHangNext(ms) {
     if (window.setTimeout) hangTimerId = window.setTimeout(hangNextWord, ms);
@@ -3303,16 +3480,18 @@
     hangLock = false; hangFb = null; hangReveal = false; hangShake = -1;
     hangMsg = ''; hangEat = false; hangEatCount = 0;
     var r = game.next();
-    if (r.state === 'done' || game.isDone()) { finishHangmanUI(); return; }
+    if (r.state === 'done' || game.isDone()) { finishHangmanUI(game.state.finishReason || 'time'); return; }
+    /* 2026-12-05 버그 수정 — 정답을 맞혀 gClockPause(true) 로 멈춘 시계를 다음 단어에서 다시 건다.
+       이 줄이 없어서 2번 문제부터 2분 시계가 흐르지 않았다. */
+    gClockPause(false);
     renderHangman($('gameBody'));
-    startGClock(game.limit, hangmanTimeout, '', 'hangman');   /* 다음 단어도 10초 */
   }
-  function finishHangmanUI() {
-    if (soloRoundGate('hangman', game, 'clear')) return;
-    if (finaleStageActive('hangman')) return finaleStageEnd('hangman', game, 'clear');
+  function finishHangmanUI(reason) {
+    if (soloRoundGate('hangman', game, reason || 'time')) return;
+    if (finaleStageActive('hangman')) return finaleStageEnd('hangman', game, reason || 'time');
     stopGameTimer();
     if (!game || gameType !== 'hangman') return;
-    game.finish('clear');
+    game.finish(reason || 'time');
     var st = game.state;
     if (unit) Store.submitAttempt(unit.id, { item_id: unit.id + '-hangman', kind: 'game', fmt: 'game', is_correct: st.failed === 0,
       answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
@@ -3320,7 +3499,9 @@
     var body = $('gameBody');
     body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">🍫</div>' +
       '<h2 style="margin:8px 0">' + game.score() + '점!</h2>' +
-      '<p class="muted">단어 ' + st.solved + '개 맞힘 · 아쉬운 단어 ' + st.failed + '개' + (st.timeouts ? ' (시간 초과 ' + st.timeouts + ')' : '') + '</p>' +
+      '<p class="muted">' + (st.finishReason === 'eaten' ? '간식을 다 먹어서 끝났어요' : '2분 종료') +
+      ' · 단어 ' + st.solved + '개 맞힘 · 아쉬운 단어 ' + st.failed + '개</p>' +
+      '<p class="small muted">남은 간식 ' + st.snacks + ' / ' + (st.snacksTotal || game.snacks) + '개</p>' +
       '<p class="small muted">최고 기록 ' + bestNow + '점</p>' +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
       '<button class="btn primary" data-g="again">한 번 더</button><button class="btn" data-g="menu">게임 목록</button>' +
@@ -3332,31 +3513,45 @@
      ⭕❌ 3×3 코카와 틱타토 (2026-12-03) — 턴제 대결
      · 빈 칸을 누르면 그 칸의 개념 문제(설명)가 나온다.
      · 2026-12-03 사용자 지정 — 긴 4지선다 보기 대신 **정답 개념어의 초성만** 자음 14버튼으로 친다
-       (폰 시스템 키보드 없이 한 화면에 쏙). 맞히면 ⭕, 틀리거나 시간 초과면 그 칸은 비고 코카만 ❌.
+       (폰 시스템 키보드 없이 한 화면에 쏙). 맞히면 ⭕, 틀리거나 시간 초과면 **그 칸에 바로 ❌(코카)**가 놓인다
+       (2026-12-04 사용자 지시 — 빈칸으로 남기지 않고 코카의 추가 턴 없이 바로 다음 턴).
      · 판 위쪽 코카 — 내가 ⭕를 얻으면 만세(🙌), 틀리거나 시간 초과면 고개 숙여 실망(😢).
      · 칸 문제 하나당 14초(2026-12-03 z7). 먼저 3줄을 완성하면 승리(+300), 판이 꽉 차면 무승부(+50).
      ===================================================================== */
   function tttKokaHtml() {
     var st = (game && game.state) || {};
-    /* 2026-12-03 사용자 재지시 — "윗쪽도 한줄정도로 줄이고 칸을 올리지"
-       중복 제목(.game-top)·상태줄(.ttt-status)·코카 말풍선을 **한 줄**로 합쳤다:
-       [코카 얼굴] [⭕ 나][❌ 코카] [상태·코카 한마디] [0.01초 시계]  (높이 ~42px)
-       점수는 위 파란 헤더 칩에 이미 있으므로 여기서 또 보여 주지 않는다. */
+    /* 2026-12-04 — 3판 2선승: 위 한 줄의 [⭕ 나][❌ 코카] 칩에 현재 승수를 함께 보여 준다 */
     var mood = (tttFb && st.mood) ? st.mood : '';
     var msg = (tttFb && st.moodMsg) ? st.moodMsg : tttStatusText(st);
     var face = mood === 'cheer' ? '🙌' : (mood === 'sad' ? '😢' : '🐾');
+    var w = st.wins || { o: 0, x: 0 };
     return '<div class="ttt-koka' + (mood ? ' ' + mood : '') + '">' +
       '<span class="tk-face" aria-hidden="true">' + face + '</span>' + kokaImg('tk-img') +
-      '<span class="who">⭕ 나</span><span class="who">❌ 코카</span>' +
+      '<span class="who">⭕ 나 <b>' + (w.o || 0) + '</b></span><span class="who">❌ 코카 <b>' + (w.x || 0) + '</b></span>' +
       '<span class="tk-msg">' + esc(msg) + '</span>' +
       clockChip('tk-clock', 'tttTimer') + '</div>';
   }
-  /* 한 줄 상태 문구 — 문제를 푸는 중이면 '칸 N · 초성 M글자', 아니면 안내 */
+  /* 한 줄 상태 문구 — 3판 2선승이라 지금 몇 판째인지 늘 함께 보여 준다 */
   function tttStatusText(st) {
+    var rd = (st.round || 1) + '/3판';
+    if (st.done) return st.result === 'win' ? '🏆 2선승 — 네가 이겼어요!' : (st.result === 'lose' ? '😼 코카가 먼저 2승을 챙겼어요' : '🤝 무승부예요');
+    if (st.phase === 'roundEnd') return st.result === 'win' ? '🏆 회차 승리! 다음 회차 준비…' : (st.result === 'lose' ? '😼 회차 패배…' : '🤝 회차 무승부');
+    if (st.phase === 'between') return st.boardResult === 'win' ? '⭕ 이 판 승리!' : (st.boardResult === 'lose' ? '❌ 코카가 이 판을 가져감' : '🤝 이 판 무승부');
     var quiz = (st.phase === 'quiz' && game) ? game.quizzes[st.cell] : null;
-    if (st.done) return st.result === 'win' ? '🏆 한 줄 완성 — 네가 이겼어요!' : (st.result === 'lose' ? '😼 코카가 한 줄을 먼저 만들었어요' : '🤝 무승부예요');
-    if (quiz) return '칸 ' + (st.cell + 1) + ' · 초성 ' + quiz.letters.length + '글자';
-    return '빈 칸을 눌러요';
+    if (quiz) return rd + ' · 칸 ' + (st.cell + 1) + ' · 초성 ' + quiz.letters.length + '글자';
+    return rd + ' · 빈 칸을 눌러요';
+  }
+  /* 판이 끝난 뒤 결과 한 줄 — 몇 대 몇인지, 다음에 무슨 일이 생기는지 */
+  function tttBoardMsg(st) {
+    var w = st.wins || { o: 0, x: 0 };
+    var head = st.boardResult === 'win' ? '⭕ 이 판은 내 승리!' : (st.boardResult === 'lose' ? '❌ 코카가 이 판을 가져갔어요' : '🤝 이 판은 무승부');
+    return head + ' (' + (w.o || 0) + ' : ' + (w.x || 0) + ') · 다음 판 준비…';
+  }
+  /* 회차(3판 2선승) 결과 한 줄 */
+  function tttRoundMsg(st) {
+    var w = st.wins || { o: 0, x: 0 };
+    var head = st.result === 'win' ? '🏆 회차 승리! (+500)' : (st.result === 'lose' ? '😼 코카가 회차를 가져갔어요' : '🤝 회차 무승부');
+    return head + ' (' + (w.o || 0) + ' : ' + (w.x || 0) + ') · 다음 회차 준비…';
   }
   function renderTtt(body) {
     if (!game || gameType !== 'tictactoe') return;
@@ -3366,11 +3561,15 @@
     var cells = st.board.map(function (m, i) {
       var cls = 'ttt-cell' + (m === 'o' ? ' o' : m === 'x' ? ' x' : '') + (winning.indexOf(i) >= 0 ? ' win' : '');
       return '<button type="button" class="' + cls + '" data-ttt="' + i + '"' +
-        (m || quiz || st.done ? ' disabled' : '') + '>' + (m === 'o' ? '⭕' : m === 'x' ? '❌' : '') + '</button>';
+        (m || quiz || st.done || st.phase === 'between' ? ' disabled' : '') + '>' + (m === 'o' ? '⭕' : m === 'x' ? '❌' : '') + '</button>';
     }).join('');
     var panel = '';
     if (st.done) {
       panel = '<div class="ttt-quiz"><div class="ttt-empty">' + esc(tttStatusText(st)) + '</div></div>';
+    } else if (st.phase === 'between' || st.phase === 'roundEnd') {
+      var nxt = st.phase === 'roundEnd' ? '다음 회차 ▶' : '다음 판 ▶';
+      panel = '<div class="ttt-quiz"><div class="ttt-empty">' + esc(st.phase === 'roundEnd' ? tttRoundMsg(st) : tttBoardMsg(st)) + '</div>' +
+        '<div class="ttt-keys"><button type="button" class="ttt-key go" data-ttn="1" style="grid-column:span 6">' + nxt + '</button></div></div>';
     } else if (quiz) {
       /* 초성 입력 칸을 문제 문장의 빈칸(@@) 자리에 **그대로** 넣는다 → 「2글자」 줄과
          큰 빈칸 박스 줄이 사라져 문제 높이가 절반으로 줄었다(2026-12-03 사용자 지정). */
@@ -3382,16 +3581,17 @@
       }
       var slotSpan = '<span class="ttt-slots">' + slotHtml + '</span>';
       var parts = String(quiz.q || '').split('@@');
-      var qHtml = parts.length > 1
+      var fromTag = quiz.from ? '<i class="ttt-from">보충 · ' + esc(quiz.from) + '</i> ' : '';
+      var qHtml = fromTag + (parts.length > 1
         ? esc(parts[0]) + slotSpan + esc(parts.slice(1).join(' '))
-        : esc(quiz.q || '') + ' ' + slotSpan;
+        : esc(quiz.q || '') + ' ' + slotSpan);
       var keys = game.jamo.map(function (j) {
         return '<button type="button" class="ttt-key" data-ttj="' + j + '"' + (tttFb ? ' disabled' : '') + '>' + j + '</button>';
       }).join('');
       panel = '<div class="ttt-quiz"><div class="ttt-q">' + qHtml + '</div>' +
         '<p class="ttt-fb' + (tttFb ? (tttFb.ok ? ' ok' : ' no') : ' quiet') + '">' + (tttFb
           ? (tttFb.ok ? '✅ 정답! ⭕를 놓았어요 (+100)'
-            : (tttFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(quiz.a) + '</b> — 코카가 한 수 둬요')
+            : (tttFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(quiz.a) + '</b> — 코카가 그 칸을 가져갔어요')
           : '&nbsp;') + '</p>' +
         '<div class="ttt-keys">' + keys +
           '<button type="button" class="ttt-key del" data-ttb="1"' + (tttFb ? ' disabled' : '') + '>⌫</button>' +
@@ -3410,13 +3610,15 @@
     if (bk) bk.addEventListener('click', function () { backTttJamo(); });
     var go = body.querySelector('[data-ttgo]');
     if (go) go.addEventListener('click', function () { submitTtt(); });
+    var nx = body.querySelector('[data-ttn]');
+    if (nx) nx.addEventListener('click', function () { tttNextBoard(); });
     if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
   }
   function pickTttCell(i) {
     if (!game || gameType !== 'tictactoe' || game.isDone() || tttFb) return;
     if (game.open(i).state !== 'quiz') return;
     renderTtt($('gameBody'));
-    startGClock(game.limit, tttTimeout, '', 'tictactoe');    /* 칸 문제 하나당 14초 */
+    /* 2026-12-04 — 칸마다 시계를 새로 걸지 않는다. 게임 전체 2분 시계 하나가 계속 흐른다 */
   }
   /* 자음 버튼 — 초성 한 글자 */
   function typeTttJamo(j) {
@@ -3432,31 +3634,45 @@
   function submitTtt() {
     if (!game || gameType !== 'tictactoe' || tttFb || game.isDone()) return;
     var r = game.submitJamo();
-    if (r.state === 'short') { toast('초성을 ' + r.slots + '개 모두 채워 주세요.', 'no'); return; }
+    if (r.state === 'short') { toast('초성 ' + r.slots + '개를 다 채워요', 'no'); return; }
     if (r.state !== 'ok' && r.state !== 'no') return;
     afterTttTurn(r);
   }
   function afterTttTurn(r) {
     var q = game.quizzes[r.cell];
     tttFb = { ok: r.correct, timeout: !!r.timeout, cell: r.cell, quiz: q };
-    gClockPause(true);           /* 채점 표시 동안 멈춘 숫자 그대로 — 0.00으로 튀지 않게 */
-    paintGClock();
     beep(r.correct);
     renderTtt($('gameBody'));
     if (game.isDone()) {
-      if (window.setTimeout) tttTimerId = window.setTimeout(finishTttUI, 1100);
-      else finishTttUI();
+      if (window.setTimeout) tttTimerId = window.setTimeout(function () { finishTttUI('time'); }, 1300);
+      else finishTttUI('time');
+      return;
+    }
+    if (r.boardDone) {           /* 판(또는 회차)이 끝났다 — 결과를 잠깐 보여 준 뒤 다음 판/회차 */
+      var wait = r.phase === 'roundEnd' ? 1800 : 1500;
+      if (window.setTimeout) tttTimerId = window.setTimeout(tttNextBoard, wait);
+      else tttNextBoard();
       return;
     }
     if (window.setTimeout) tttTimerId = window.setTimeout(tttSettle, 1200);
     else tttSettle();
   }
+  /* 판 결과를 본 뒤 다음 판 — 2선승이 끝났으면 결과 화면으로 */
+  function tttNextBoard() {
+    tttTimerId = null;
+    tttFb = null;
+    if (!game || gameType !== 'tictactoe') return;
+    if (game.isDone()) { finishTttUI(); return; }
+    var r = game.nextBoard();
+    if (r.state !== 'next') { renderTtt($('gameBody')); return; }
+    renderTtt($('gameBody'));
+  }
   /* 칸 문제 제한시간(14초) 초과 — 틀린 것(❌)으로 친다 */
+  /* 전체 2분 종료 — 게임 끝(칸 문제 시간 초과는 이제 없다: 전체 시계 하나가 시간을 잰다) */
   function tttTimeout() {
-    if (!game || gameType !== 'tictactoe' || game.isDone() || tttFb) return;
-    var r = game.timeout();
-    if (r.state !== 'no') return;
-    afterTttTurn(r);
+    if (!game || gameType !== 'tictactoe' || game.isDone()) return;
+    game.finish('time');
+    finishTttUI('time');
   }
   /* 채점 표시를 걷고 다음 수를 둘 수 있게 한다(테스트는 직접 호출) */
   function tttSettle() {
@@ -3464,22 +3680,25 @@
     tttFb = null;
     if (game && gameType === 'tictactoe') renderTtt($('gameBody'));
   }
-  function finishTttUI() {
-    if (soloRoundGate('tictactoe', game, 'clear')) return;
-    if (finaleStageActive('tictactoe')) return finaleStageEnd('tictactoe', game, 'clear');
+  function finishTttUI(reason) {
+    if (soloRoundGate('tictactoe', game, reason || 'time')) return;
+    if (finaleStageActive('tictactoe')) return finaleStageEnd('tictactoe', game, reason || 'time');
     stopGameTimer();
     if (!game || gameType !== 'tictactoe') return;
     tttFb = null;
-    var st = game.state;
+    if (!game.isDone()) game.finish(reason || 'time');
+    var st = game.state, w = st.wins || { o: 0, x: 0 };
     if (unit) Store.submitAttempt(unit.id, { item_id: unit.id + '-tictactoe', kind: 'game', fmt: 'game',
       is_correct: st.result === 'win', answer_value: String(game.score()), seconds: Math.round(game.elapsed()) });
     var bestNow = window.KorGames.bestOf(unit.id + ':tictactoe');
     var face = st.result === 'win' ? '🏆' : (st.result === 'lose' ? '😼' : '🤝');
-    var msg = st.result === 'win' ? '한 줄 완성! 코카를 이겼어요' : (st.result === 'lose' ? '코카가 한 줄을 먼저 만들었어요' : '무승부 — 다음엔 이길 수 있어요');
+    var msg = st.result === 'win' ? '2선승! 한 줄 완성 — 코카를 이겼어요' : (st.result === 'lose' ? '코카가 먼저 2승을 챙겼어요' : '무승부 — 다음엔 이길 수 있어요');
     var body = $('gameBody');
     body.innerHTML = '<div class="card pad center" style="padding:30px"><div style="font-size:40px">' + face + '</div>' +
       '<h2 style="margin:8px 0">' + game.score() + '점</h2>' +
       '<p class="muted">' + esc(msg) + '</p>' +
+      '<p class="muted small">2분 동안 ' + (st.series || 1) + '회차 · 회차 <b>' + (st.matchWins || 0) + '승 ' + (st.matchLosses || 0) + '패</b>' +
+        ' · 판 ' + (st.boardWins || 0) + '승 ' + (st.boardLosses || 0) + '패' + (st.draws ? ' · 무승부 ' + st.draws : '') + '</p>' +
       '<p class="small muted">정답 ' + st.correct + '개 · 아쉬운 답 ' + st.wrong + '개' + (st.timeouts ? ' (시간 초과 ' + st.timeouts + ')' : '') + ' · 최고 기록 ' + bestNow + '점</p>' +
       (game.score() >= bestNow && game.score() > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
@@ -3489,7 +3708,7 @@
   }
   function bindGameEnd(body) {
     /* 2판까지 끝난 개별 게임 — 결과 카드 아래에 두 판 점수·평균을 붙인다 */
-    if (solo && solo.done && !solo.blotted && solo.rounds.length >= SOLO_ROUNDS && body) {
+    if (SOLO_ROUNDS > 1 && solo && solo.done && !solo.blotted && solo.rounds.length >= SOLO_ROUNDS && body) {
       solo.blotted = true;
       body.innerHTML = body.innerHTML + soloBlockHtml(solo);
       var sum = 0;
@@ -4005,15 +4224,17 @@
     game: function () { return game; }, gameType: function () { return gameType; },
     advanceSprint: advanceSprint,
     sprintFeedback: function () { return sprintFb ? { ok: sprintFb.ok, pick: sprintFb.pick, timeout: !!sprintFb.timeout } : null; },
-    matchAdvance: afterMatch, matchFinish: finishMatchUI, matchClear: clearMatchFlash,
+    matchAdvance: afterMatch, matchFinish: finishMatchUI, matchClear: clearMatchFlash, matchLines: mzDrawLines,
     matchFlash: function () { return matchFlash ? { ok: matchFlash.ok, left: matchFlash.left, right: matchFlash.right } : null; },
     /* 2026-12-03 새 게임 3종 — 반짝임·채점 표시를 걷는 타이머를 테스트가 직접 돌린다 */
     memoryUnlock: memoryUnlock, memoryResolveWrong: memoryResolveWrong,
-    hangNext: hangNextWord, tttSettle: tttSettle, tttFinish: finishTttUI,
+    hangNext: hangNextWord, tttSettle: tttSettle, tttFinish: finishTttUI, tttNextBoard: tttNextBoard,
+    timelineShuffle: timelineShuffle, timelineNextRound: timelineNextRound,
+    sprintFinish: finishSprintUI, hangFinish: finishHangmanUI,
     /* 2026-12-03 개선 5종 — 20초 외우기 · 공통 0.01초 시계 · 초성 입력 · 나가기 */
     memoryStartPlay: memoryStartPlay, memoryPreviewDone: memoryPreviewDone, memoryTimeout: memoryTimeout,
     memoryNextSet: memoryNextSet,
-    gClockTick: gClockTick, gClockFire: gClockFire,
+    gClockTick: gClockTick, gClockFire: gClockFire, gClockAdd: gClockAdd,
     gClockState: function () { return { left: gClockLeft(), leftInt: gclk.left, active: gclk.active, limit: gclk.limit, label: gclk.label, paused: gclk.paused, kind: gclk.kind }; },
     gClockText: gClockText,
     typeTttJamo: typeTttJamo, backTttJamo: backTttJamo, submitTtt: submitTtt, tttTimeout: tttTimeout,

@@ -28,7 +28,8 @@
 .watch .play{width:38px;height:38px;border-radius:50%;background:#B87C88;color:#fff;display:grid;place-items:center;font-size:14px;flex:0 0 auto}
 .watch b{font-size:13.5px;display:block}
 .watch span{font-size:11.5px;color:var(--muted)}
-.timerbar{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);font-weight:800;margin-bottom:8px}
+.timerbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;row-gap:4px;font-size:14px;color:var(--muted);font-weight:800;margin-bottom:8px}
+.timerbar .tiny{white-space:nowrap}   /* 6쌍 확장 — "…6/6쌍"이 좁은 폰에서 쌍만 다음 줄로 떨어지지 않게 */
 .timerbar #matchTimer,.timerbar #sprintTimer{font-size:16px;font-weight:900;color:var(--acc);font-variant-numeric:tabular-nums}
 
 /* ---------- 문제당 제한시간 칩 (2026-12-03 — 0.01초 · 파스텔 핑크 재촉) ----------
@@ -231,3 +232,6 @@
 .subject-tabs .stab.locked .mk{filter:grayscale(1)}
 .teacher-btn{white-space:nowrap}
 .teacher-btn.open{background:var(--acc-soft);color:var(--acc-deep);border-color:var(--acc)}
+
+/* 코카 간식 행맨 보기 칩 — 어느 폭에서나 5×2로 크게 (2026-12-03 z11) */
+.hang-chips{grid-template-columns:repeat(5,minmax(0,1fr))}

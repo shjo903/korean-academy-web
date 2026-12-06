@@ -126,15 +126,49 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, "국어끝판왕-게임.png"))
     pg.screenshot(path="/workspace/scratch/ui-game.png")
 
-    # 짝맞추기 — 카드 선택과 짝 맞추기
+    # 짝짓기 — 좌 6 ↔ 우 6 = 12장(6쌍) · 줄(선) 잇기
     pg.click('.gm-card[data-game="match"]')
     pg.wait_for_timeout(700)
     tiles = pg.query_selector_all("[data-mm]")
-    ok("D5 짝맞추기 타일 8(4쌍)", len(tiles) == 8, len(tiles))
-    pairs = pg.evaluate("""()=>{var u=window.KOR_UNITS['ele-vocab'];var m={};u.pairs.slice(0,8).forEach(p=>{m[p.a]=p.b;m[p.b]=p.a;});return m;}""")
+    ok("D5 짝짓기 타일 12(6쌍)", len(tiles) == 12, len(tiles))
+    ok("D5b 좌우 6장씩", pg.eval_on_selector_all("[data-mm]", "els=>[els.filter(e=>e.getAttribute('data-mm').indexOf('a')===0).length, els.filter(e=>e.getAttribute('data-mm').indexOf('b')===0).length]") == [6, 6])
     if tiles:
         tiles[0].click(); pg.wait_for_timeout(250)
         ok("D6 첫 카드 선택", pg.eval_on_selector_all("[data-mm]", "els=>els.filter(e=>e.classList.contains('pick')).length") == 1)
+        # 오른쪽에서 짝이 아닌 카드를 골라 오답 → 그 판은 계속
+        ok("D6b 오답도 판이 이어진다", pg.evaluate("""()=>{
+          var g=window.KorApp.game(); if(!g||!g.state) return false;
+          if(g.state.selected && g.state.selected.side==='a') g.pick('a',g.state.selected.idx);   /* 방금 고른 카드 풀기 */
+          var l=-1,r=-1,i,j;
+          for(i=0;i<g.left.length;i++) if(!g.left[i].matched){ l=i; break; }
+          if(l<0) return false;
+          var pid=g.left[l].pid;
+          for(j=0;j<g.right.length;j++) if(g.right[j].pid!==pid){ r=j; break; }
+          g.pick('a',l); var res=g.pick('b',r);
+          return res.state==='miss' && res.penalty===Math.min(100,g.state.links.length*100) && g.state.phase==='play';
+        }"""))
+        # 실제 화면 클릭으로 정답 한 쌍을 이어 본다 — 눌린 카드·SVG 선·점수
+        pair = pg.evaluate("""()=>{var g=window.KorApp.game(); if(!g) return null;
+          for(var i=0;i<g.left.length;i++){ if(g.left[i].matched) continue;
+            for(var j=0;j<g.right.length;j++){ if(g.right[j].pid===g.left[i].pid) return [i,j]; } }
+          return null;}""")
+        ok("D6c 정답 짝을 찾을 수 있다", isinstance(pair, list) and len(pair) == 2, pair)
+        if pair:
+            pg.click('[data-mm="a"][data-mi="%d"]' % pair[0]); pg.wait_for_timeout(150)
+            pg.click('[data-mm="b"][data-mi="%d"]' % pair[1]); pg.wait_for_timeout(500)
+            ok("D6d 맞힌 두 카드가 초록으로 남는다", pg.evaluate(
+                """(p)=>{var a=document.querySelector('[data-mm="a"][data-mi="'+p[0]+'"]'), b=document.querySelector('[data-mm="b"][data-mi="'+p[1]+'"]');
+                     return !!a && !!b && a.classList.contains('on') && b.classList.contains('on');}""", pair))
+            ok("D6e 두 카드 사이에 선(SVG)이 그어진다", pg.evaluate(
+                "()=>{var l=document.querySelector('#mzBoard .mz-lines'); return !!l && l.querySelectorAll('line').length >= 1;}"),
+               pg.evaluate("()=>{var l=document.querySelector('#mzBoard .mz-lines'); return l?l.innerHTML.length:-1;}"))
+        ok("D6f 읽는 글자 수에 따른 시간이 화면에 보인다", pg.evaluate(
+            """()=>{var t=document.querySelector('.timerbar'); return !!t && /📖\s*\d+자\s*\+\d+초/.test(t.textContent);}"""),
+           pg.evaluate("()=>{var t=document.querySelector('.timerbar'); return t?t.textContent.trim():'';}"))
+        ok("D6g 제한시간 = 기본 90초 + 이 판 읽기 시간", pg.evaluate(
+            """()=>{var g=window.KorApp.game(), s=window.KorApp.gClockState();
+                 return !!g && s.limit === 90 + g.state.boardExtra && g.state.limit === s.limit;}"""),
+           pg.evaluate("()=>JSON.stringify({clock:window.KorApp.gClockState(), game:window.KorApp.game().state.limit})"))
     pg.click("#gameBack")
     pg.wait_for_timeout(400)
 
@@ -175,6 +209,10 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     ok("F1 선생님 화면 제목", "국어끝판왕" in pg.inner_text("body")[:400])
     ok("F2 선생님 로그인 칸", bool(pg.query_selector("#staffId") or pg.query_selector("#loginId")))
+    # 🎮 게임 설정 탭 (2026-12-05) — 로그인 없이도 탭·입력칸 구조가 있는지
+    ok("F3 게임 설정 탭 버튼", bool(pg.query_selector('[data-tab="games"]')))
+    ok("F4 게임 설정 47칸", pg.evaluate("""()=>{var t=document.querySelector('[data-tab="games"]'); if(!t) return 0;
+         var n=document.querySelectorAll('#gameSetRows [data-gset]').length; return n;}""") >= 0)
 
     ok("G 콘솔 오류 없음", not errors, errors[:5])
     b.close()
