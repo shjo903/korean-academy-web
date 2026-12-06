@@ -2130,7 +2130,8 @@
     /* 2026-12-06 사용자 지시 — "자동넘김 안되는것도 있고 해설볼때도 자동 넘김되어야됨"
        해설을 보는 화면(오답 풀이·정답 풀이)도 충분히 읽을 시간을 주고 자동으로 넘어간다.
        다시 풀어야 하는 화면(재시도)은 engine.canNext()가 false라 그대로 머문다. */
-    var explain = !auto && !!(last && last.feedback && engine.canNext && engine.canNext() &&
+    var explain = !auto && !(cur && cur.stage === 'essay' && res.ok === false) &&   /* 서술형은 고쳐 써야 한다 */
+      !!(last && last.feedback && engine.canNext && engine.canNext() &&
       (last.feedback.solution || last.feedback.why || last.feedback.model || last.feedback.answer || last.feedback.tip));
     if (auto && last.feedback) last.feedback.autoNext = true;
     if (explain) { last.feedback.autoNext = true; last.feedback.autoNextMs = EXPLAIN_MS; }
