@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""6단원 × 5단계 전수 모바일 넘침 검사 — 390×844에서 scrollWidth <= 390."""
+"""14단원 × 5단계 전수 모바일 넘침 검사 — 390×844에서 scrollWidth <= 390."""
 import functools
 import http.server
 import socketserver
@@ -18,7 +18,8 @@ def serve():
 socketserver.TCPServer.allow_reuse_address=True
 threading.Thread(target=serve,daemon=True).start(); time.sleep(0.5)
 
-units=["ele-vocab","ele-read","mid-grammar","mid-lit","hig-classic","hig-reading"]
+units=["ele-vocab","ele-read","mid-grammar","mid-lit","hig-classic","hig-reading",
+       "mid-bs-1-1","mid-bs-1-2","mid-bs-2-1","mid-bs-2-2","mid-bs-3-1","mid-bs-3-2","mid-bs-4-1","mid-bs-4-2"]
 bad=[]
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
@@ -50,6 +51,6 @@ with sync_playwright() as p:
             w=pg.evaluate("document.documentElement.scrollWidth")
             if w>390: bad.append((uid,st,w))
     print("BAD:", bad)
-    print("PASS 6단원 전 단계 가로 넘침 없음" if not bad else "FAIL 넘침 %d곳" % len(bad))
+    print("PASS 14단원 전 단계 가로 넘침 없음" if not bad else "FAIL 넘침 %d곳" % len(bad))
     b.close()
 sys.exit(1 if bad else 0)

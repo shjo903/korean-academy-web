@@ -466,9 +466,23 @@
       ids = all;
     }
     var curId = locked ? currentAssignUnit() : '';
+    /* 교과서 묶음 — 같은 book(예: 비상(박현숙) 2-1) 단원을 한 덩어리로 보여 준다 */
+    var books = {};
+    ids.forEach(function (id) { if (UNITS[id]) books[UNITS[id].book || ''] = true; });
+    var showGroups = Object.keys(books).length > 1;
+    var curBook = null;
     n.innerHTML = ids.map(function (id) {
       var u = UNITS[id];
       if (!u) return '';
+      var head = '';
+      if (showGroups) {
+        var bk = u.book || '';
+        if (bk !== curBook) {
+          curBook = bk;
+          head = '<div class="unit-group"><span class="badge">' + (bk ? '📗 ' + esc(bk) + ' 교과서' : '공통 단원') +
+            '</span><span class="line"></span></div>';
+        }
+      }
       var st = unitStats(id);
       var order = locked ? (assign.units.indexOf(id) + 1) : 0;
       var isCur = locked && id === curId;
@@ -483,7 +497,7 @@
         doneChip = st.attempts ? '<span class="chip ok">기록 ' + st.attempts + '문제</span>' : '<span class="chip">새 단원</span>';
       }
       var goLabel = isLocked ? '🔒' : (locked && isCur ? (doneP ? '다시 보기' : '이어서') : '학습 시작');
-      return '<div class="unit-card' + (isLocked ? ' locked' : '') + '" style="--sc:' + esc(s.color) + '">' +
+      return head + '<div class="unit-card' + (isLocked ? ' locked' : '') + '" style="--sc:' + esc(s.color) + '">' +
         '<div class="no">' + (order || esc(u.no)) + '</div>' +
         '<div class="grow"><h3>' + esc(u.title) + '</h3>' +
         '<div class="meta"><span class="chip">' + esc(u.grade) + '</span><span class="chip">' + esc(u.publisher) + '</span>' +

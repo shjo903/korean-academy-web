@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""학습 데이터 검사 — 6단원 × (개념·근거·빈칸·OX·5지선다·서술형·짝·암기)."""
+"""학습 데이터 검사 — 14단원(공통 6 + 비상(박현숙) 중2-1 8) × (개념·근거·빈칸·OX·5지선다·서술형·짝·암기)."""
 import json
 import sys
 
@@ -19,10 +19,11 @@ ids = unit_ids(ctx)
 subjects = json_eval(ctx, "return window.KOR_SUBJECTS;")
 data = json_eval(ctx, "return window.KOR_UNITS;")
 
-ok("1 단원 6개", len(ids) == 6, ids)
+ok("1 단원 14개", len(ids) == 14, ids)
 ok("2 학년군 3개", [s["id"] for s in subjects] == ["ele", "mid", "hig"], [s["id"] for s in subjects])
 ok("3 단원 id 접두어", all(u["id"].startswith(u["subject"] + "-") for u in data.values()))
-ok("4 학년군별 단원 2개씩", [len(s["units"]) for s in subjects] == [2, 2, 2], [len(s["units"]) for s in subjects])
+ok("4 학년군별 단원 수(초2·중10·고2)", [len(s["units"]) for s in subjects] == [2, 10, 2], [len(s["units"]) for s in subjects])
+ok("4-1 중등 교과서 단원 8개", len([u for u in subjects[1]["units"] if u.startswith("mid-bs-")]) == 8)
 
 for uid in ids:
     u = data[uid]
@@ -56,5 +57,5 @@ ok("6 대백과 세 학년군", all(k in json_eval(ctx, "return window.KOR_ENCY;
 ok("7 교육과정 5단계", len(json_eval(ctx, "return window.KOR_CURRICULUM;")) == 5)
 ok("8 원인 진단 4종", len(json_eval(ctx, "return window.KOR_CAUSES;")) == 4)
 
-print("\n%d개 검사 · 실패 %d" % (35 + len(ids) * 20, len(fails)))
+print("\n%d개 검사 · 실패 %d" % (36 + len(ids) * 20, len(fails)))
 sys.exit(1 if fails else 0)

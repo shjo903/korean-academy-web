@@ -15,9 +15,10 @@ sys.path.insert(0, HERE)
 import content_common as C  # noqa: E402
 import content_ele  # noqa: E402
 import content_mid  # noqa: E402
+import content_bisang  # noqa: E402  (비상(박현숙) 중2-1 교과서 단원)
 import content_hig  # noqa: E402
 
-UNITS = content_ele.UNITS + content_mid.UNITS + content_hig.UNITS
+UNITS = content_ele.UNITS + content_mid.UNITS + content_bisang.UNITS + content_hig.UNITS
 
 # 2026-12-03 국어끝판왕 — 한 화면 파스텔 1색 원칙.
 #   · 앱 전체는 따뜻한 파스텔 피치/코랄 계열 1색만 쓴다(수학 스카이블루·과학 민트·사회 블루·
@@ -32,7 +33,7 @@ SUBJECTS = [
     {"id": "mid", "name": "중등", "mark": "📘",
      "color": "#E07A5F", "soft": "#FBE4DC", "soft2": "#F6CFC2", "mid": "#E89B84",
      "deep": "#9C4530", "deep2": "#B85D42", "tint": "#FFF4F0", "glow": "#FBE9E2",
-     "tagline": "문법·문학 개념어로 내신을 잡는"},
+     "tagline": "문법·문학에 비상 교과서 단원까지"},
     {"id": "hig", "name": "고등", "mark": "🏆",
      "color": "#D2694F", "soft": "#F9DDD5", "soft2": "#F2C6B9", "mid": "#DE9280",
      "deep": "#8F3D2C", "deep2": "#A9503A", "tint": "#FFF3EF", "glow": "#F9E6DF",
