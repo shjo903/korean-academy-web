@@ -470,6 +470,65 @@
     return { attempts: list.length, correct: list.filter(function (a) { return a.is_correct; }).length, kinds: kinds };
   }
 
+  /* ===== 🗂️ 교재·과정 카테고리 (2026-12-07 원장님 #34307) =====
+     "과목마다 작업량이 많아지니 카테고리를 좀 여러 개로 나누고 터치터치로 복잡하지는 않게"
+     - 학년군 탭(초·중·고) 아래에 교재 칩 한 줄. 중등은 지금 공통 단원 + 비상(박현숙) 2-1 두 묶음.
+     - 교재가 하나뿐인 학년군(초등·고등)에는 줄을 만들지 않는다 — 빈 칩으로 화면을 채우지 않음.
+     - 칩 한 번 + 단원 카드 한 번 = 두 번 터치. 안으로 파고드는 단계가 아니라 그 자리에서 거르는 필터. */
+  var procSel = {};        /* 학년군별로 마지막에 고른 교재 칩('all' = 전체) */
+
+  function procGroups(ids) {
+    var out = [], byKey = {};
+    ids.forEach(function (id) {
+      var u = UNITS[id];
+      if (!u) return;
+      var key = String(u.book || '공통');
+      if (!byKey[key]) { byKey[key] = { key: key, label: (u.book || '공통 단원'), units: [] }; out.push(byKey[key]); }
+      byKey[key].units.push(id);
+    });
+    return out;
+  }
+  function procGradeHit(label, grade) {
+    var g = String(grade || '').trim();
+    if (!g) return false;
+    return label === g || label.indexOf(g) === 0 || g.indexOf(label) === 0;   /* 중2 ↔ 중2-1 */
+  }
+  function defaultProc(groups, ids) {
+    var st = sessionStudent() || {};
+    var g = String(st.grade || '').trim();
+    if (g) {
+      /* 1순위: 학생 학년과 맞는 '교과서' 묶음(내신 진도), 2순위: 공통 단원, 없으면 전체 */
+      for (var pass = 0; pass < 2; pass++) {
+        for (var i = 0; i < groups.length; i++) {
+          if (pass === 0 && groups[i].key === '공통') continue;
+          for (var j = 0; j < groups[i].units.length; j++) {
+            var u = UNITS[groups[i].units[j]];
+            if (u && procGradeHit(String(u.grade || ''), g)) return groups[i].key;
+          }
+        }
+      }
+    }
+    return 'all';
+  }
+  function renderProcBar(groups, cur, total) {
+    var n = $('procBar');
+    if (!n) return;
+    if (!groups || groups.length < 2) { n.hidden = true; n.innerHTML = ''; return; }
+    n.hidden = false;
+    var list = [{ key: 'all', label: '전체', units: { length: total } }].concat(groups);
+    n.innerHTML = list.map(function (g) {
+      var on = g.key === cur;
+      return '<button class="procchip' + (on ? ' on' : '') + '" data-proc="' + esc(g.key) + '" role="tab" aria-selected="' + on + '">' +
+        '<span class="nm">' + esc(g.label) + '</span><b>' + g.units.length + '</b></button>';
+    }).join('');
+    n.querySelectorAll('[data-proc]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        procSel[subject] = b.getAttribute('data-proc');
+        renderUnits();
+      });
+    });
+  }
+
   function renderUnits() {
     var n = $('unitList');
     if (!n) return;
@@ -481,12 +540,24 @@
       ids = all;
     }
     var curId = locked ? currentAssignUnit() : '';
-    /* 교과서 묶음 — 같은 book(예: 비상(박현숙) 2-1) 단원을 한 덩어리로 보여 준다 */
-    var books = {};
-    ids.forEach(function (id) { if (UNITS[id]) books[UNITS[id].book || ''] = true; });
-    var showGroups = Object.keys(books).length > 1;
+    /* 교과서 묶음 — 같은 book(예: 비상(박현숙) 2-1) 단원을 한 덩어리로 */
+    var groups = locked ? [] : procGroups(ids);
+    var curProc = locked ? '' : procSel[subject];
+    if (!locked && (!curProc || (curProc !== 'all' && !groups.some(function (g) { return g.key === curProc; })))) {
+      curProc = defaultProc(groups, ids);
+      procSel[subject] = curProc;
+    }
+    renderProcBar(groups, curProc, ids.length);
+    var shown = ids;
+    if (!locked && curProc !== 'all') {
+      for (var gi = 0; gi < groups.length; gi++) {
+        if (groups[gi].key === curProc) { shown = groups[gi].units; break; }
+      }
+    }
+    /* 교재 머리 — 칩으로 하나만 고른 때는 필요 없다. '전체'에서만 교재별로 나눠 보여 준다 */
+    var showGroups = !locked && curProc === 'all' && groups.length > 1;
     var curBook = null;
-    n.innerHTML = ids.map(function (id) {
+    n.innerHTML = shown.map(function (id) {
       var u = UNITS[id];
       if (!u) return '';
       var head = '';

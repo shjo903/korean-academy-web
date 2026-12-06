@@ -1156,6 +1156,15 @@ body.game-playing #demoBanner{display:none}
 .unit-group .badge{font-size:12.5px;font-weight:800;color:var(--acc-ink);background:var(--acc-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .unit-group .line{flex:1;height:1px;background:var(--line)}
 
+/* 🗂️ 교재·과정 칩 (2026-12-07 #34307) — 학년군 탭 아래 한 줄. 누르면 그 교재의 단원만 남는다.
+   과·사·역 앱과 같은 모양·같은 크기로 맞춰 네 앱이 한 가족처럼 보이게 한다. */
+.procbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.procchip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink2);font-weight:800;font-size:13.5px;letter-spacing:-.3px;box-shadow:var(--shadow-sm);transition:background .2s ease,border-color .2s ease,color .2s ease}
+.procchip b{font-size:11.5px;font-weight:900;color:var(--muted);background:var(--acc-soft);border-radius:999px;padding:1px 7px;line-height:1.5}
+.procchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.procchip.on b{background:rgba(255,255,255,.28);color:#fff}
+@media (max-width:600px){.procchip{font-size:12.5px;padding:7px 10px}}
+
 /* ==========================================================================
    2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제만 심플하게"
    폰(390×844) 한 화면에서 본창이 최대한 넓게: 상단은 42px 헤더 + 3px 진행선 한 줄뿐.
