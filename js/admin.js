@@ -13,6 +13,7 @@
   var attend = [];
   var settingsRows = [];
   var rankRows = [];
+  var reviewRows = [];        /* 학생별 누적오답 큐(kor:review) — 🔁 누적오답 탭 */
   var limitsDraft = null;
   var assignDraft = null;
   var gameDraft = null;
@@ -100,6 +101,9 @@
       return Store.staffStateAll('rank:', 60);
     }).then(function (list) {
       rankRows = list || [];
+      return Store.staffStateAll('review', 90);
+    }).then(function (list) {
+      reviewRows = list || [];
       if (sync) sync.textContent = '과사역 기록 ' + attempts.length + '건 · 알림 ' + alerts.filter(function (a) { return !a.ack_at; }).length + '건';
       renderAll();
     }).catch(function () {
@@ -137,6 +141,7 @@
     renderAssign();
     renderGames();
     renderRank();
+    renderReview();
     var unacked = alerts.filter(function (a) { return !a.ack_at; }).length;
     if ($('alertCount')) $('alertCount').textContent = unacked;
   }
@@ -559,6 +564,100 @@
   }
 
   /* ---------- 🏆 랭킹 탭 — 👑 끝판왕 기록 모아 보기 ---------- */
+  /* ---------- 🔁 누적오답 탭 — 학생별 현재 학기 · 이전 학기 보관 · 이어 풀기 토글 ---------- */
+  function settingOf(sid) {
+    for (var i = 0; i < settingsRows.length; i++) {
+      if (String(settingsRows[i].student_id) === String(sid)) return settingsRows[i].value || {};
+    }
+    return {};
+  }
+  function reviewOf(sid) {
+    for (var i = 0; i < reviewRows.length; i++) {
+      if (String(reviewRows[i].student_id) === String(sid)) return reviewRows[i].value || null;
+    }
+    return null;
+  }
+  function termOptions(cur) {
+    var list = [''], out = [];
+    ['초', '중', '고'].forEach(function (sch) {
+      var max = sch === '초' ? 6 : 3;
+      for (var g = 1; g <= max; g++) for (var t = 1; t <= 2; t++) list.push(sch + g + '-' + t);
+    });
+    list.forEach(function (v) {
+      out.push('<option value="' + v + '"' + (String(cur) === v ? ' selected' : '') + '>' +
+        (v ? v : '학기 미정') + '</option>');
+    });
+    return out.join('');
+  }
+  function renderReview() {
+    var n = $('reviewList');
+    if (!n) return;
+    var R = window.KorReview;
+    var html = students.map(function (s) {
+      var set = settingOf(s.id);
+      var term = String(set.term || s.grade || '');
+      var keep = !!set.keepPrevGradeReview;
+      var state = R && R.norm(reviewOf(s.id));
+      var has = !!(reviewOf(s.id));
+      var rows = (R && has) ? R.byTerm(state, term, keep) : [];
+      var due = (R && has) ? R.due(state, { studentStage: term, keepPrev: keep, limit: 999 }).length : 0;
+      var arch = (R && has) ? R.archived(state, { studentStage: term, keepPrev: keep }) : 0;
+      var termRows = rows.filter(function (r) { return r.total > 0; }).map(function (r) {
+        return '<div class="urow"><span class="grow">' + esc(r.label) + '</span>' +
+          '<span class="tiny muted">오늘 복습 ' + r.dueNow + ' · 대기 ' + r.queued + ' · 완료 ' + r.cleared +
+          (r.archived ? ' · 보관 ' + r.archived : '') + '</span></div>';
+      }).join('') || '<div class="tiny muted" style="margin-top:4px">아직 누적오답 기록이 없습니다.</div>';
+      return '<div class="student-card" data-rvcard="' + esc(s.id) + '">' +
+        '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+        '<div><b>' + esc(s.name) + '</b> <span class="tiny muted">' + esc(s.class_name || '') + '</span></div>' +
+        '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<select class="input" data-rvterm="' + esc(s.id) + '" style="max-width:132px">' + termOptions(set.term || '') + '</select>' +
+        '<label class="row" style="gap:6px;align-items:center"><input type="checkbox" data-rvkeep="' + esc(s.id) + '"' + (keep ? ' checked' : '') + '>' +
+        '<span class="small">이전 학기 오답 이어 풀기</span></label></div></div>' +
+        '<div class="tiny muted" style="margin:6px 0 8px">지금 복습할 문항 <b>' + due + '</b>개' +
+        (arch ? ' · 보관된 이전 학기 오답 <b>' + arch + '</b>개' : '') + '</div>' +
+        termRows + '</div>';
+    }).join('') || '<p class="muted small">학생이 없습니다.</p>';
+    n.innerHTML = html;
+    n.querySelectorAll('[data-rvterm]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var sid = sel.getAttribute('data-rvterm');
+        Store.settingsSaveFor(sid, { term: sel.value }).then(function (r) {
+          if (r && r.ok === false) { toast('저장하지 못했습니다.'); return; }
+          mergeSettingRow(sid, { term: sel.value });
+          renderReview();
+          toast('현재 학기를 바꿨습니다. 이전 학기 오답은 보관됩니다.', 'ok');
+        });
+      });
+    });
+    n.querySelectorAll('[data-rvkeep]').forEach(function (box) {
+      box.addEventListener('change', function () {
+        var sid = box.getAttribute('data-rvkeep');
+        var on = !!box.checked;
+        Store.settingsSaveFor(sid, { keepPrevGradeReview: on }).then(function (r) {
+          if (r && r.ok === false) { toast('저장하지 못했습니다.'); return; }
+          mergeSettingRow(sid, { keepPrevGradeReview: on });
+          renderReview();
+          toast(on ? '이전 학기 오답도 함께 냅니다.' : '이전 학기 오답은 보관합니다.', 'ok');
+        });
+      });
+    });
+    if ($('reviewSavedAt')) $('reviewSavedAt').textContent = '학생 ' + students.length + '명 · 누적오답 기록 ' + reviewRows.length + '명';
+  }
+  function mergeSettingRow(sid, patch) {
+    for (var i = 0; i < settingsRows.length; i++) {
+      if (String(settingsRows[i].student_id) === String(sid)) {
+        var v = settingsRows[i].value || {};
+        for (var k in patch) v[k] = patch[k];
+        settingsRows[i].value = v;
+        return;
+      }
+    }
+    var nv = {};
+    for (var j in patch) nv[j] = patch[j];
+    settingsRows.push({ student_id: sid, key: 'kor:settings', value: nv });
+  }
+
   function renderRank() {
     var n = $('rankList');
     if (!n) return;
@@ -656,10 +755,11 @@
         document.querySelectorAll('#adminTabs .tab').forEach(function (x) { x.classList.toggle('on', x === t); });
         show('tabLive', tab === 'live'); show('tabAlerts', tab === 'alerts'); show('tabStudents', tab === 'students');
         show('tabLimits', tab === 'limits'); show('tabAssign', tab === 'assign'); show('tabRank', tab === 'rank');
-        show('tabGames', tab === 'games');
+        show('tabGames', tab === 'games'); show('tabReview', tab === 'review');
         if (tab === 'assign') renderAssign();
         if (tab === 'games') { gameDraft = null; renderGames(); }
         if (tab === 'rank') renderRank();
+        if (tab === 'review') renderReview();
       });
     });
     var modal = $('detailModal');
@@ -680,5 +780,5 @@
   if (document.readyState === 'loading' && document.addEventListener) document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.KorAdmin = { refresh: loadAll, state: function () { return { students: students, attempts: attempts, alerts: alerts }; } };
+  window.KorAdmin = { refresh: loadAll, renderReview: renderReview, state: function () { return { students: students, attempts: attempts, alerts: alerts, settings: settingsRows, review: reviewRows }; } };
 })();

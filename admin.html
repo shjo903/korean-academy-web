@@ -8,8 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
-<link rel="stylesheet" href="assets/base.css?v=20261206k6">
-<link rel="stylesheet" href="assets/admin.css?v=20261206k6">
+<link rel="stylesheet" href="assets/base.css?v=20261207k7">
+<link rel="stylesheet" href="assets/admin.css?v=20261207k7">
 </head>
 <body>
 <div class="shell">
@@ -68,6 +68,7 @@
         <button class="tab" data-tab="limits">⏱ 타이머</button>
         <button class="tab" data-tab="games">🎮 게임 설정</button>
         <button class="tab" data-tab="rank">🏆 랭킹</button>
+        <button class="tab" data-tab="review">🔁 누적오답</button>
       </div>
 
       <section id="tabLive">
@@ -156,6 +157,18 @@
         </div>
         <div id="rankList" class="rank-list"></div>
       </section>
+
+      <section id="tabReview" hidden>
+        <div class="card pad">
+          <div class="card hd" style="margin:-4px 0 6px"><b>🔁 누적 오답 · 학기 설정</b><span class="tiny muted" id="reviewSavedAt">–</span></div>
+          <p class="small muted" style="margin-bottom:10px">
+            학생이 그날 처음 학습을 열면 <b>오늘의 누적 오답 복습</b>(최대 20문항)을 먼저 하고, 단원을 마치면
+            <b>마무리 오답 테스트</b>를 한 번 더 봅니다. 학생의 <b>현재 학기</b>를 고르면 그보다 이전 학기 교재의 오답은
+            기록만 남기고 복습에서 빼 둡니다(보관). 필요하면 <b>이전 학기 오답 이어 풀기</b>를 켜서 함께 출제합니다.
+          </p>
+          <div id="reviewList" class="student-list"></div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -169,13 +182,16 @@
 </div>
 
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
+<!-- ?demo=1 로 열면 이 기기 데모 모드 — 실제 학생 설정·기록을 건드리지 않고 시험해 볼 수 있다 -->
+<script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
 <script src="config.js"></script>
-<script src="data/subjects.js?v=20261206k6"></script>
-<script src="data/content_kor.js?v=20261206k6"></script>
-<script src="js/util.js?v=20261206k6"></script>
-<script src="js/games.js?v=20261206k6"></script>
-<script src="js/store.js?v=20261206k6"></script>
-<script src="js/admin.js?v=20261206k6"></script>
-<script src="js/hub-bridge.js?v=20261206k6"></script>
+<script src="data/subjects.js?v=20261207k7"></script>
+<script src="data/content_kor.js?v=20261207k7"></script>
+<script src="js/util.js?v=20261207k7"></script>
+<script src="js/games.js?v=20261207k7"></script>
+<script src="js/store.js?v=20261207k7"></script>
+<script src="js/review.js?v=20261207k7"></script>
+<script src="js/admin.js?v=20261207k7"></script>
+<script src="js/hub-bridge.js?v=20261207k7"></script>
 </body>
 </html>

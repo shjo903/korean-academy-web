@@ -1,7 +1,9 @@
 /* 선생님 화면 전용 스타일 */
 .admin-wrap{padding-top:18px}
-.tabs{display:flex;gap:6px;background:#EDF3EE;padding:5px;border-radius:14px;margin-bottom:14px}
-.tab{flex:1;min-height:44px;border-radius:10px;font-weight:900;color:var(--ink2);font-size:14px}
+/* 탭 8개 — 폰에서는 한 줄로 밀어 보게 한다(글자가 두 줄로 접혀 잘리지 않게) */
+.tabs{display:flex;gap:6px;background:#EDF3EE;padding:5px;border-radius:14px;margin-bottom:14px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:10px;font-weight:900;color:var(--ink2);font-size:14px;white-space:nowrap}
 .tab.on{background:#fff;color:var(--ink);box-shadow:var(--shadow-sm)}
 .tab b{display:inline-block;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--no);color:#fff;font-size:11px;margin-left:4px}
 .kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}

@@ -98,9 +98,18 @@
   var finished = false;
   var preview = false;          /* 원장님·선생님 계정으로 연 미리보기 — 기록·알림·출석 저장 안 함 */
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
+  /* 🔁 누적오답 (2026-12-07 #33624·#33660·#34055) — 수업 시작 복습 · 마칠 때 마무리 오답 테스트 */
+  var RV = window.KorReview || null;
+  var reviewState = null;       /* 서버(kor:review)에 저장하는 누적오답 큐 */
+  var reviewSaveTimer = null;
+  var reviewBusy = false;       /* 시작 복습을 확인하는 중 — openUnit 재진입을 막는다 */
+  var wrongToday = [];          /* 이번 단원에서 한 번이라도 틀린 문항 — 마칠 때 마무리 오답 테스트 */
+  var finalTest = null;         /* 마무리 오답 테스트 결과 { correct, total, skipped } */
+  var finalTestDone = false;
+  var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1206-k6';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1207-k7';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -710,9 +719,145 @@
   }
 
   /* =====================================================================
+     🔁 누적오답 — 수업 시작 복습 · 마칠 때 마무리 오답 테스트 (#33624·#34055)
+     ===================================================================== */
+  function rvStageOf(set) {
+    var s = sessionStudent() || {};
+    return String((set && set.term) || s.grade || '');
+  }
+  /* 학생의 현재 학기 설정 + 누적오답 큐 — 없으면 기존 학습기록(오답)에서 한 번만 채운다 */
+  function rvCtx() {
+    if (!RV) return Promise.resolve(null);
+    return Store.settingsGet().then(function (set) {
+      set = set || {};
+      var ctx = { stage: rvStageOf(set), keepPrev: !!set.keepPrevGradeReview };
+      if (reviewState) return ctx;
+      return Store.reviewGet().then(function (v) {
+        reviewState = RV.norm(v);
+        if (reviewState.seeded) return ctx;
+        return Store.myAttempts(60).then(function (list) {
+          var memo = {};
+          RV.seedFromAttempts(reviewState, list || [], function (uid) {
+            if (!(uid in memo)) memo[uid] = RV.termOfUnit(UNITS[uid]);
+            return memo[uid];
+          });
+          rvSaveNow();
+          return ctx;
+        });
+      });
+    }).catch(function () { return null; });
+  }
+  function rvSaveNow() {
+    if (!RV || !reviewState || preview) return Promise.resolve();
+    reviewState.updatedAt = new Date().toISOString();
+    return Store.reviewPut(reviewState).catch(function () {});
+  }
+  function rvSaveSoon() {
+    if (reviewSaveTimer) return;
+    reviewSaveTimer = window.setTimeout(function () { reviewSaveTimer = null; rvSaveNow(); }, 500);
+  }
+  function rvMarkStartDay() {
+    if (!RV) return;
+    if (!reviewState) reviewState = RV.empty();
+    reviewState.lastStartDay = RV.dayKey();
+    rvSaveNow();
+  }
+  /* 지금 복습할 문항을 실제 문항 내용과 함께 — 없는 문항은 건너뛴다 */
+  function rvDueItems(ctx) {
+    if (!RV || !reviewState) return [];
+    var list = RV.due(reviewState, { studentStage: ctx ? ctx.stage : '', keepPrev: !!(ctx && ctx.keepPrev), limit: RV.LIMIT });
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      var u = UNITS[r.unitId];
+      if (!u) continue;
+      var it = RV.itemOf(u, r.kind, r.itemId);
+      if (!it) continue;
+      out.push({ unitId: r.unitId, unitTitle: rvUnitTitle(u), kind: r.kind, item: it, itemId: r.itemId,
+                 term: r.term || RV.termOfUnit(u) });
+    }
+    return out;
+  }
+  function rvUnitTitle(u) {
+    var s = subjectOf(u.subject);
+    return (s && s.mark ? s.mark + ' ' : '') + u.title;
+  }
+  function rvAnswer(it, ok, advance) {
+    if (!RV || !it) return;
+    if (!reviewState) reviewState = RV.empty();
+    RV.answer(reviewState, { unitId: it.unitId, itemId: it.itemId, kind: it.kind, term: it.term,
+                             title: it.unitTitle, ok: !!ok }, { advance: advance !== false });
+    rvSaveNow();
+  }
+  /* 채점 한 건을 누적오답 큐에 반영 — 처음부터 맞힌 문항은 올리지 않고, 큐에 있던 문항은 다음 복습일을 미룬다 */
+  function rvNote(ev) {
+    if (!RV || !unit || preview || !ev) return;
+    var kind = RV.kindOf(ev.kind);
+    if (!kind) return;
+    var it = RV.itemOf(unit, kind, ev.item_id);
+    if (!it) return;
+    if (!reviewState) reviewState = RV.empty();
+    RV.observe(reviewState, { unitId: unit.id, itemId: ev.item_id, kind: kind,
+                              term: RV.termOfUnit(unit), title: unit.title, ok: !!ev.is_correct });
+    rvSaveSoon();
+    if (!ev.is_correct) rvRememberWrong(unit, kind, it);
+  }
+  function rvRememberWrong(u, kind, it) {
+    for (var i = 0; i < wrongToday.length; i++) {
+      if (wrongToday[i].unitId === u.id && wrongToday[i].kind === kind && wrongToday[i].itemId === it.id) return;
+    }
+    wrongToday.push({ unitId: u.id, unitTitle: rvUnitTitle(u), kind: kind, item: it, itemId: it.id,
+                      term: RV ? RV.termOfUnit(u) : '' });
+  }
+  /* 그날 처음 단원을 열 때 — 복습 예정 문항이 있으면 먼저 복습하고 오늘 학습으로 */
+  function rvGateOpen(id, deep) {
+    if (!RV || preview) return openUnitNow(id, deep);
+    if (reviewState && reviewState.lastStartDay === RV.dayKey()) return openUnitNow(id, deep);
+    reviewBusy = true;
+    rvCtx().then(function (ctx) {
+      reviewBusy = false;
+      var list = ctx ? rvDueItems(ctx) : [];
+      if (!list.length) { openUnitNow(id, deep); return; }
+      var s = sessionStudent() || {};
+      RV.openSession({
+        title: '🔁 오늘의 누적 오답 복습',
+        subtitle: (s.name || '') + ' · ' + list.length + '문항 · 하루 한 번',
+        brand: '국어끝판왕', mode: 'review', items: list,
+        onAnswer: function (it, ok) { rvAnswer(it, ok, true); },
+        onDone: function (res) {
+          rvMarkStartDay();
+          if (res && res.total) toast('누적 오답 복습 완료 · ' + res.correct + '/' + res.total, 'ok');
+          openUnitNow(id, deep);
+        },
+        onSkip: function () { rvMarkStartDay(); openUnitNow(id, deep); }
+      });
+    }).catch(function () { reviewBusy = false; openUnitNow(id, deep); });
+  }
+  /* 마칠 때 — 오늘 틀린 문항을 한 번 더 확인한 뒤 결과 화면 */
+  function startFinalTest() {
+    finalTestDone = true;
+    var items = wrongToday.slice(0, RV ? RV.LIMIT : 20);
+    if (!RV || !items.length) { finish(); return; }
+    finalTesting = true;
+    var s = sessionStudent() || {};
+    RV.openSession({
+      title: '🎯 마무리 오답 테스트',
+      subtitle: (s.name || '') + ' · 오늘 틀린 ' + items.length + '문항 · 한 번 더 확인',
+      brand: '국어끝판왕', mode: 'final', items: items,
+      onAnswer: function (it, ok) { rvAnswer(it, ok, false); },
+      onDone: function (res) { finalTesting = false; finalTest = res; finish(); },
+      onSkip: function (res) { finalTesting = false; finalTest = res; finish(); }
+    });
+  }
+
+  /* =====================================================================
      학습 시작 · 스냅샷
      ===================================================================== */
   function openUnit(id, deep) {
+    if (reviewBusy) return;            /* 복습을 확인하는 중 — 같은 요청이 겹치지 않게 */
+    return rvGateOpen(id, deep);
+  }
+  function openUnitNow(id, deep) {
     var u = unitOf(id);
     if (!u) { toast('단원 정보를 찾지 못했습니다.', 'no'); return; }
     var s = sessionStudent();
@@ -728,6 +873,9 @@
     engine = window.KorLesson(u);
     cloze = null; clozeSeen = {}; clearClozeStart();   /* 단원을 새로 열면 지그재그 구멍도 처음부터 */
     renderedKey = '';
+    wrongToday = [];               /* 이 단원에서 틀린 문항 — 마칠 때 마무리 오답 테스트 */
+    finalTest = null;
+    finalTestDone = false;
     last = null;
     lastAct = '';
     missKey = '';
@@ -2562,6 +2710,7 @@
   function sendEvent(res) {
     if (!res || !res.event) return;
     var ev = res.event;
+    rvNote(ev);                    /* 🔁 누적오답 큐 · 마칠 때 마무리 오답 테스트 대상 */
     Store.submitAttempt(unit.id, ev).then(function (r) {
       /* 저장된 채점은 곧바로 오늘 기록에도 넣는다 — 하원 리포트가 방금 푼 문제까지 센다(2026-12-02) */
       if (r && r.saved !== false){
@@ -2761,7 +2910,9 @@
      완료 · 리포트
      ===================================================================== */
   function finish() {
-    if (finished) return;
+    if (finished || finalTesting) return;
+    /* 🎯 마칠 때 마무리 오답 테스트 — 오늘 이 단원에서 틀린 문항을 한 번 더 확인한 뒤 결과 화면 */
+    if (!finalTestDone && RV && !preview && wrongToday.length) { startFinalTest(); return; }
     finished = true;
     /* 🔒 배정 진도 — 이 단원 5단계를 마쳤다고 기록(다음 단원·게임 단계로 이어진다) */
     if (unit && !preview && isCurrentUnit(unit.id)) setProg(unit.id, { lesson: true });
@@ -2795,6 +2946,8 @@
       rowReport('3차 OX', rep.ox.passed + ' / ' + rep.ox.total, rep.ox.wrong ? '오답 ' + rep.ox.wrong : '') +
       rowReport('4차 5지선다', rep.mc.solved + ' / ' + rep.mc.total, rep.mainWrong ? '오답 ' + rep.mainWrong : '') +
       rowReport('5차 서술형', rep.essay.passed + ' / ' + rep.essay.total, rep.essay.wrong ? '다시 쓴 횟수 ' + rep.essay.wrong : '') +
+      (finalTest ? rowReport('🎯 마무리 오답 테스트', finalTest.skipped ? '건너뜀' : (finalTest.correct + ' / ' + finalTest.total),
+                             finalTest.skipped ? '' : '오늘 틀린 문항 다시 확인') : '') +
       '</div>';
     html += '<div class="card pad" style="margin-top:14px"><b>🎮 게임으로 오늘 배운 것 굳히기</b>' +
       '<p class="small muted" style="margin-top:4px">한 판씩 짧게 — 개념어가 손에 붙어요.</p>' +
@@ -5320,6 +5473,14 @@
     staffLogin: doStaffLogin, endPreview: endPreview,
     previewOn: function () { return preview; },
     openEncy: openEncy, startGame: startGame, restore: autoResume, previewJump: previewJump,
+    /* 🔁 누적오답 — 화면·전수 확인용 (2026-12-07) */
+    review: function () { return RV && reviewState ? RV.summary(reviewState) : null; },
+    reviewState: function () { return reviewState; },
+    reviewDueList: function (stage, keepPrev) { return rvDueItems({ stage: stage || '', keepPrev: !!keepPrev }); },
+    reviewArchived: function (stage, keepPrev) { return RV && reviewState ? RV.archived(reviewState, { studentStage: stage || '', keepPrev: !!keepPrev }) : 0; },
+    reviewTerms: function (stage, keepPrev) { return RV && reviewState ? RV.byTerm(reviewState, stage || '', !!keepPrev) : []; },
+    finish: finish, wrongToday: function () { return wrongToday.slice(); },
+    finalTest: function () { return finalTest; },
     /* 📖 지그재그 구멍 — 화면·전수 확인용 (2026-12-06) */
     cloze: function () {
       if (!cloze) return null;
