@@ -87,6 +87,8 @@
   var autoId = null;
   var autoDue = 0;
   var AUTO_NEXT_MS = 900;
+  /* 해설·오답 풀이를 읽는 시간 — 글을 읽을 여유를 주고 넘어간다 (2026-12-06 사용자 지시) */
+  var EXPLAIN_MS = 8000;
   var highlights = [];
   var penMode = false;
   var myAttempts = [];
@@ -98,7 +100,7 @@
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1206-k3';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1206-k4';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -953,7 +955,9 @@
     return null;
   }
 
-  function qTimerChip() { return '<span class="chip timer" id="qTimerChip" hidden>⏱ --:--</span>'; }
+  /* 2026-12-06 사용자 지시 — "시계가 헤더에도 있고 바로 아래 줄에도 중복"
+     본문 카드 안의 작은 시계는 지우고, 스크롤해도 보이는 헤더의 #qTimerTop 하나만 남긴다. */
+  function qTimerChip() { return ''; }
 
   /* 오답·시간 초과 표시 — 색연필 한붙그림 오각별. 문제를 가리지 않게 번호 옆에 작게 들어간다. */
   function missStarHtml() {
@@ -1142,16 +1146,17 @@
     if (cur.stage === 'essay' && cur.pos >= cur.count) return false;  /* 단원 마지막은 리포트를 보여 준다 */
     return true;
   }
-  function armAutoNext() {
+  function armAutoNext(ms) {
     cancelAutoNext();
-    autoDue = Date.now() + AUTO_NEXT_MS;
+    var wait = Number(ms) || AUTO_NEXT_MS;
+    autoDue = Date.now() + wait;
     if (!window.setTimeout) return;
     autoId = window.setTimeout(function () {
       autoId = null;
       if (!autoDue) return;
       autoDue = 0;
       if (view === 'lesson') goNext();
-    }, AUTO_NEXT_MS);
+    }, wait);
   }
   function cancelAutoNext() {
     if (autoId && window.clearTimeout) window.clearTimeout(autoId);
@@ -1169,6 +1174,7 @@
   function goNext() {
     if (!engine) return false;
     cancelAutoNext();
+    cancelSplitAuto();
     var r = engine.next();
     if (!r || r.advance === 'stay') return false;
     last = null; lastAct = ''; essayDraft = '';
@@ -1277,12 +1283,16 @@
         (f.keywords && f.keywords.length ? '<span class="model-key">진한 파란 글씨 = 꼭 넣어야 할 핵심어</span>' : '') +
         '<br>' + U.emphasize(f.model, f.keywords || []) + '</div>';
     }
-    if (f.autoNext) {
-      html += '<div class="autonext" id="autoNext">0.9초 뒤 다음으로 넘어갑니다 · ' +
-        '<button class="linkbtn" type="button" data-act="auto-stop">멈추기</button></div>';
-    }
+    if (f.autoNext) html += autoNextHtml(f.autoNextMs);
     html += '</div>';
     return html;
+  }
+
+  /* 자동 넘김 안내 — 몇 초 뒤 넘어가는지와 [멈추기] (2026-12-06 해설 화면 공통) */
+  function autoNextHtml(ms) {
+    var waitSec = Math.round((ms || AUTO_NEXT_MS) / 1000 * 10) / 10;
+    return '<div class="autonext" id="autoNext">' + waitSec + '초 뒤 다음으로 넘어갑니다 · ' +
+      '<button class="linkbtn" type="button" data-act="auto-stop">멈추기</button></div>';
   }
 
   function isOxChoice(o) {
@@ -1316,7 +1326,51 @@
   }
 
   /* 🎯 근거 문장 터치 — 고른 문장이 근거인지 확인하고, 틀리면 1:1 비교 카드를 보여 준다 */
-  var evPick = null, evKey = '';
+  var evPick = null, evKey = '', evSeen = {};
+  /* 2026-12-06 사용자 지시 — "선지 안 읽고 다다닥 넘어갈 수 있으니까 하나당 2~3초 틈을 둬야"
+     새 선지를 열면 2.5초 동안 다른 새 선지는 열리지 않는다(이미 연 선지는 다시 볼 수 있다). */
+  var EV_COOLDOWN_MS = 2500;
+  function evCooldownMs() { return window.KOR_NO_EV_COOLDOWN ? 0 : EV_COOLDOWN_MS; }   /* 테스트용 끄기 스위치 */
+  var evLockUntil = 0, evLockId = 0;
+  function evClearLock() {
+    if (evLockId && window.clearTimeout) { try { window.clearTimeout(evLockId); } catch (e) {} }
+    evLockId = 0; evLockUntil = 0;
+  }
+  /* 2026-12-06 사용자 지시 — "선지 다섯개 다 터치해봐야 넘어가면 좋겠고 설명도 선지 바로 아래" */
+  function evSeenCount(cur) {
+    var ev = cur && cur.item && cur.item.evidence;
+    if (!ev || !ev.passage || !ev.passage.length) return { n: 0, seen: 0 };
+    var n = ev.passage.length, s = 0;
+    for (var i = 0; i < n; i++) if (evSeen[i]) s += 1;
+    return { n: n, seen: s };
+  }
+  /* 2026-12-06 사용자 지시 — "선지 ox 한번에 나오면 안되고"
+     1차 쪼개기는 한 번에 선지 하나만 보여 주고, 맞히면 해설을 잠깐 보여 준 뒤 다음 선지로 자동으로 넘어간다. */
+  var splitAt = 0, splitKey = '', splitAutoId = 0;
+  function splitKeyOf(cur) { return (unit ? unit.id : '') + '#' + (cur ? cur.idx : 0) + '#' + (cur && cur.item ? cur.item.id : ''); }
+  function splitShownIndex(cur, n) {
+    var k = splitKeyOf(cur);
+    if (k !== splitKey) { splitKey = k; splitAt = 0; }
+    if (splitAt >= n || splitAt < 0) splitAt = 0;
+    return splitAt;
+  }
+  function cancelSplitAuto() {
+    if (splitAutoId && window.clearTimeout) { try { window.clearTimeout(splitAutoId); } catch (e) {} }
+    splitAutoId = 0;
+  }
+  /* 맞힌 선지 다음의 아직 안 맞힌 선지로 — 없으면 그대로(엔진이 다음 단계로 넘길 것) */
+  function advanceSplitAfter(solved) {
+    var c2 = engine && engine.current();
+    if (!c2 || c2.stage !== 'mc' || c2.phase !== 'split') return false;
+    var n2 = (c2.item.choices || []).length, sp = engine.S().mc.split || {}, nextAt = -1, k3;
+    for (k3 = solved + 1; k3 < n2; k3++) if (!(sp[k3] && sp[k3].ok)) { nextAt = k3; break; }
+    if (nextAt < 0) for (k3 = 0; k3 < n2; k3++) if (!(sp[k3] && sp[k3].ok)) { nextAt = k3; break; }
+    if (nextAt < 0) return false;
+    splitAt = nextAt;
+    last = null; lastAct = '';
+    render();
+    return true;
+  }
   function evDiff(a, b) {
     /* 두 문장에서 앞뒤가 같은 부분은 그대로 두고, 가운데 달라진 부분만 <em>으로 감싼다 */
     a = String(a || ''); b = String(b || '');
@@ -1330,33 +1384,44 @@
   function renderEvidence(c, cur) {
     var ev = c.evidence;
     var key = unit.id + '|' + c.h + '|' + cur.idx;
-    if (key !== evKey) { evKey = key; evPick = null; }
-    var picked = evPick;
+    if (key !== evKey) { evKey = key; evPick = null; evSeen = {}; evClearLock(); }
+    var n = ev.passage.length, seenN = 0, k;
+    for (k = 0; k < n; k++) if (evSeen[k]) seenN += 1;
+    var nowTs = Date.now();
+    var locked = nowTs < evLockUntil;
+    if (locked && window.setTimeout) {
+      if (evLockId) { try { window.clearTimeout(evLockId); } catch (e) {} }
+      evLockId = window.setTimeout(function () { evLockId = 0; if (Date.now() >= evLockUntil) render(); }, Math.max(80, evLockUntil - nowTs));
+    }
     var html = '<div class="ev-box">' +
       '<div class="ev-ask">🎯 근거 문장 터치 — ' + esc(ev.ask) + '</div>' +
+      '<div class="ev-count">' + seenN + ' / ' + n + ' 문장 확인' +
+      (locked && seenN < n ? ' · ⏳ ' + Math.ceil((evLockUntil - nowTs) / 1000) + '초 뒤 다음 선지' : '') + '</div>' +
       '<div class="ev-passage">' + ev.passage.map(function (t, i) {
-        var cls = 'ev-sent';
-        if (picked !== null && picked !== undefined) {
-          if (i === ev.answer) cls += ' ok';
-          else if (i === picked) cls += ' no';
-          else cls += ' dim';
+        var seen = !!evSeen[i], isAns = (i === ev.answer);
+        var cls = 'ev-sent' + (seen ? (isAns ? ' ok' : ' no') : (locked ? ' wait' : ''));
+        var out = '<div class="ev-item">' +
+          '<button class="' + cls + '" type="button" data-act="ev" data-i="' + i + '"' + (!seen && locked ? ' disabled' : '') + '>' +
+          '<span class="ev-no">' + (i + 1) + '</span><span class="ev-t">' + esc(t) + '</span>' +
+          (seen ? '<span class="ev-mark">' + (isAns ? '🎯 근거' : '근거 아님') + '</span>' : '') +
+          '</button>';
+        if (seen) {
+          out += '<div class="ev-inl ' + (isAns ? 'ok' : 'no') + '">' +
+            (isAns
+              ? '<b>🎯 정확해요 — 이 문장이 근거예요.</b><p>' + esc(ev.why) + '</p>' +
+                (seenN < n ? '<p class="ev-more">나머지 선지들도 터치해서 꼼꼼하게 공부해 보세요!</p>' : '')
+              : '<b>이 문장은 근거가 아니에요.</b><p>' +
+                esc((ev.trap && (ev.trap[String(i)] || ev.trap[i])) || '질문이 묻는 것과 바로 이어지는 문장을 다시 찾아보세요.') + '</p>') +
+            '</div>';
         }
-        return '<button class="' + cls + '" type="button" data-act="ev" data-i="' + i + '">' +
-          '<span class="ev-no">' + (i + 1) + '</span><span class="ev-t">' + esc(t) + '</span></button>';
+        return out + '</div>';
       }).join('') + '</div>';
-    if (picked === null || picked === undefined) {
-      html += '<p class="tiny muted">정답의 근거가 되는 문장 하나를 손가락으로 눌러 보세요.</p>';
-    } else if (picked === ev.answer) {
-      html += '<div class="ev-fb ok"><b>🎯 정확해요 — 이 문장이 근거예요.</b><p>' + esc(ev.why) + '</p></div>';
+    if (seenN >= n) {
+      html += '<div class="ev-fb ok"><b>👍 ' + n + '개 문장을 모두 확인했어요.</b><p>이제 다음 카드로 넘어가요.</p></div>';
     } else {
-      html += '<div class="ev-fb no"><b>한 번 더 — 내가 고른 문장 vs 근거 문장</b>' +
-        '<div class="ev-cmp"><div class="ev-side"><span class="ev-lab">내가 고른 문장</span><div>' + evDiff(ev.passage[picked], ev.passage[ev.answer]) + '</div></div>' +
-        '<div class="ev-side win"><span class="ev-lab">근거 문장</span><div>' + evDiff(ev.passage[ev.answer], ev.passage[picked]) + '</div></div></div>' +
-        '<p>' + esc((ev.trap && (ev.trap[String(picked)] || ev.trap[picked])) || '이 문장은 근거가 아니에요. 질문이 묻는 것과 이어지는 문장을 다시 찾아보세요.') + '</p>' +
-        '<p class="tiny muted">' + esc(ev.why) + '</p></div>';
+      html += '<p class="tiny muted">나머지 선지들도 터치해서 꼼꼼하게 공부해 보세요! (' + seenN + ' / ' + n + ')</p>';
     }
-    html += '<button class="btn sm soft ev-retry" type="button" data-act="ev-reset">다시 고르기</button></div>';
-    return html;
+    return html + '</div>';
   }
 
   /* ---------------- 본문 개념어 클릭 → 한자 뜻·풀이 (2026-12-06) ----------------
@@ -1477,8 +1542,11 @@
   }
   /* 2026-12-06 사용자 지시 — "국어도 단어가 하나씩 나오게" (과사역과 같은 방식)
      개념 카드를 처음 열면 본문 낱말이 하나씩 나타난다. 한 번 본 카드는 바로 다 보인다. */
-  var revealDone = {}, revealStarted = {}, revealTimer = 0;
+  var revealDone = {}, revealStarted = {}, revealUnderDone = {}, revealTimer = 0, revealUnderTimer = 0;
   function cardKeyOf(cur) { return (unit ? unit.id : '') + '#' + (cur ? cur.idx : 0); }
+  function conceptBodyEl() {
+    return $('lessonBody') && $('lessonBody').querySelector ? $('lessonBody').querySelector('.concept-card .body') : null;
+  }
   function wordWrapHtml(html) {
     var pieces = bodyPieces(html), out = '', tw = 0;
     for (var i = 0; i < pieces.length; i++) {
@@ -1498,28 +1566,99 @@
     }
     return out;
   }
-  function revealStepMs(n) {
-    if (n > 90) return 40;
-    if (n > 50) return 55;
-    return 70;
+  /* 2026-12-06 사용자 지시 — "지문이 너무 빨리 지나가네 글 읽는 속도를 맞춰야지"
+     50낱말 3.5초(낱말당 70ms)는 눈으로 따라갈 수 없어, 낱말 길이(글자 수)에 비례해
+     낱말당 170~470ms(2글자 약 240ms · 3글자 약 310ms)로 늦춘다 — 초당 3~4글자 수준. */
+  function wordMs(w) {
+    var n = (String(w == null ? '' : w).match(/[가-힣A-Za-z0-9]/g) || []).length;
+    if (!n) n = 1;
+    var ms = 95 + 72 * n;
+    if (ms < 170) ms = 170;
+    if (ms > 470) ms = 470;
+    return ms;
+  }
+  function clearRevealTimers() {
+    if (revealTimer) { try { window.clearTimeout(revealTimer); } catch (e) {} revealTimer = 0; }
+    if (revealUnderTimer) { try { window.clearTimeout(revealUnderTimer); } catch (e) {} revealUnderTimer = 0; }
+  }
+  function allOf(el, sel) {
+    return (el && el.querySelectorAll) ? el.querySelectorAll(sel) : [];
+  }
+  /* 2026-12-06 사용자 지시 — "글자도 없는데 밑줄이 나와 글이 다 작성되면 하나씩 차례로 밑줄"
+     본문 글자가 전부 나타난 뒤에야 개념어 밑줄이 위에서 아래로(읽는 순서대로) 하나씩 그어진다.
+     낱말을 한 번에 다 보여 줄 때(instant)는 밑줄도 한꺼번에 긋는다. */
+  function drawUnderlines(bodyEl, key, instant) {
+    if (!bodyEl || !bodyEl.querySelectorAll) return 0;
+    var terms = bodyEl.querySelectorAll('.tw'), i = 0;
+    revealUnderDone[key] = 1;
+    if (revealUnderTimer) { try { window.clearTimeout(revealUnderTimer); } catch (e) {} revealUnderTimer = 0; }
+    if (instant) {
+      for (; i < terms.length; i++) if (terms[i] && terms[i].classList) terms[i].classList.add('u');
+      return 0;
+    }
+    function tick() {
+      revealUnderTimer = 0;
+      if (conceptBodyEl() !== bodyEl) return;        /* 다른 카드로 넘어갔으면 멈춘다 */
+      if (i >= terms.length) return;
+      var t = terms[i++];
+      if (t && t.classList) t.classList.add('u');
+      revealUnderTimer = window.setTimeout(tick, 150);
+    }
+    revealUnderTimer = window.setTimeout(tick, 340);   /* 글자가 다 나온 뒤 숨 고르고 첫 밑줄 */
+    return 340 + terms.length * 150;
+  }
+  function finishReveal(key, spans, bodyEl, instant) {
+    clearRevealTimers();
+    /* 글자가 다 나왔으니 형광 강조(굵은 글씨 배경)를 다시 켠다 — 애니메이션 중에는 밑줄·형광이 먼저 보이지 않게 꺼 둔다 */
+    try { var card = bodyEl && bodyEl.parentNode; if (card && card.classList) card.classList.remove('rv-run'); } catch (e) {}
+    for (var i = 0; i < spans.length; i++) if (spans[i] && spans[i].classList) spans[i].classList.add('on');
+    revealDone[key] = 1;
+    drawUnderlines(bodyEl, key, instant);
+  }
+  /* 밑줄까지 다 그어진 카드를 다시 열면 그 상태 그대로 */
+  function markUnderlined(bodyEl) {
+    var terms = allOf(bodyEl, '.tw');
+    for (var i = 0; i < terms.length; i++) if (terms[i] && terms[i].classList) terms[i].classList.add('u');
   }
   function startReveal(cur) {
     if (!cur || cur.stage !== 'concept') return;
     var key = cardKeyOf(cur);
-    if (revealDone[key]) return;
-    var bodyEl = $('lessonBody') && $('lessonBody').querySelector ? $('lessonBody').querySelector('.concept-card .body') : null;
+    var bodyEl = conceptBodyEl();
     if (!bodyEl || !bodyEl.querySelectorAll) return;
+    if (revealDone[key] || revealStarted[key]) {
+      /* 이미 다 나온 카드(또는 애니메이션 도중 다시 그린 카드) — 글자·밑줄을 바로 완성 */
+      revealDone[key] = 1;
+      markUnderlined(bodyEl);
+      var rs = allOf(bodyEl, '.rv');
+      for (var r = 0; r < rs.length; r++) if (rs[r] && rs[r].classList) rs[r].classList.add('on');
+      return;
+    }
     var spans = bodyEl.querySelectorAll('.rv');
-    if (!spans.length) { revealDone[key] = true; return; }
+    if (!spans.length) { revealDone[key] = 1; return; }
     revealStarted[key] = 1;
-    if (revealTimer) { try { window.clearTimeout(revealTimer); } catch (e) {} revealTimer = 0; }
-    var i = 0, step = revealStepMs(spans.length);
+    clearRevealTimers();
+    var i = 0;
     (function tick() {
-      var upto = Math.min(spans.length, i + 1);
-      for (; i < upto; i++) { if (spans[i] && spans[i].classList) spans[i].classList.add('on'); }
-      if (i >= spans.length) { revealDone[key] = true; revealTimer = 0; return; }
-      revealTimer = window.setTimeout(tick, step);
+      if (i >= spans.length) { finishReveal(key, spans, bodyEl, false); return; }
+      var sp = spans[i++];
+      if (sp && sp.classList) sp.classList.add('on');
+      if (i >= spans.length) {
+        revealTimer = window.setTimeout(function () { finishReveal(key, spans, bodyEl, false); }, 240);
+        return;
+      }
+      revealTimer = window.setTimeout(tick, wordMs(sp ? sp.textContent : ''));
     })();
+  }
+  /* 카드를 한 번 탭하면 글자·밑줄 모두 즉시 완료(2026-12-06 사용자 지시 유지) */
+  function skipReveal() {
+    var cur = engine && engine.current();
+    if (!cur || cur.stage !== 'concept') return false;
+    var key = cardKeyOf(cur);
+    if (revealDone[key]) return false;
+    var bodyEl = conceptBodyEl();
+    if (!bodyEl) return false;
+    finishReveal(key, allOf(bodyEl, '.rv'), bodyEl, true);
+    return true;
   }
   /* 말풍선 — 한 번에 하나만. 카드 빈 곳/같은 단어를 다시 누르면 닫힌다. */
   var termPopAt = '';
@@ -1615,12 +1754,12 @@
        단어 칩 줄(독서 상황 | 독서 수준 | 난이도)과 '단어를 누르면…' 안내 줄을 지우고,
        본문 속 개념어를 직접 눌러 뜻을 본다. 칩 줄이 없던 정보는 제목 옆 [漢] 버튼으로 모은다. */
     termPool = termPoolOf(c);
-    html += '<div class="concept-card" style="border-top:4px solid ' + s.color + '">' +
+    html += '<div class="concept-card' + (revealDone[cardKeyOf(cur)] ? '' : ' rv-run') + '" style="border-top:4px solid ' + s.color + '">' +
       '<div class="row" style="justify-content:space-between;gap:8px"><h3>' + esc(c.h) + '</h3>' +
       '<span class="row" style="gap:6px;flex:0 0 auto;align-items:center">' +
       (termPool.length ? '<button class="term-btn" type="button" data-act="term-list" title="이 카드의 단어 · 한자 풀이" aria-label="단어 뜻 보기">漢</button>' : '') +
       '<span class="qno">' + (cur.idx + 1) + ' / ' + cur.count + '</span></span></div>' +
-      '<div class="body">' + ((revealDone[cardKeyOf(cur)] || revealStarted[cardKeyOf(cur)]) ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool))) + '</div>';
+      '<div class="body">' + (revealDone[cardKeyOf(cur)] ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool))) + '</div>';
     if (c.tip) html += '<div class="tipcard">💡 1초 암기 팁 · ' + esc(c.tip) + '</div>';
     /* 🎯 근거 문장 터치 — 지문 속 정답 근거 문장을 손가락으로 직접 고른다.
        틀리면 고른 문장과 근거 문장을 1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다. */
@@ -1654,13 +1793,13 @@
   }
 
   /* 2차 빈칸·3차 X 바른 답 — 번호 없는 개념어 단어 상자(최대 10개) */
-  function wordBankHtml(it, act, answerOverride) {
+  function wordBankHtml(it, act, answerOverride, disabled) {
     var bank = U.wordBank(unit, it, answerOverride);
     if (!bank.length) return '';
-    return '<div class="wordbank-wrap">' +
-      '<p class="wb-hint">개념어 보기에서 고르거나 직접 입력하세요</p>' +
+    return '<div class="wordbank-wrap' + (disabled ? ' lock' : '') + '">' +
+      '<p class="wb-hint">' + (disabled ? '방금 고른 답과 견줘 보세요' : '개념어 보기에서 고르거나 직접 입력하세요') + '</p>' +
       '<div class="wordbank">' + bank.map(function (c) {
-        return '<button class="wb-chip" data-act="' + act + '" data-v="' + esc(c) + '">' + esc(c) + '</button>';
+        return '<button class="wb-chip" data-act="' + act + '" data-v="' + esc(c) + '"' + (disabled ? ' disabled' : '') + '>' + esc(c) + '</button>';
       }).join('') + '</div></div>';
   }
 
@@ -1673,13 +1812,27 @@
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + Math.min(cur.pos, (unit.blanks || []).length) + ' / ' + (unit.blanks || []).length + '</span>' +
       '<span class="row" style="gap:6px;align-items:center"><span class="chip">' + esc(unit.title) + '</span>' + qTimerChip() + '</span></div>' +
       '<div class="card pad"><div class="blank-sentence">' + text + '</div>';
+    /* 2026-12-06 사용자 지시 — "설명이 밑에있으니 잘 안읽게되고 ... 단어들을 밀어내고
+       문제 아래서 설명". 정답·설명을 틀린 순간 문제 문장 바로 아래에 크게 놓고,
+       보기 단어들은 그 아래로 밀어 둔다(다시 볼 수 있게 비활성으로 남긴다). */
+    if (last) {
+      var fb = last.feedback || {};
+      html += '<div class="blank-explain ' + (last.ok ? 'ok' : 'no') + '">' +
+        '<div class="be-title">' + esc(fb.title || (last.ok ? '정답!' : '한 번 더 볼 문장이에요')) + '</div>' +
+        (fb.answer ? '<div class="be-ans">정답 · <b>' + esc(fb.answer) + '</b></div>' : '') +
+        (fb.why ? '<p class="be-why">' + esc(fb.why) + '</p>' : '') +
+        (fb.tip ? '<p class="be-tip">💡 ' + esc(fb.tip) + '</p>' : '') +
+        (fb.autoNext ? autoNextHtml(fb.autoNextMs) : '') +
+        '</div>';
+    }
     if (!last) {
       html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답을 입력하거나 아래 보기를 눌러요">' +
         '<button class="btn primary" data-act="blank-submit">확인</button></div>' +
         wordBankHtml(it, 'blank-pick');
+    } else {
+      html += wordBankHtml(it, 'blank-pick', null, true);   /* 채점 뒤에도 보기는 아래에 그대로 — 정답과 견줘 보게 */
     }
     html += '</div>';
-    if (last) html += fbHtml(last.feedback);
     if (last && last.ok) html += '<p class="small muted center" style="margin-top:10px">🗣️ 이 원리를 20초 동안 말로 설명해 보세요(BT).</p>';
     void cur;
     return html;
@@ -1778,24 +1931,30 @@
       var guide = neg
         ? '이 문제는 <b>틀린 설명</b>을 고르는 문제예요. 설명이 <b>옳으면 O</b>, 틀린 내용이면 <b>X</b>로 판정해요.'
         : '본문제의 질문에 <b>맞는 선지는 O</b>, 질문과 맞지 않는 선지는 <b>X</b>로 판정해요.';
-      /* 본문제 질문은 별도 카드가 아니라 쪼개기 카드 맨 위에 둔다 — 모바일에서 상단 헤더에 가리지 않게 */
+      /* ①번부터 선지 하나씩 — 맞히면 그 선지의 해설을 잠깐 보여 주고 다음 선지로 넘어간다. */
+      var list = it.choices || [];
+      var at = splitShownIndex(cur, list.length);
+      var st = S.mc.split[at] || {};
+      var why = st.ok ? ((it.optionWhy || {})[at] || '') : '';
+      var redo = st.ok === false ? '<div class="why redo">한 번 더 — 이 선지가 옳은 설명인지 틀린 설명인지 다시 봐요.</div>' : '';
+      var going = st.ok ? '<div class="why go">맞혔어요. 잠시 뒤 ' + (at + 1 < list.length ? (at + 2) + '번 선지로' : '다음 단계로') + ' 넘어가요.</div>' : '';
+      /* 누른 버튼은 맞든 틀리든 바로 표시한다 — 틀렸을 때 아무 반응이 없어 '먹통'으로 보이던 문제(2026-12-02 제보) */
+      var oCls = 'o', xCls = 'x';
+      if (st.picked === true) oCls += st.ok ? ' on' : ' bad';
+      if (st.picked === false) xCls += st.ok ? ' on' : ' bad';
       html += '<div class="card pad split-card">' +
         '<div class="split-stem"><div class="split-chips"><span class="chip warn">본문제</span>' +
-        (neg ? '<span class="chip neg">부정형 · 틀린 것 고르기</span>' : '') + '</div>' +
+        (neg ? '<span class="chip neg">부정형 · 틀린 것 고르기</span>' : '') +
+        '<span class="split-step">선지 <b>' + (at + 1) + '</b> / ' + list.length + '</span></div>' +
         '<div class="qtext">' + esc(it.stem) + '</div></div>' +
-        '<p class="small split-guide">' + guide + ' 다섯 선지를 모두 맞히면 다음으로 넘어가요.</p>' +
-        '<div class="split-list">' + (it.choices || []).map(function (c, i) {
-          var st = S.mc.split[i] || {};
-          var why = st.ok ? ((it.optionWhy || {})[i] || '') : '';
-          var redo = st.ok === false ? '<div class="why redo">한 번 더 — 이 선지가 옳은 설명인지 틀린 설명인지 다시 봐요.</div>' : '';
-          /* 누른 버튼은 맞든 틀리든 바로 표시한다 — 틀렸을 때 아무 반응이 없어 '먹통'으로 보이던 문제(2026-12-02 제보) */
-          var oCls = 'o', xCls = 'x';
-          if (st.picked === true) oCls += st.ok ? ' on' : ' bad';
-          if (st.picked === false) xCls += st.ok ? ' on' : ' bad';
-          return '<div class="split-row"><div class="grow"><div class="txt">' + (i + 1) + '. ' + esc(c) + '</div>' +
-            (st.ok && why ? '<div class="why">' + esc(why) + '</div>' : '') + redo + '</div>' +
-            '<div class="btns"><button class="' + oCls + '" data-act="split" data-i="' + i + '" data-v="1"' + (st.ok ? ' disabled' : '') + '>O</button>' +
-            '<button class="' + xCls + '" data-act="split" data-i="' + i + '" data-v="0"' + (st.ok ? ' disabled' : '') + '>X</button></div></div>';
+        '<p class="small split-guide">' + guide + ' ①번부터 하나씩 판정하면 다음 선지로 넘어가요.</p>' +
+        '<div class="split-one"><div class="grow"><div class="txt">' + (at + 1) + '. ' + esc(list[at] || '') + '</div>' +
+        (why ? '<div class="why">' + esc(why) + '</div>' : '') + redo + going + '</div>' +
+        '<div class="btns"><button class="' + oCls + '" data-act="split" data-i="' + at + '" data-v="1"' + (st.ok ? ' disabled' : '') + '>O</button>' +
+        '<button class="' + xCls + '" data-act="split" data-i="' + at + '" data-v="0"' + (st.ok ? ' disabled' : '') + '>X</button></div></div>' +
+        '<div class="split-dots">' + list.map(function (c, i) {
+          var s2 = S.mc.split[i] || {};
+          return '<i class="' + (i === at ? 'cur ' : '') + (s2.ok ? 'ok' : (s2.picked === false || s2.picked === true ? 'miss' : '')) + '">' + (i + 1) + '</i>';
         }).join('') + '</div></div>';
       return html;
     }
@@ -1850,7 +2009,13 @@
       btns.push((last || engine.S().hook.answered) ? '<button class="btn primary" data-act="next">개념 카드로 →</button>' :
         '<span class="keyhint">' + (isOxHook ? 'O / X를 골라 주세요' : '하나를 골라 주세요') + '</span>');
     } else if (cur.stage === 'concept') {
-      btns.push('<button class="btn primary" data-act="concept-next">' + ((cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →') + '</button>');
+      var evc = evSeenCount(cur);
+      if (evc.n && evc.seen < evc.n) {
+        btns.push('<span class="keyhint">🎯 근거 문장 ' + (evc.n - evc.seen) + '개를 더 눌러 봐요</span>' +
+          '<button class="btn" data-act="concept-next" disabled>' + ((cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →') + '</button>');
+      } else {
+        btns.push('<button class="btn primary" data-act="concept-next">' + ((cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →') + '</button>');
+      }
     } else if (cur.stage === 'blank') {
       if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸 →' : '넘어가기 →') + '</button>');
       else btns.push('<span class="keyhint">답을 입력하거나 보기를 눌러요</span>');
@@ -1864,8 +2029,16 @@
       else if (ph === 'ask' && !last) btns.push('<span class="keyhint">정답이라고 생각하는 번호를 눌러요</span>');
       else if (ph === 'solution') btns.push('<button class="btn primary" data-act="next">' + (cur.item && cur.item.recall ? '한 줄 인출 →' : '다음 문제 →') + '</button>');
       else if (ph === 'done' || ph === 'fail') btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
-      else if (ph === 'split' && last) btns.push('<span class="keyhint">모든 선지를 O/X로 판정하면 넘어가요</span>');
-      else if (ph === 'retry') btns.push('<span class="keyhint">같은 문제를 다시 풀어요</span>');
+      else if (ph === 'split') {
+        var sSplit = engine.S().mc.split || {};
+        var nCh = (cur.item && cur.item.choices || []).length;
+        var atS = splitShownIndex(cur, nCh);
+        if (sSplit[atS] && sSplit[atS].ok) {
+          btns.push('<button class="btn primary" data-act="split-next">' + (atS + 1 < nCh ? '다음 선지 →' : '다음 단계 →') + '</button>');
+        } else {
+          btns.push('<span class="keyhint">①번부터 하나씩 O/X로 판정해요</span>');
+        }
+      }      else if (ph === 'retry') btns.push('<span class="keyhint">같은 문제를 다시 풀어요</span>');
       else if (ph === 'related' && last) btns.push('<span class="keyhint">OX ' + (cur.item ? '' : '') + '를 맞히면 다음으로</span>');
       else if (ph === 'recall' && !last) btns.push('<span class="keyhint">출발점 하나를 골라요</span>');
       else if (ph === 'recall' && last) btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
@@ -1907,6 +2080,13 @@
       };
       root.addEventListener('mouseup', grab);
       root.addEventListener('touchend', grab);
+      /* 애니메이션 중 본문을 한 번 탭하면 글자·밑줄을 즉시 완성한다(개념어 탭은 말풍선) */
+      var cbBody = root.querySelector('.concept-card .body');
+      if (cbBody) cbBody.addEventListener('click', function (ev) {
+        var tg = ev && ev.target;
+        try { if (tg && tg.closest && tg.closest('.tw')) return; } catch (e) {}
+        skipReveal();
+      });
     }
     var es = root.querySelector('#essayInput');
     if (es) es.addEventListener('input', function () { essayDraft = String(es.value || ''); });
@@ -1947,8 +2127,15 @@
     /* 다음 단계 문항으로 넘어가면 직전 피드백은 지운다 — 1줄 인출에 옛 '정확해요' 카드가 남지 않게 */
     if (cur && cur.stage === 'mc' && cur.phase === 'recall' && act === 'related') { last = null; lastAct = ''; }
     var auto = !!(last && res.ok && canAutoNext(act, cur));
+    /* 2026-12-06 사용자 지시 — "자동넘김 안되는것도 있고 해설볼때도 자동 넘김되어야됨"
+       해설을 보는 화면(오답 풀이·정답 풀이)도 충분히 읽을 시간을 주고 자동으로 넘어간다.
+       다시 풀어야 하는 화면(재시도)은 engine.canNext()가 false라 그대로 머문다. */
+    var explain = !auto && !!(last && last.feedback && engine.canNext && engine.canNext() &&
+      (last.feedback.solution || last.feedback.why || last.feedback.model || last.feedback.answer || last.feedback.tip));
     if (auto && last.feedback) last.feedback.autoNext = true;
+    if (explain) { last.feedback.autoNext = true; last.feedback.autoNextMs = EXPLAIN_MS; }
     if (auto) armAutoNext();
+    else if (explain) armAutoNext(EXPLAIN_MS);
     saveSnapshot();
     render();
     if (last && res.ok && stampable(act, cur)) showStamp(!auto);
@@ -1990,11 +2177,15 @@
     }
     if (act === 'ev') {
       if (!unit || engine.current().stage !== 'concept') return;
-      evPick = Number(n.getAttribute('data-i'));
+      var ei = Number(n.getAttribute('data-i'));
+      var isNew = !evSeen[ei];
+      if (isNew && Date.now() < evLockUntil) return;      /* 설명을 읽는 2.5초 동안은 새 선지를 열지 않는다 */
+      evPick = ei; evSeen[ei] = 1;
+      if (isNew) evLockUntil = Date.now() + evCooldownMs();
       render();
       return;
     }
-    if (act === 'ev-reset') { evPick = null; render(); return; }
+    if (act === 'ev-reset') { evPick = null; evSeen = {}; evClearLock(); render(); return; }
     if (act === 'term') { openTermPop(n, Number(n.getAttribute('data-i'))); return; }
     if (act === 'term-list') { openTermList(); return; }
     if (act === 'term-close') { closeTermPop(); return; }
@@ -2022,13 +2213,24 @@
     }
     if (act === 'hint') { after(engine.answerHint(Number(n.getAttribute('data-i'))), 'hint'); return; }
     if (act === 'split') {
-      var r2 = engine.answerSplit(Number(n.getAttribute('data-i')), n.getAttribute('data-v') === '1');
+      var iSplit = Number(n.getAttribute('data-i'));
+      var r2 = engine.answerSplit(iSplit, n.getAttribute('data-v') === '1');
       if (r2.feedback) r2.feedback.okFlag = r2.ok;
       last = r2.feedback ? r2 : null;
       lastAct = 'split';
-      saveSnapshot(); render();
+      saveSnapshot();
+      /* 2026-12-06 사용자 지시 — 맞히면 그 선지의 해설을 잠깐 보여 주고 다음 선지로 자동으로 */
+      if (r2.ok && !r2.locked) {
+        cancelSplitAuto();
+        splitAutoId = window.setTimeout(function () {
+          splitAutoId = 0;
+          advanceSplitAfter(iSplit);
+        }, 1600);
+      }
+      render();
       return;
     }
+    if (act === 'split-next') { cancelSplitAuto(); advanceSplitAfter(splitAt); return; }
     if (act === 'cause') { after(engine.answerCause(n.getAttribute('data-c')), 'cause'); return; }
     if (act === 'whatif') { after(engine.answerWhatIf(Number(n.getAttribute('data-i'))), 'whatif'); return; }
     if (act === 'twin') { after(engine.answerTwin(Number(n.getAttribute('data-i'))), 'twin'); return; }
@@ -2079,6 +2281,7 @@
     stopTimer();
     stopQTimer();
     cancelAutoNext();
+    cancelSplitAuto();
     hideStamp();
     Store.finishRun().then(function () { updateSync(); });
     raiseAlert('lesson_done', { correct: rep.correct, wrong: rep.wrong, seconds: rep.seconds });
@@ -3128,14 +3331,15 @@
     if (sprintFb) {
       fb = sprintFb.ok
         ? '<div class="sprint-fb ok">✅ 정답! +' + sprintFb.gain + '점' + (game.state.streak > 1 ? ' · ' + game.state.streak + '연속' : '') + '</div>'
-        : '<div class="sprint-fb no">' + (sprintFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(it.a) + '</b></div>';
+        : '<div class="sprint-fb no">' + (sprintFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(it.a) + '</b>' +
+          (it.tip ? '<span class="sprint-tip">💡 ' + esc(it.tip) + '</span>' : '') + '</div>';
     }
     body.innerHTML = '<div class="game-top"><div><b>⚡ 암기 스피드</b> <span class="best">최고 ' + game.best + '점</span></div>' +
       '<div class="gt-right">' + clockChip('gt-clock', 'sprintTimer') + '<div class="game-score" id="gScore">' + game.score() + '점</div></div></div>' +
       '<div class="timerbar"><span class="bar"><i id="sprintBar" data-gbar="1" style="width:' +
       Math.max(0, Math.min(100, (gClockLeft() / (gclk.limit || game.state.limit || 120)) * 100)).toFixed(1) + '%"></i></span>' +
       '<span class="tiny">' + (game.state.idx + 1) + '번째 · 맞힌 <b>' + (game.state.correct || 0) + '</b> · 틀린 <b>' + (game.state.misses || 0) + '</b></span></div>' +
-      '<div class="card pad sprint-card"><div class="sprint-q">' + qHtml + '</div>' +
+      '<div class="card pad sprint-card"><div class="sprint-q">' + qHtml + '</div>' + fb +
       '<div class="wordbank sprint-bank">' + bank.map(function (c) {
         var cls = 'wb-chip';
         if (locked) {
@@ -3143,8 +3347,8 @@
           else if (sprintFb && U.norm(c) === U.norm(sprintFb.pick)) cls += ' no';
         }
         return '<button type="button" class="' + cls + '" data-sp="' + esc(c) + '"' + (locked ? ' disabled' : '') + '>' + esc(c) + '</button>';
-      }).join('') + '</div>' + fb +
-      '</div>';        /* 2026-12-03 z7 — 사용자 지정: 힌트(tip) 표시를 없앤다 */
+      }).join('') + '</div>' +
+      '</div>';        /* 2026-12-06 사용자 지시 — 채점 결과·정답·설명은 문제 바로 아래, 보기 단어는 그 아래 */
     if (!locked) {
       body.querySelectorAll('[data-sp]').forEach(function (n) {
         n.addEventListener('click', function () { pickSprint(n.getAttribute('data-sp')); });
@@ -3168,7 +3372,9 @@
     finishSprintUI('time');
   }
   function scheduleSprintAdvance() {
-    if (window.setTimeout) sprintAdvanceId = window.setTimeout(advanceSprint, 500);
+    /* 2026-12-06 사용자 지시 — 틀렸을 때는 정답·설명을 읽을 시간을 더 준다(맞히면 바로 다음) */
+    var ms = (sprintFb && sprintFb.ok === false) ? 1800 : 500;
+    if (window.setTimeout) sprintAdvanceId = window.setTimeout(advanceSprint, ms);
     else advanceSprint();
   }
   /* 채점 표시 0.5초 뒤 — 다음 보기로. 테스트는 이 함수를 직접 불러 확인한다. */
@@ -4657,7 +4863,7 @@
     /* 제한시간·자동 넘김 — 화면 확인과 테스트가 직접 돌려 볼 수 있게 노출 */
     tickQuestionTimer: function (by) { return tickQTimer(by); },
     timerState: function () { return { key: qTimer.key, left: qTimer.left, limit: qTimer.limit, active: qTimer.active, shown: qTimerLeft() }; },
-    timerText: function () { var el = $('qTimerChip'); return el ? el.textContent : ''; },
+    timerText: function () { var el = $('qTimerTop'); return el ? el.textContent : ''; },
     timerPaint: paintQTimer,
     timerLimits: limits, loadLimits: loadLimits,
     autoPending: autoPending, fireAutoNext: fireAutoNext,

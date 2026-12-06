@@ -722,6 +722,8 @@ window.KorGames = (function () {
         var t = sprintAnswer(w);
         return t && t.length <= SPRINT_ANS_MAX + 2 && far(t);
       });
+      /* 2026-12-06 사용자 지시 — 숫자를 묻는 문항은 보기도 숫자만(개념어를 섞지 않는다) */
+      if (kind === 'num') pool = pool.filter(function (w) { return U.wordKind(sprintAnswer(w)) === 'num'; });
       pool.sort(function (x, y) {
         var kx = U.wordKind(x) === kind ? 0 : 1, ky = U.wordKind(y) === kind ? 0 : 1;
         return kx - ky || Math.abs(String(x).length - it.a.length) - Math.abs(String(y).length - it.a.length);

@@ -57,7 +57,15 @@ with sync_playwright() as p:
                                    "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
-    pg.on("console", lambda m: errors.append("console:" + m.type + ":" + m.text) if m.type == "error" else None)
+    # 헤드리스 Chrome에는 오디오 장치가 없어 게임 효과음(Web Audio)에서 AudioContext 오류가 난다 —
+    #   앱 코드 문제가 아니라 이 환경의 소리 장치 문제라 콘솔 오류 검사에서 뺀다.
+    def _on_console(m):
+        if m.type != "error":
+            return
+        if "AudioContext encountered an error" in (m.text or ""):
+            return
+        errors.append("console:" + m.type + ":" + m.text)
+    pg.on("console", _on_console)
 
     # ---------------- A. 홈 ----------------
     pg.goto(BASE + "?demo=1", wait_until="load")
@@ -85,17 +93,47 @@ with sync_playwright() as p:
     pg.wait_for_timeout(600)
     ok("B4 1차 지문·개념 화면", "근거 문장 터치" in pg.inner_text("#lessonBody"))
 
+    # ---- 2026-12-06 사용자 지시: 지문 읽는 속도 + 밑줄 순서 ----
+    rv_left = pg.evaluate("document.querySelectorAll('.concept-card .body .rv:not(.on)').length")
+    ok("B4a 처음에는 낱말이 아직 다 나오지 않았다(사람 읽는 속도)", rv_left > 0, rv_left)
+    ok("B4b 글자가 나오는 동안에는 밑줄이 하나도 없다",
+       pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length") == 0,
+       pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length"))
+    ok("B4c 본문 개념어 밑줄 대상", pg.evaluate("document.querySelectorAll('.concept-card .body .tw').length") >= 3,
+       pg.evaluate("document.querySelectorAll('.concept-card .body .tw').length"))
+    pg.wait_for_function("document.querySelectorAll('.concept-card .body .rv:not(.on)').length === 0", timeout=40000)
+    u_now = pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length")
+    t_all = pg.evaluate("document.querySelectorAll('.concept-card .body .tw').length")
+    ok("B4d 글자가 다 나온 직후에는 밑줄이 아직 다 그어져 있지 않다", u_now < t_all, "%d / %d" % (u_now, t_all))
+    pg.wait_for_function("document.querySelectorAll('.concept-card .body .tw.u').length > 0", timeout=4000)
+    u_order = pg.evaluate("(function(){var t=document.querySelectorAll('.concept-card .body .tw');"
+                          "var u=document.querySelectorAll('.concept-card .body .tw.u');"
+                          "return {n:u.length, first:(!t.length||!u.length)?true:(u[0]===t[0])};})()")
+    ok("B4e 밑줄이 위에서부터(읽는 순서대로) 그어진다", u_order["n"] > 0 and u_order["first"], str(u_order))
+    pg.wait_for_timeout(2600)
+    u_end = pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length")
+    ok("B4f 마지막에는 개념어 전부에 밑줄", u_end == t_all, "%d / %d" % (u_end, t_all))
+
     sents = pg.query_selector_all(".ev-sent")
     ok("B5 근거 문장 4개", len(sents) == 4, len(sents))
     sents[0].click()
     pg.wait_for_timeout(400)
-    ok("B6 오답 근거 → 1:1 비교 카드", bool(pg.query_selector(".ev-cmp")), pg.inner_text(".ev-fb")[:60] if pg.query_selector(".ev-fb") else "none")
-    ok("B7 달라진 말 빨간 강조", bool(pg.query_selector(".ev-diff")))
-    pg.eval_on_selector(".ev-retry", "n=>n.click()")
-    pg.wait_for_timeout(300)
-    pg.query_selector_all(".ev-sent")[2].click()
-    pg.wait_for_timeout(400)
+    ok("B6 오답 선지 → 그 선지 바로 아래 설명", bool(pg.query_selector(".ev-item .ev-inl.no")))
+    ok("B7 왜 근거가 아닌지 설명", "근거가 아니에요" in pg.inner_text(".ev-inl.no"))
+    # 새 선지는 2.5초 읽는 틈을 두고 열린다(다다닥 클릭 방지)
+    pg.evaluate("document.querySelectorAll('.ev-item .ev-sent')[1].click()")
+    pg.wait_for_timeout(250)
+    ok("B7a 새 선지는 2.5초 안에 안 열린다", pg.evaluate("document.querySelectorAll('.ev-inl').length") == 1,
+       pg.evaluate("document.querySelectorAll('.ev-inl').length"))
+    pg.wait_for_timeout(2600)
+    pg.evaluate("document.querySelectorAll('.ev-item .ev-sent')[1].click()")
+    pg.wait_for_timeout(350)
+    ok("B7b 기다린 뒤에는 열린다", pg.evaluate("document.querySelectorAll('.ev-inl').length") == 2)
+    pg.wait_for_timeout(2600)
+    pg.evaluate("document.querySelectorAll('.ev-item .ev-sent')[2].click()")
+    pg.wait_for_timeout(350)
     ok("B8 정답 근거 → 정확해요", "정확해요" in pg.inner_text("#lessonBody"))
+    ok("B8a 남은 선지 터치 안내", "나머지 선지들도 터치해서" in pg.inner_text("#lessonBody"))
     ok("B9 가로 넘침 없음(학습)", pg.evaluate("document.documentElement.scrollWidth") <= 390,
        pg.evaluate("document.documentElement.scrollWidth"))
     pg.screenshot(path=os.path.join(SHOTS, "국어끝판왕-학습.png"))

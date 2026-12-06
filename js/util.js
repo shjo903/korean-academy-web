@@ -128,6 +128,33 @@ window.KorUtil = (function () {
      결이 맞는 후보가 모자라면 엉뚱한 단어를 넣지 않고 있는 만큼만 보여 준다.
      보기는 위치로 답을 찍지 못하도록 가나다순으로 정렬해 나열한다.
      2026-12-02 z7: 10초 스피드 게임은 보기 6개까지만 쓰도록 max를 받는다(2차 빈칸은 그대로 10개). */
+  /* 2026-12-06 사용자 지시 — "모음 갯수 묻는 경우 숫자만 보기에 있게"
+     숫자를 묻는 빈칸의 보기는 같은 단위의 숫자만 만든다(개념어를 섞지 않는다). */
+  function numParts(s) {
+    var m = String(s === null || s === undefined ? '' : s).trim().match(/^([\d.,]+)\s*(.*)$/);
+    if (!m) return null;
+    var v = parseFloat(m[1].replace(/,/g, ''));
+    if (!isFinite(v)) return null;
+    return { v: v, suf: m[2] || '', comma: m[1].indexOf(',') >= 0 };
+  }
+  function numericNeighbors(answer, extras) {
+    var base = numParts(answer), out = [], seen = {};
+    if (!base) return out;
+    function push(v, suf) {
+      if (!(v > 0)) return;
+      var s = String(Math.round(v * 100) / 100);
+      if (base.comma && s.length > 3) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      s += (suf || '');
+      if (!s || s === String(answer).trim() || seen[s]) return;
+      seen[s] = 1; out.push(s);
+    }
+    (extras || []).forEach(function (e) {
+      var p = numParts(e);
+      if (p && p.suf === base.suf) push(p.v, p.suf);      /* 단원의 다른 숫자 먼저(19·40 같은 실제 숫자) */
+    });
+    [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, 7, 8, 9, 10].forEach(function (d) { push(base.v + d, base.suf); });
+    return out;
+  }
   function wordBank(unit, item, answerOverride, max) {
     if (!unit || !item) return [];
     var cap = Math.max(2, Number(max) || 10);
@@ -146,6 +173,13 @@ window.KorUtil = (function () {
     var own = (answerOverride ? ((item.fix && item.fix.choices) || []) : (item.choices || [])).slice(0, 3);
     own.forEach(add);                              /* 같은 문항의 오답 개념어(가까운 함정) 3개 */
     var kind = wordKind(answer), lenTarget = String(answer).length;
+    /* 숫자 답이면 숫자 보기만 — 단원의 다른 숫자와 앞뒤 숫자로 채운다 */
+    if (kind === 'num') {
+      var extraNums = [];
+      (unit.blanks || []).forEach(function (b) { extraNums.push(b.answer); (b.choices || []).forEach(function (c) { extraNums.push(c); }); });
+      (unit.ox || []).forEach(function (o) { if (o.fix && o.fix.answer) extraNums.push(o.fix.answer); });
+      numericNeighbors(answer, extraNums).forEach(add);
+    }
     var others = [], oxFix = [], terms = [], filler = [];
     (unit.blanks || []).forEach(function (b) {
       if (b.id !== item.id) others.push(b.answer);

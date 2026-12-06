@@ -41,6 +41,11 @@ with sync_playwright() as p:
             w=pg.evaluate("document.documentElement.scrollWidth")
             stage=pg.evaluate("window.KorApp.state().view")
             if w>390: bad.append((uid,"concept%d"%i,w))
+            # 2026-12-06 — 근거 문장을 하나씩 다 터치해야 다음 카드로 넘어간다(2.5초 읽기 틈은 테스트에서 끈다)
+            pg.evaluate("window.KOR_NO_EV_COOLDOWN = true")
+            for _ in range(8):
+                pg.evaluate("()=>{var n=document.querySelector('.ev-item .ev-sent:not(.ok):not(.no)'); if(n) n.click();}")
+                pg.wait_for_timeout(120)
             nxt=pg.query_selector('[data-act="concept-next"]')
             if not nxt: break
             nxt.click(); pg.wait_for_timeout(350)

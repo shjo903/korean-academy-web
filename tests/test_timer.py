@@ -38,10 +38,10 @@ runMain(async function(){
 
   /* ---------- 1. 훅 제한시간 ---------- */
   T('1-1 훅 타이머 30초', App.timerState().limit === 30 && App.timerState().left === 30, JSON.stringify(App.timerState()));
-  T('1-2 타이머 칩 보임', $('qTimerChip') && $('qTimerChip').hidden === false, $('qTimerChip') ? $('qTimerChip').textContent : 'none');
-  T('1-3 칩 문구', txt('qTimerChip').indexOf('0:30') >= 0, txt('qTimerChip'));
+  T('1-2 상단 타이머 보임', $('qTimerTop') && $('qTimerTop').hidden === false, $('qTimerTop') ? $('qTimerTop').textContent : 'none');
+  T('1-3 타이머 문구', txt('qTimerTop').indexOf('0:30') >= 0, txt('qTimerTop'));
   App.tickQuestionTimer(20);
-  T('1-4 남은 10초 빨간 경고', $('qTimerChip').className.indexOf('danger') >= 0, $('qTimerChip').className);
+  T('1-4 남은 10초 빨간 경고', $('qTimerTop').className.indexOf('danger') >= 0, $('qTimerTop').className);
   App.tickQuestionTimer(10);
   T('1-5 0초면 자동 오답', App.lastAct() === 'timeout', App.lastAct());
   T('1-6 시간 초과 피드백', txt('lessonBody').indexOf('시간 초과') >= 0);
@@ -76,22 +76,22 @@ runMain(async function(){
   T('2-4 풀던 단계로 복귀', App.engine().current().stage === 'blank', App.engine().current().stage);
   T('2-5 남은 시간 이어짐(33초)', App.timerState().left === 33, JSON.stringify(App.timerState()));
   T('2-6 같은 문항 키', App.timerState().key === savedKey);
-  T('2-6a 새 타이머는 경고 아님(45초 중 33초)', $('qTimerChip').className.indexOf('warn') < 0 &&
-    $('qTimerChip').className.indexOf('danger') < 0, $('qTimerChip').className);
+  T('2-6a 새 타이머는 경고 아님(45초 중 33초)', $('qTimerTop').className.indexOf('warn') < 0 &&
+    $('qTimerTop').className.indexOf('danger') < 0, $('qTimerTop').className);
 
   /* ---------- 2-7. 0.01초 표시 · 라벨 제거 · 경고 앞당김 (2026-12-03 사용자 지정) ---------- */
-  T('2-7 타이머는 0.01초까지 (⏱ m:ss.xx)', /^⏱ \d+:\d\d\.\d\d$/.test(txt('qTimerChip')), txt('qTimerChip'));
-  T('2-8 남은 시간 라벨 없이 숫자만', txt('qTimerChip').indexOf('남은') < 0 && txt('qTimerTop').indexOf('남은') < 0, txt('qTimerChip'));
+  T('2-7 타이머는 0.01초까지 (⏱ m:ss.xx)', /^⏱ \d+:\d\d\.\d\d$/.test(txt('qTimerTop')), txt('qTimerTop'));
+  T('2-8 남은 시간 라벨 없이 숫자만', txt('qTimerTop').indexOf('남은') < 0 && txt('qTimerTop').indexOf('남은') < 0, txt('qTimerTop'));
   T('2-9 헤더 고정 타이머도 0.01초까지', /0:\d\d\.\d\d/.test(txt('qTimerTop')), txt('qTimerTop'));
-  T('2-10 33초(73%)는 아직 경고 아님', $('qTimerChip').className.indexOf('warn') < 0 &&
-    $('qTimerChip').className.indexOf('danger') < 0, $('qTimerChip').className);
+  T('2-10 33초(73%)는 아직 경고 아님', $('qTimerTop').className.indexOf('warn') < 0 &&
+    $('qTimerTop').className.indexOf('danger') < 0, $('qTimerTop').className);
   App.tickQuestionTimer(18);            /* 33 → 15초 = 33% → 예전 20%/10초 기준보다 앞당겨 경고 */
-  T('2-11 남은 35% 이하(또는 15초 이하)면 파스텔 핑크 경고', $('qTimerChip').className.indexOf('warn') >= 0 &&
-    $('qTimerChip').className.indexOf('danger') < 0, $('qTimerChip').className);
+  T('2-11 남은 35% 이하(또는 15초 이하)면 파스텔 핑크 경고', $('qTimerTop').className.indexOf('warn') >= 0 &&
+    $('qTimerTop').className.indexOf('danger') < 0, $('qTimerTop').className);
   T('2-12 헤더 타이머도 같이 경고(핑크)', $('qTimerTop').className.indexOf('warn') >= 0, $('qTimerTop').className);
   App.tickQuestionTimer(5);             /* 15 → 10초 */
-  T('2-13 10초 이하면 진한 핑크(danger)', $('qTimerChip').className.indexOf('danger') >= 0 &&
-    $('qTimerTop').className.indexOf('danger') >= 0, $('qTimerChip').className + ' / ' + $('qTimerTop').className);
+  T('2-13 10초 이하면 진한 핑크(danger)', $('qTimerTop').className.indexOf('danger') >= 0 &&
+    $('qTimerTop').className.indexOf('danger') >= 0, $('qTimerTop').className + ' / ' + $('qTimerTop').className);
 
   /* ---------- 3. 0초 기록은 다시 쓰지 않는다(재타임아웃 버그) ---------- */
   App.tickQuestionTimer(33);
@@ -185,13 +185,17 @@ runMain(async function(){
   T('6-7 쪼개기에 본문제 질문 표시', txt('lessonBody').indexOf(stem.slice(0, 12)) >= 0, stem.slice(0, 24));
   T('6-8 O/X 기준 안내', txt('lessonBody').indexOf('질문에 맞는 선지는 O') >= 0, txt('lessonBody').slice(0, 120));
   T('6-9 본문제 칩', $('lessonBody').querySelectorAll('.split-stem').length === 1);
-  T('6-10 선지 5개 그대로', $('lessonBody').querySelectorAll('.split-row').length === 5,
-    $('lessonBody').querySelectorAll('.split-row').length);
+  /* 2026-12-06 사용자 지시 — 선지를 한 번에 다 띄우지 않고 하나씩만 보여 준다 */
+  T('6-10 선지는 한 번에 하나만', $('lessonBody').querySelectorAll('.split-one').length === 1 &&
+    $('lessonBody').querySelectorAll('.split-row').length === 0,
+    'one ' + $('lessonBody').querySelectorAll('.split-one').length + ' / rows ' + $('lessonBody').querySelectorAll('.split-row').length);
+  T('6-10aa 몇 번째 선지인지 보인다', txt('lessonBody').indexOf('선지') >= 0 && $('lessonBody').querySelectorAll('.split-dots i').length === 5,
+    $('lessonBody').querySelectorAll('.split-dots i').length);
 
   /* 2026-12-02 제보(문제 풀 때 타이머가 안 보임) — 쪼개기에도 60초 타이머, 상단 큰 타이머 */
   T('6-10a 쪼개기에도 60초 타이머', App.timerState().limit === 60 && App.timerState().active && App.timerState().key.indexOf('|split') > 0, JSON.stringify(App.timerState()));
   T('6-10b 상단 큰 타이머 보임', !!$('qTimerTop') && $('qTimerTop').hidden === false && txt('qTimerTop').indexOf(':') >= 0, txt('qTimerTop'));
-  T('6-10c 문제 옆 타이머 칩도 보임', !!$('qTimerChip') && $('qTimerChip').hidden === false, txt('qTimerChip'));
+  T('6-10c 문제 옆에 타이머가 또 있지 않다(한 곳만)', !!$('qTimerTop') && $('qTimerTop').hidden === false, txt('qTimerTop'));
   App.tickQuestionTimer(60);
   T('6-10d 쪼개기 시간 초과 → 해설로', App.engine().current().phase === 'solution' && txt('lessonBody').indexOf('시간 초과') >= 0,
     App.engine().current().phase);

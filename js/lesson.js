@@ -462,6 +462,19 @@ window.KorLesson = function (unit) {
              feedback: { title: ok ? '출발점을 정확히 짚었어요' : '출발점만 다시 기억해요', verdict: ok ? '통과' : '확인',
                          answer: rc.options[rc.answer], why: rc.why || '', next: '다음 문제' } };
   }
+  /* 2026-12-06 사용자 지시 — "해설볼때도 자동 넘김되어야됨"
+     지금 상태에서 [다음]이 실제로 다음 문제·단계로 넘어갈 수 있는지(상태를 바꾸지 않고) 알려 준다.
+     해설·오답 화면에서도 자동 넘김을 걸어도 되는지 판단하는 데 쓴다. */
+  function canNext() {
+    if (!S) return false;
+    if (S.stage === 'hook') return !!S.hook.answered;
+    if (S.stage === 'concept') return true;
+    if (S.stage === 'blank') return true;
+    if (S.stage === 'ox') return S.ox.phase === 'done' || S.ox.phase === 'fail';
+    if (S.stage === 'mc') return S.mc.phase === 'done' || S.mc.phase === 'solution' || S.mc.phase === 'fail';
+    if (S.stage === 'essay') return S.essay.idx + 1 < (unit.essay || []).length;   /* 마지막은 리포트 */
+    return false;
+  }
   function nextMc() {
     if (S.stage !== 'mc') return { advance: 'stay' };
     /* 해설을 본 뒤에는 1줄 인출 체크를 한 번 더 한다 */
@@ -724,6 +737,7 @@ window.KorLesson = function (unit) {
     splitNegative: splitNegative, splitTruth: splitTruth, splitChoices: splitChoices,
     answerWhatIf: answerWhatIf, answerStep3: answerStep3, answerTwin: answerTwin,
     answerRelated: answerRelated, answerRecall: answerRecall, nextMc: nextMc,
+    canNext: canNext,
     answerEssay: answerEssay, nextEssay: nextEssay, timeout: timeout,
     next: function () {
       if (S.stage === 'hook') { if (!S.hook.answered) return { advance: 'stay' }; moveStage(); return { advance: 'stage', stage: S.stage }; }

@@ -51,6 +51,28 @@ for uid in ids:
     ok("%s 서술형 키워드 2+" % uid, all(len(e["keywords"]) >= 2 for e in u["essay"]))
     ok("%s 비교 카드" % uid, bool(u.get("compare", {}).get("diff")))
 
+# 2026-12-06 사용자 지시 — 숫자를 묻는 빈칸은 보기도 숫자만 (모음 21개·자음 19개·음운 40개 …)
+import re as _re
+def _is_num(w):
+    return json_eval(ctx, "return window.KorUtil.wordKind(%s);" % json.dumps(str(w))) == "num"
+_num_re = type("N", (), {"match": staticmethod(lambda w: _is_num(w))})
+num_checked = 0
+for uid in ids:
+    u = data[uid]
+    for b in u["blanks"]:
+        if not _num_re.match(str(b["answer"]).strip()):
+            continue
+        bank = json_eval(ctx, "return window.KorUtil.wordBank(window.KOR_UNITS['%s'], window.KOR_UNITS['%s'].blanks.filter(function(x){return x.id==='%s';})[0], null, 10);" % (uid, uid, b["id"]))
+        num_checked += 1
+        bad = [w for w in bank if not _num_re.match(str(w).strip())]
+        ok("%s %s 숫자 빈칸은 숫자 보기만" % (uid, b["id"]), len(bank) >= 3 and not bad, bank)
+ok("숫자 빈칸 검사 3개 이상", num_checked >= 3, num_checked)
+# 특히 음운 개수(21·19·40) 문항
+_mg = [b for b in data["mid-grammar"]["blanks"] if b["id"] == "mg-b02"]
+if _mg:
+    _bank = json_eval(ctx, "return window.KorUtil.wordBank(window.KOR_UNITS['mid-grammar'], window.KOR_UNITS['mid-grammar'].blanks.filter(function(x){return x.id==='mg-b02';})[0], null, 10);")
+    ok("mid-grammar 모음 개수 빈칸 보기 숫자만(21·19·40·24)", all(_num_re.match(w) for w in _bank) and "21" in _bank and len(_bank) >= 4, _bank)
+
 total_items = sum(len(u["blanks"]) + len(u["ox"]) + len(u["mc"]) * 2 + len(u["essay"]) for u in data.values())
 ok("5 전체 문항 200+", total_items >= 200, total_items)
 ok("6 대백과 세 학년군", all(k in json_eval(ctx, "return window.KOR_ENCY;") for k in ("ele", "mid", "hig")))
