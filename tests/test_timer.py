@@ -216,7 +216,11 @@ runMain(async function(){
     $('lessonBody').querySelectorAll('.choice[data-act="recall"]').length);
   T('6-13 직전 피드백 카드 지움', txt('lessonBody').indexOf('정확해요') < 0, txt('lessonBody').slice(0, 60));
   T('6-14 인출 질문 표시', txt('lessonBody').indexOf('출발점') >= 0);
-  T('6-15 인출 안내 문구', txt('actionInner').indexOf('출발점') >= 0, txt('actionInner'));
+  /* 2026-12-07 사용자 지시 — "안내 줄은 지운다" → 인출때는 선택지만 보이고 액션바는 비유 숨김 */
+  T('6-15 인출때 안내 줄 없이 선택지만(액션바 숨김)', (function () {
+    var bar = $('actionBar');
+    return txt('actionInner').indexOf('출발점') < 0 && (!bar || bar.classList.contains('empty'));
+  })(), txt('actionInner'));
   var rIdx = App.engine().current().item.recall.answer;
   $('lessonBody').querySelector('[data-act="recall"][data-i="' + rIdx + '"]').click();
   await settle(5);

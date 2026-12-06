@@ -1048,6 +1048,43 @@ body.game-playing #demoBanner{display:none}
   #lessonView>.top .unit,#gameView>.top .unit{font-size:13.5px}
 }
 
+/* ---------- 📖 지그재그 구멍 — 1차 지문 줄글 빈칸 (2026-12-06 사용자 지시 "국어도 구멍 지그재그") ----------
+   지문은 그대로 두고 한 자리만 □로 뚫린다. 아래 타일 상자는 손 닿는 곳에 붙어 있다(sticky).
+   색은 그 학년군 1색(--acc 계열)만 쓴다. */
+.cb-group{display:inline-block;white-space:nowrap;vertical-align:baseline}
+.cb-cell{
+  display:inline-block;min-width:24px;padding:0 3px;margin:0 1px;vertical-align:baseline;
+  border:1.5px solid var(--acc-soft2);border-bottom:2.5px solid var(--acc);border-radius:6px;
+  background:#fff;color:var(--acc-deep);font-weight:900;font-size:16px;line-height:1.45;
+  -webkit-tap-highlight-color:transparent;
+}
+.cb-cell.filled{background:var(--acc-soft)}
+.cb-cell.bad{border-color:#E5484D;background:#FDECEC;color:#C62828;animation:cbShake .3s ease}
+.cb-cell.ok{border-color:var(--ok);background:var(--ok-soft);color:#2C6344}
+@keyframes cbShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.cb-wrap{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:12;
+  margin-top:12px;padding:10px;border-radius:14px;background:var(--acc-tint);
+  border:1.5px dashed var(--acc-soft2);box-shadow:0 8px 20px rgba(40,25,55,.10)}
+.cb-hint{font-size:12.5px;font-weight:800;color:var(--acc-deep);line-height:1.45}
+.cb-sub{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px}
+.cb-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:9px}
+.cb-tile{
+  min-height:46px;border-radius:11px;border:1.5px solid var(--line);background:#fff;
+  font-weight:900;font-size:17px;color:var(--ink);touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.cb-tile:active{border-color:var(--acc);background:var(--acc-soft);color:var(--acc-deep)}
+.cb-tile.used{opacity:.26}
+.cb-group.active .cb-cell{border-color:var(--acc);border-bottom-width:3px;box-shadow:0 0 0 2.5px var(--acc-soft)}
+.cb-group.active .cb-cell:not(.filled){animation:cbBlink 1.8s ease-in-out infinite}
+@keyframes cbBlink{0%,100%{background:#fff}50%{background:var(--acc-tint)}}
+.cb-group.bad .cb-cell{text-decoration:line-through}
+.cb-ans{
+  display:inline-block;margin:0 3px;padding:0 6px;border-radius:7px;vertical-align:baseline;white-space:nowrap;
+  background:#FDECEC;border:1px solid #F0AFAF;color:#C62828;font-size:12.5px;font-weight:900;letter-spacing:-.2px;
+}
+.cb-wrap.retry{background:#FFF6E5;border-color:#F0C77A}
+
 /* ---------- 🎯 근거 문장 터치 (국어끝판왕 · 2026-12-03) ----------
    지문 속 문장을 직접 눌러 ‘정답의 근거’를 고른다. 틀리면 고른 문장과 근거 문장을
    1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다. 화면 색은 그 학년군 1색만 쓴다. */
@@ -1124,25 +1161,33 @@ body.game-playing #demoBanner{display:none}
    폰(390×844) 한 화면에서 본창이 최대한 넓게: 상단은 42px 헤더 + 3px 진행선 한 줄뿐.
    ========================================================================== */
 
-/* ① 원장님 미리보기·체험 띠 → 늘 떠 있지 않고 👨‍🏫 칩을 눌렀을 때만 열리는 드롭다운 */
+/* ① 원장님 미리보기·체험 띠 → 늘 떠 있지 않고 👨‍🏫 칩을 눌렀을 때만 열리는 드롭다운
+   2026-12-07 사용자 지시 — "1~5차·게임 바는 유지하되 상단바와 줄이 겹쳐 보이지 않게 슬림하게".
+   [1차~5차][🎮][🏠][✕] 한 줄(높이 28px)만 띄운다. */
 .demo-banner.pv-pop{
-  position:fixed;top:calc(50px + env(safe-area-inset-top));z-index:80;
-  left:max(8px, calc(50vw - 260px));right:max(8px, calc(50vw - 260px));
-  display:flex;flex-direction:column;gap:6px;margin:0;padding:8px 10px;border-radius:14px;
-  background:#FFFDF6;border:1px solid #E3EAD6;box-shadow:0 14px 34px rgba(18,32,26,.24);
-  font-size:12px;font-weight:800;color:#5B6B4A;text-align:left;
+  position:fixed;top:calc(46px + env(safe-area-inset-top));z-index:80;
+  left:6px;right:6px;
+  display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:3px;margin:0;padding:3px 5px;border-radius:10px;
+  background:#FFFDF6;border:1px solid #E3EAD6;box-shadow:0 10px 24px rgba(18,32,26,.20);
+  font-size:10.5px;font-weight:800;color:#5B6B4A;text-align:left;overflow-x:auto;white-space:nowrap;
 }
-.demo-banner.pv-pop .pv-head{display:flex;align-items:center;gap:6px;min-width:0}
-.demo-banner.pv-pop #demoText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.demo-banner.pv-pop .pv-x{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:#fff;
-  border:1px solid #DCE5CE;color:#5B6B4A;font-weight:900;line-height:1}
-.demo-banner.pv-pop .pv-jumps{display:flex;flex-wrap:wrap;gap:4px}
-.demo-banner.pv-pop .pv-jumps button{flex:1 1 auto;min-width:46px;padding:7px 8px;border-radius:9px;
-  background:#fff;border:1px solid #DCE5CE;color:#4E6042;font-size:12.5px;font-weight:900}
-.demo-banner.pv-pop .pv-foot{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.demo-banner.pv-pop .pv-foot .demo-home{padding:5px 10px;border-radius:9px;background:#fff;
-  border:1px solid #DCE5CE;color:#4E6042;font-size:12px;font-weight:800;margin:0}
-.demo-banner.pv-pop .pv-foot a{font-size:11.5px;color:#5B6B4A}
+.demo-banner.pv-pop .pv-head{display:none}
+.demo-banner.pv-pop .pv-jumps{display:flex;flex-wrap:nowrap;gap:3px;flex:1 1 auto}
+.demo-banner.pv-pop .pv-jumps button{flex:0 0 auto;min-width:0;padding:2px 7px;border-radius:7px;
+  background:#fff;border:1px solid #DCE5CE;color:#4E6042;font-size:10.5px;font-weight:900;line-height:1.5}
+.demo-banner.pv-pop .pv-foot{display:flex;align-items:center;gap:3px;flex:0 0 auto}
+.demo-banner.pv-pop .pv-foot .demo-home{padding:2px 7px;border-radius:7px;background:#fff;
+  border:1px solid #DCE5CE;color:#4E6042;font-size:10.5px;font-weight:800;margin:0;line-height:1.5}
+.demo-banner.pv-pop .pv-foot a{font-size:10.5px;color:#5B6B4A;text-decoration:none;padding:2px 4px}
+.demo-banner.pv-pop .pv-x{flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:#fff;
+  border:1px solid #DCE5CE;color:#5B6B4A;font-weight:900;line-height:1;padding:0}
+/* 상단 3번째 줄(5단계 글자·1/5 칩)을 지운다 — 42px 헤더 + 3px 진행선만 */
+#lessonView .lesson-head .stage-no{display:none}
+#lessonView .lesson-head{padding:2px 0 0;gap:0}
+#lessonView .steprail .bar{height:3px}
+/* 안내문만 있던 빈 액션바는 자리를 차지하지 않는다 (2026-12-07) */
+.actionbar.empty{display:none}
+body.no-actions .lesson-body{padding-bottom:24px}
 
 /* ② 학습 상단 헤더 — 42px 한 줄: ← · 단원명(1줄 말줌) · 타이머 · 🙋 · ⛶ · 🏠 */
 #lessonView>.top{padding:calc(2px + env(safe-area-inset-top)) 8px 2px;min-height:42px;max-height:46px;gap:4px}

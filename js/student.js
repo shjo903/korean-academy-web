@@ -100,7 +100,7 @@
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1206-k5';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1206-k6';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -726,6 +726,7 @@
     }
     unit = u;
     engine = window.KorLesson(u);
+    cloze = null; clozeSeen = {}; clearClozeStart();   /* 단원을 새로 열면 지그재그 구멍도 처음부터 */
     renderedKey = '';
     last = null;
     lastAct = '';
@@ -1182,6 +1183,9 @@
     hideStamp();
     saveSnapshot();
     render();
+    /* 2026-12-07 사용자 지시 — 어느 단계든 다음 문제로 넘어가면 항상 맨 위로 */
+    scrollLessonTop();
+    scrollDocTop();
     checkCelebrate();
     return true;
   }
@@ -1424,6 +1428,441 @@
     return html + '</div>';
   }
 
+  /* ---------------- 📖 줄글 지그재그 구멍 (2026-12-06 사용자 지시 "국어도 구멍 지그재그") -------------
+     과사역(과학사회끝판왕) 1차 개념카드의 '줄글 그대로 한 자리씩 뚫리는 빈칸'을 국어 지문에도 붙인다.
+     · 지문은 그대로 두고 핵심 개념어(<b>핵심어</b>·카드의 개념어) 자리만 □ 네모칸으로 뚫는다.
+     · 한 번에 한 자리만 — 맞히면 글자로 돌아가고 다음 자리가 뚫린다. 순서는 문단을 위·아래로
+       오가는 지그재그(첫째 줄 → 끝 줄 → 다시 첫째 줄)라 지문을 계속 읽으며 맥락으로 유추한다.
+     · 틀린 자리는 정답을 붙여 두고, 한 바퀴 뒤 [틀린 칸만 다시 풀기]로 한 번 더 푼다.
+     · 다 채우면 같은 카드의 🎯 근거 문장 터치로 이어진다(구멍 → 근거 확인 → 다음 카드). */
+  var cloze = null, clozeSeen = {}, clozeStartId = 0;
+  function clozeWord(raw, minLen) {
+    var t = String(raw == null ? '' : raw).replace(/<[^>]*>/g, '').replace(/^[\s\u00a0]+|[\s\u00a0]+$/g, '');
+    var l = t.replace(/\s+/g, '');
+    var lo = minLen == null ? 2 : minLen;
+    if (l.length < lo || l.length > 8) return null;
+    if (!/^[가-힣0-9A-Za-z]+$/.test(l)) return null;
+    return { term: t, letters: l };
+  }
+  /* 이 카드의 개념어만 (다른 단원·사전 낱말은 구멍으로 뚫지 않는다) — 긴 말부터 */
+  function coreTermsOf(c) {
+    var out = [], seen = {};
+    ((c && c.terms) || []).forEach(function (t) {
+      if (!t || !t.t || seen[t.t]) return;
+      if (!/[가-힣A-Za-z]/.test(String(t.t))) return;
+      seen[t.t] = 1;
+      out.push({ t: String(t.t), hanja: t.hanja || '', mean: t.mean || '', key: 1 });
+    });
+    out.sort(function (a, b) { return String(b.t).length - String(a.t).length; });
+    return out;
+  }
+  /* 구멍 후보 — <b>핵심어와 카드의 개념어, 겹치지 않게, 같은 말은 한 번만 */
+  /* 2026-12-07 사용자 지시 — "구멍은 다다익선: 한 지문의 핵심 개념어·핵심 어휘를 가능한 한 많이"
+     · <b>핵심어 안의 긴 말('물과 이산화탄소')은 낱말마다 따로 뚫고,
+     · 같은 말이 여러 번 나오면 두 번까지 자리를 달리해 뚫는다(그 문단을 다시 읽게). */
+  var CLOZE_MAX_SAME = 2;
+  function clozeTargets(html, core) {
+    var pieces = bodyPieces(html), cands = [];
+    function addCand(piece, para, s, e, w, inB) {
+      cands.push({ piece: piece, para: para, s: s, e: e, term: w.term, letters: w.letters, inB: !!inB });
+    }
+    /* 글자 뭉치 안의 낱말마다 후보 — 굵은 말이 통째로 8자를 넘어도 안에 낱말을 뚫는다 */
+    function addWords(piece, para, text, base, inB) {
+      var re = /[가-힣0-9A-Za-z]+/g, m;
+      while ((m = re.exec(text))) {
+        var w = clozeWord(m[0], 1);
+        if (!w) continue;
+        if (w.letters.length < 2 && termIndexOf(core, w.term) < 0) continue;   /* 한 글자는 카드 개념어만 */
+        addCand(piece, para, base + m.index, base + m.index + m[0].length, w, inB);
+      }
+    }
+    for (var k = 0; k < pieces.length; k++) {
+      var pc = pieces[k], para = (pc.para == null ? 0 : pc.para);
+      if (!pc.text) continue;
+      var hits = findTermHits(pc.text, core);
+      for (var h = 0; h < hits.length; h++) {
+        var w0 = clozeWord(core[hits[h].ti].t);
+        if (w0) addCand(k, para, hits[h].s, hits[h].e, w0, pc.b);
+      }
+      if (pc.b) addWords(k, para, pc.text, 0, true);   /* 용어 목록에 없는 <b>핵심어 */
+    }
+    /* 굵은 핵심어·긴 낱말을 먼저 자리에 앉히고, 겹치는 후보는 버린다 */
+    cands.sort(function (a, b) {
+      if (a.inB !== b.inB) return a.inB ? -1 : 1;
+      if (a.letters.length !== b.letters.length) return b.letters.length - a.letters.length;
+      return a.piece - b.piece || a.s - b.s;
+    });
+    var out = [], usedSpan = {}, wordN = {};
+    for (var i = 0; i < cands.length; i++) {
+      var c1 = cands[i], keep = true;
+      var span = c1.piece + ':' + c1.s + ':' + c1.e;
+      if (usedSpan[span]) continue;
+      if ((wordN[c1.letters] || 0) >= CLOZE_MAX_SAME) continue;
+      for (var j = 0; j < out.length; j++) {
+        if (out[j].piece !== c1.piece) continue;
+        if (c1.s < out[j].e && out[j].s < c1.e) { keep = false; break; }
+      }
+      if (!keep) continue;
+      usedSpan[span] = 1;
+      wordN[c1.letters] = (wordN[c1.letters] || 0) + 1;
+      out.push(c1);
+    }
+    out.sort(function (a, b) { return a.piece - b.piece || a.s - b.s; });   /* 읽는 순서대로 */
+    return out;
+  }
+  /* 빈칸 하나의 가나다순 보기 10글자 — 정답 글자 + 같은 단원·사전 개념어 글자로 채운다 */
+  function clozeTiles(letters, seed) {
+    var want = Math.max(10, letters.length), have = {}, out = [], i;
+    for (i = 0; i < letters.length; i++) {
+      out.push(letters.charAt(i));
+      have[letters.charAt(i)] = (have[letters.charAt(i)] || 0) + 1;
+    }
+    var extra = [];
+    function addChars(s) {
+      s = String(s || '').replace(/\s+/g, '');
+      for (var k = 0; k < s.length; k++) {
+        var ch = s.charAt(k);
+        if (!/[가-힣0-9A-Za-z]/.test(ch)) continue;
+        if (extra.indexOf(ch) < 0) extra.push(ch);
+      }
+    }
+    ((unit && unit.concepts) || []).forEach(function (c2) { (c2.terms || []).forEach(function (t) { addChars(t && t.t); }); });
+    ((window.KOR_GLOSSARY) || []).forEach(function (g) { addChars(g && g.t); });
+    var start = (seed || 0) * 3;                 /* 빈칸마다 다른 글자에서 시작해 지겹지 않게 */
+    var pick = [];
+    for (i = 0; i < extra.length && out.length + pick.length < want; i++) {
+      var e1 = extra[(i + start) % extra.length];
+      if (have[e1] || pick.indexOf(e1) >= 0) continue;
+      pick.push(e1);
+    }
+    var FILL = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토포호구누두루무부수우주추쿠투푸후기니디리미비시이지치키티피히';
+    for (i = 0; i < FILL.length && out.length + pick.length < want; i++) {
+      var ch2 = FILL.charAt((i + start) % FILL.length);
+      if (have[ch2] || pick.indexOf(ch2) >= 0) continue;
+      pick.push(ch2);
+    }
+    for (i = 0; out.length + pick.length < want; i++) pick.push(FILL.charAt(i % FILL.length));
+    out = out.concat(pick).slice(0, want);
+    out.sort(function (a, b) { return a < b ? -1 : (a > b ? 1 : 0); });   /* 가나다순 */
+    return out;
+  }
+  /* 빈칸 출제 순서 (2026-12-07 사용자 지시)
+     "지문 전체를 위아래로 멀리 건너뛰지 말고 한 문단 안에서 앞→뒤→중간→앞… 로,
+      문단별로 묶어 그 문단을 여러 번 자연스럽게 다시 읽게"
+     → 문단은 읽는 순서대로 이어서 가고, 그 문단 안의 빈칸만 앞·뒤를 번갈아 오간다. */
+  function clozeZigzag(blanks) {
+    var byPara = {}, keys = [];
+    (blanks || []).forEach(function (b) {
+      var p = (b.para == null ? b.piece : b.para);
+      if (!byPara[p]) { byPara[p] = []; keys.push(p); }
+      byPara[p].push(b.no);
+    });
+    keys.sort(function (a, b) { return a - b; });
+    var out = [];
+    keys.forEach(function (p) {
+      var arr = byPara[p].slice().sort(function (a, b) { return a - b; });   /* 그 문단의 읽는 순서 */
+      var lo = 0, hi = arr.length - 1;
+      while (lo <= hi) {          /* 앞 → 뒤 → 앞 → 뒤 … (가운데에서 만난다) */
+        out.push(arr[lo]);
+        if (lo !== hi) out.push(arr[hi]);
+        lo += 1; hi -= 1;
+      }
+    });
+    return out;
+  }
+  function buildCloze(c, cur) {
+    var core = coreTermsOf(c);
+    var targets = clozeTargets(c.b, core);
+    if (!targets.length) return null;
+    var z = { key: cardKeyOf(cur), targets: targets, blanks: targets, letters: '', tiles: [], used: [],
+              queue: [], qi: 0, phase: 'first', round: 1, active: 0, done: false, ok: false, tries: 0, wrong: 0 };
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      t.no = i;
+      t.base = z.letters.length;
+      t.chars = []; t.tileIdx = []; t.tiles = clozeTiles(t.letters, i); t.used = [];
+      t.state = 'todo'; t.attempts = 0;
+      for (var k = 0; k < t.letters.length; k++) { t.chars.push(''); t.tileIdx.push(-1); }
+      for (var j = 0; j < t.tiles.length; j++) t.used.push(false);
+      z.letters += t.letters;
+    }
+    z.queue = clozeZigzag(z.blanks);
+    z.qi = 0;
+    z.active = z.queue.length ? z.queue[0] : 0;
+    return z;
+  }
+  function startCloze(cur) {
+    var card = cur && cur.item;
+    if (!card || !cur || cur.stage !== 'concept') return false;
+    var key = cardKeyOf(cur);
+    if (clozeSeen[key]) return false;
+    var z = buildCloze(card, cur);
+    if (!z) { clozeSeen[key] = true; return false; }
+    cloze = z;
+    return true;
+  }
+  function clearClozeStart() {
+    if (clozeStartId) { try { window.clearTimeout(clozeStartId); } catch (e) { } }
+    clozeStartId = 0;
+  }
+  /* 지문이 다 나타난 뒤 잠깐(1.1초) 뒤 자동으로 구멍이 뚫린다 — 원장님 미리보기에서는 안 한다 */
+  function armClozeStart(key) {
+    clearClozeStart();
+    if (preview || clozeSeen[key]) return;
+    clozeStartId = window.setTimeout(function () {
+      clozeStartId = 0;
+      var cur = engine && engine.current();
+      if (!cur || cur.stage !== 'concept' || cardKeyOf(cur) !== key) return;
+      if (cloze && cloze.key === key) return;
+      if (clozeSeen[key]) return;
+      if (startCloze(cur)) { last = null; lastAct = ''; render(); }
+      else if (clozeSeen[key]) render();   /* 구멍이 없는 카드는 곧 근거 문장으로 */
+    }, 1100);
+  }
+  /* 빈칸 하나(개념어 한 낱말)의 글자 칸 — 채점이 끝난 빈칸은 초록/빨강으로 남고, 틀린 자리엔 정답 */
+  function clozeCellsHtml(blank) {
+    var active = !!(cloze && !cloze.done && cloze.blanks[cloze.active] === blank);
+    var out = '<span class="cb-group' + (blank.state === 'ok' ? ' ok' : (blank.state === 'bad' ? ' bad' : '')) +
+      (active ? ' active' : '') + '" data-b="' + blank.no + '">';
+    for (var k = 0; k < blank.letters.length; k++) {
+      var ch = blank.chars[k] || '';
+      out += '<button type="button" class="cb-cell' + (ch ? ' filled' : '') +
+        (blank.state === 'ok' ? ' ok' : '') + (blank.state === 'bad' ? ' bad' : '') +
+        '" data-act="cb-cell" data-i="' + (blank.base + k) + '">' + (ch ? esc(ch) : '□') + '</button>';
+    }
+    out += '</span>';
+    if (blank.state === 'bad') out += '<span class="cb-ans">정답 ' + esc(blank.term) + '</span>';
+    return out;
+  }
+  function clozeShown(blank) {
+    if (!cloze || cloze.done) return false;
+    if (blank.state === 'bad') return true;                 /* 틀린 자리는 정답을 붙여 두고 넘어간다 */
+    return blank.state === 'todo' && blank.no === cloze.active;
+  }
+  function termIndexOf(pool, txt) {
+    for (var p = 0; p < pool.length; p++) if (pool[p] && pool[p].t === txt) return p;
+    return -1;
+  }
+  function termLinkHtml(pool, ti) {
+    var t = pool[ti] || {};
+    return '<span class="tw u" data-act="term" data-i="' + ti + '"' + (t.key ? '' : ' data-auto="1"') +
+      ' role="button" tabindex="0">' + esc(t.t) + '</span>';
+  }
+  /* 지문 HTML — 개념어 링크 + 지금 뚫린 그 한 자리만 □ 네모칸 */
+  function decorateConceptBody(html, pool, blanks) {
+    var pieces = bodyPieces(html), out = '', used = {};
+    for (var k = 0; k < pieces.length; k++) {
+      var pc = pieces[k];
+      if (pc.tag) { out += pc.tag; continue; }
+      var text = pc.text || '';
+      if (!text) continue;
+      var hits = findTermHits(text, pool);
+      var spot = {};
+      (blanks || []).forEach(function (b) { if (b.piece === k) spot[b.s] = b; });
+      var i = 0, plain = '';
+      function flush() { if (plain) { out += esc(plain); plain = ''; } }
+      while (i < text.length) {
+        if (spot[i]) {
+          var bl = spot[i];
+          flush();
+          if (clozeShown(bl)) out += clozeCellsHtml(bl);
+          else {
+            var ti = termIndexOf(pool, bl.term);
+            if (ti >= 0 && !used[ti]) { used[ti] = 1; out += termLinkHtml(pool, ti); }
+            else out += esc(bl.term);
+          }
+          i = bl.e;
+          continue;
+        }
+        var hit = null;
+        for (var h = 0; h < hits.length; h++) if (hits[h].s === i) { hit = hits[h]; break; }
+        if (hit) {
+          /* 2026-12-07 — 개념어 안에 빈칸이 있으면 통째로 링크하지 않고 한 글자씩 넘겨
+             그 자리에서 □가 뚫리게 한다(굵은 말을 낱말로 쪼갠 뒤 링크가 앞지르던 문제) */
+          var inside = false;
+          for (var q = hit.s + 1; q < hit.e; q++) if (spot[q]) { inside = true; break; }
+          if (inside) { plain += text.charAt(i); i += 1; continue; }
+          flush();
+          if (pc.b || !used[hit.ti]) { used[hit.ti] = 1; out += termLinkHtml(pool, hit.ti); }
+          else out += esc(text.slice(hit.s, hit.e));
+          i = hit.e;
+          continue;
+        }
+        plain += text.charAt(i);
+        i += 1;
+      }
+      flush();
+    }
+    return out;
+  }
+  function cellAt(gi) {
+    if (!cloze) return null;
+    for (var i = 0; i < cloze.blanks.length; i++) {
+      var b = cloze.blanks[i];
+      if (gi >= b.base && gi < b.base + b.letters.length) return { b: b, k: gi - b.base };
+    }
+    return null;
+  }
+  function checkActiveBlank() {
+    var z = cloze;
+    if (!z || z.done) return;
+    var b = z.blanks[z.active];
+    if (!b) return;
+    if (b.chars.indexOf('') >= 0) return;
+    b.attempts += 1; z.tries += 1;
+    if (b.chars.join('') === b.letters) {
+      b.state = 'ok';
+      toast('맞았어요! 「' + b.term + '」', 'ok');
+    } else {
+      b.state = 'bad'; z.wrong += 1;
+      toast('정답은 「' + b.term + '」 — 칸 옆에 보여 줬어요.', 'no');
+    }
+    advanceCloze();
+  }
+  function advanceCloze() {
+    var z = cloze, i;
+    if (!z) return;
+    z.qi += 1;
+    while (z.qi < z.queue.length) {
+      var nb = z.blanks[z.queue[z.qi]];
+      if (nb && nb.state === 'todo') { z.active = z.queue[z.qi]; cbScrollNext = true; return; }
+      z.qi += 1;
+    }
+    var bad = 0;
+    for (i = 0; i < z.blanks.length; i++) if (z.blanks[i].state === 'bad') bad += 1;
+    if (!bad) {
+      z.done = true; z.ok = true; z.phase = 'done';
+      clozeSeen[z.key] = true;
+      toast('정확해요! 지문의 구멍 ' + z.blanks.length + '개를 다 채웠어요. 이제 근거 문장을 찾아봐요.', 'ok');
+      render();                 /* 같은 카드에 🎯 근거 문장 터치가 이어진다 */
+      return;
+    }
+    z.phase = 'review'; z.active = -1; cbScrollNext = false;
+    toast('구멍을 다 채웠어요 — 틀린 ' + bad + '개는 정답을 봤으니 다시 풀어 봐요.', 'no');
+    render();
+  }
+  function startClozeRetry() {
+    var z = cloze, i, n = 0;
+    if (!z) return;
+    z.phase = 'retry'; z.round += 1;
+    for (i = 0; i < z.blanks.length; i++) {
+      var b = z.blanks[i];
+      if (b.state !== 'bad') continue;
+      n += 1; b.state = 'todo';
+      for (var k = 0; k < b.chars.length; k++) { b.chars[k] = ''; b.tileIdx[k] = -1; }
+      for (var j = 0; j < b.used.length; j++) b.used[j] = false;
+    }
+    var todo = [];
+    for (i = 0; i < z.blanks.length; i++) if (z.blanks[i].state === 'todo') todo.push(z.blanks[i]);
+    z.queue = clozeZigzag(todo); z.qi = 0;
+    z.active = z.queue.length ? z.queue[0] : -1;
+    cbScrollNext = true;
+    toast('틀린 구멍 ' + n + '개만 □로 비웠어요 — 한 번 더 풀어 볼까요?', 'no');
+  }
+  function placeClozeTile(tileIdx, cellIdx) {
+    var z = cloze;
+    if (!z || z.done) return;
+    var b = z.blanks[z.active];
+    if (!b) return;
+    if (tileIdx < 0 || tileIdx >= b.tiles.length || b.used[tileIdx]) return;
+    var at = -1;
+    if (cellIdx == null || cellIdx < 0) at = b.chars.indexOf('');
+    else {
+      var loc = cellAt(cellIdx);
+      if (!loc || loc.b !== b) return;          /* 지금 빈칸의 칸에만 놓는다 */
+      at = loc.k;
+    }
+    if (at < 0 || at >= b.chars.length) return;
+    if (b.chars[at]) b.used[b.tileIdx[at]] = false;   /* 있던 글자는 타일로 돌아간다 */
+    b.chars[at] = b.tiles[tileIdx];
+    b.tileIdx[at] = tileIdx;
+    b.used[tileIdx] = true;
+    if (b.chars.indexOf('') < 0) checkActiveBlank();
+    render();
+    if (cbScrollNext) { cbScrollNext = false; scrollActiveBlank(); }
+  }
+  function returnClozeCell(i) {
+    var z = cloze;
+    if (!z || z.done) return;
+    var loc = cellAt(i);
+    if (!loc) return;
+    var b = loc.b, k = loc.k;
+    if (b.state !== 'todo') return;
+    if (!b.chars[k]) return;
+    b.used[b.tileIdx[k]] = false;
+    b.chars[k] = ''; b.tileIdx[k] = -1;
+    if (z.blanks[z.active] !== b) z.active = b.no;
+    render();
+  }
+  /* 다음 구멍이 화면 밖으로 밀렸으면 가운데로 — 긴 줄글에서 손이 따라가게 */
+  function scrollActiveBlank() {
+    try {
+      var body = $('lessonBody');
+      if (!body || !body.querySelector) return;
+      var g = body.querySelector('.cb-group.active');
+      if (g && g.scrollIntoView) g.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (e) { }
+  }
+  var cbScrollNext = false;
+  function clozeAreaHtml() {
+    var z = cloze;
+    if (!z || z.done) return '';
+    var total = z.blanks.length, okN = 0, badN = 0, badList = [];
+    for (var i = 0; i < total; i++) {
+      if (z.blanks[i].state === 'ok') okN += 1;
+      else if (z.blanks[i].state === 'bad') { badN += 1; badList.push(z.blanks[i].term); }
+    }
+    if (z.phase === 'review') {
+      return '<div class="cb-wrap review" id="clozeBox">' +
+        '<div class="cb-hint">🎯 구멍 ' + total + '개 중 ' + okN + '개를 맞혔어요 — 틀린 ' + badN + '개는 정답을 봤지요?' +
+        '<span class="cb-sub">틀린 칸: ' + esc(badList.join(' · ')) + ' · 아래 [틀린 칸만 다시 풀기]를 눌러 한 번 더 채워요</span></div></div>';
+    }
+    var b = z.blanks[z.active];
+    if (!b) return '';
+    var head, sub, todoN = 0, doneN = 0;
+    for (i = 0; i < total; i++) {
+      if (z.blanks[i].state === 'todo') todoN += 1;
+      else doneN += 1;
+    }
+    if (z.phase === 'retry') {
+      head = '🔁 틀린 칸만 다시 — ' + todoN + '개 남았어요';
+      sub = '틀린 칸만 □로 비웠어요 · 맞힌 칸은 초록으로 남아 있어요';
+    } else {
+      head = '📖 방금 읽은 그 지문이에요 — 구멍 ' + Math.min(doneN + 1, total) + ' / ' + total;
+      sub = '줄글은 그대로 두고 한 자리씩 뚫려요 · 글자를 눌러 칸에 넣으면 바로 다음 자리로' +
+        (badN ? ' · 틀린 칸 ' + badN + '개는 다시 풀어요' : '');
+    }
+    var tiles = b.tiles.map(function (ch, i) {
+      return '<button type="button" class="cb-tile' + (b.used[i] ? ' used' : '') + '" data-act="cb-tile" data-i="' + i + '"' +
+        (b.used[i] ? ' disabled' : '') + ' aria-label="' + esc(ch) + '글자">' + esc(ch) + '</button>';
+    }).join('');
+    return '<div class="cb-wrap' + (z.phase === 'retry' ? ' retry' : '') + '" id="clozeBox">' +
+      '<div class="cb-hint">' + esc(head) +
+      '<span class="cb-sub">' + esc(sub) + '</span></div>' +
+      '<div class="cb-tiles">' + tiles + '</div></div>';
+  }
+  /* 검사·화면 확인용 — 지금 빈칸부터 차례로 바른 글자를 넣어 끝까지 통과시킨다 */
+  function clozeSolve() {
+    var guard = 0;
+    while (cloze && !cloze.done && guard++ < 600) {
+      if (cloze.phase === 'review') { startClozeRetry(); continue; }
+      var b = cloze.blanks[cloze.active];
+      if (!b) return false;
+      for (var i = 0; i < b.letters.length; i++) {
+        if (b.chars[i]) continue;
+        var want = b.letters.charAt(i), pick = -1;
+        for (var k = 0; k < b.tiles.length; k++) {
+          if (!b.used[k] && b.tiles[k] === want) { pick = k; break; }
+        }
+        if (pick < 0) return false;
+        b.chars[i] = want; b.tileIdx[i] = pick; b.used[pick] = true;
+      }
+      checkActiveBlank();
+    }
+    render();
+    return !!(cloze && cloze.done);
+  }
+
   /* ---------------- 본문 개념어 클릭 → 한자 뜻·풀이 (2026-12-06) ----------------
      본문 글자 속에서 이 카드의 개념어를 찾아 점선 밑줄로 만든다. 누르면 말풍선 하나가 뜨고,
      다른 단어를 누르면 이전 말풍선은 닫힌다(한 번에 1개). */
@@ -1471,14 +1910,19 @@
     return core.concat(extra);
   }
   function bodyPieces(html) {
-    var src = String(html == null ? '' : html), out = [], i = 0, m;
+    var src = String(html == null ? '' : html), out = [], i = 0, m, bDepth = 0, para = 0;
     var tagRe = /<[^>]*>/g;
     while (i < src.length) {
       tagRe.lastIndex = i;
       m = tagRe.exec(src);
-      if (!m) { out.push({ text: src.slice(i), tag: '' }); break; }
-      if (m.index > i) out.push({ text: src.slice(i, m.index), tag: '' });
-      out.push({ text: '', tag: m[0] });
+      if (!m) { out.push({ text: src.slice(i), tag: '', b: bDepth > 0, para: para }); break; }
+      if (m.index > i) out.push({ text: src.slice(i, m.index), tag: '', b: bDepth > 0, para: para });
+      var tg = m[0];
+      if (/^<\/\s*b\s*>/i.test(tg)) bDepth = Math.max(0, bDepth - 1);
+      else if (/^<\s*b(\s[^>]*)?>$/i.test(tg)) bDepth += 1;
+      /* 문단 경계 — 줄글 빈칸의 지그재그가 '한 문단 안에서' 돌도록 묶는 단위 (2026-12-07) */
+      if (/^<\s*(p|div|li|br|h[1-6]|tr)\b/i.test(tg) || /^<\/\s*(p|div|li|h[1-6]|tr)\s*>/i.test(tg)) para += 1;
+      out.push({ text: '', tag: tg, b: bDepth > 0, para: para });
       i = tagRe.lastIndex;
     }
     return out;
@@ -1614,6 +2058,7 @@
     for (var i = 0; i < spans.length; i++) if (spans[i] && spans[i].classList) spans[i].classList.add('on');
     revealDone[key] = 1;
     drawUnderlines(bodyEl, key, instant);
+    armClozeStart(key);            /* 2026-12-06 — 지문을 다 읽었으니 잠깐 뒤 지그재그 구멍이 뚫린다 */
   }
   /* 밑줄까지 다 그어진 카드를 다시 열면 그 상태 그대로 */
   function markUnderlined(bodyEl) {
@@ -1631,6 +2076,7 @@
       markUnderlined(bodyEl);
       var rs = allOf(bodyEl, '.rv');
       for (var r = 0; r < rs.length; r++) if (rs[r] && rs[r].classList) rs[r].classList.add('on');
+      if (!cloze && !clozeSeen[key]) armClozeStart(key);   /* 구멍이 아직이면 이어서 */
       return;
     }
     var spans = bodyEl.querySelectorAll('.rv');
@@ -1749,6 +2195,9 @@
     if (!c) return '';
     var s = subjectOf(unit.subject);
     var isLast = (cur.idx + 1) >= cur.count;
+    var ck = cardKeyOf(cur);
+    if (cloze && cloze.key !== ck) cloze = null;
+    var cactive = (cloze && cloze.key === ck && !cloze.done) ? cloze : null;
     var html = '';   /* 2026-12-06 꽉 찬 화면 — 단계 배지는 진행선과 겹쳐 지운다 */
     /* 2026-12-06 사용자 지시 — "본문에 단어 클릭하면 뜻이 나오게 하면 더좋고 그럼 두줄 확보"
        단어 칩 줄(독서 상황 | 독서 수준 | 난이도)과 '단어를 누르면…' 안내 줄을 지우고,
@@ -1759,11 +2208,15 @@
       '<span class="row" style="gap:6px;flex:0 0 auto;align-items:center">' +
       (termPool.length ? '<button class="term-btn" type="button" data-act="term-list" title="이 카드의 단어 · 한자 풀이" aria-label="단어 뜻 보기">漢</button>' : '') +
       '<span class="qno">' + (cur.idx + 1) + ' / ' + cur.count + '</span></span></div>' +
-      '<div class="body">' + (revealDone[cardKeyOf(cur)] ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool))) + '</div>';
+      '<div class="body">' + (cactive ? decorateConceptBody(c.b, termPool, cactive.targets)
+        : (revealDone[ck] ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool)))) + '</div>';
+    /* 📖 지그재그 구멍 — 지문은 그대로 두고 지금 한 자리만 □ */
+    if (cactive) html += clozeAreaHtml();
     if (c.tip) html += '<div class="tipcard">💡 1초 암기 팁 · ' + esc(c.tip) + '</div>';
     /* 🎯 근거 문장 터치 — 지문 속 정답 근거 문장을 손가락으로 직접 고른다.
-       틀리면 고른 문장과 근거 문장을 1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다. */
-    if (c.evidence && c.evidence.passage && c.evidence.passage.length) html += renderEvidence(c, cur);
+       틀리면 고른 문장과 근거 문장을 1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다.
+       2026-12-06 — 지그재그 구멍을 다 채운(또는 건너뛰기로 끝낸) 뒤에야 근거 문장으로 이어진다. */
+    if (c.evidence && c.evidence.passage && c.evidence.passage.length && clozeSeen[ck]) html += renderEvidence(c, cur);
     if (isLast && unit.compare) {
       html += '<div class="compare"><div class="col"><h4>' + esc(unit.compare.a.name) + '</h4><ul>' +
         unit.compare.a.points.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' +
@@ -2005,28 +2458,39 @@
     if (!n) return;
     var btns = [];
     if (cur.stage === 'hook') {
-      var isOxHook = !unit.hook.options || unit.hook.options[0] === 'O';
-      btns.push((last || engine.S().hook.answered) ? '<button class="btn primary" data-act="next">개념 카드로 →</button>' :
-        '<span class="keyhint">' + (isOxHook ? 'O / X를 골라 주세요' : '하나를 골라 주세요') + '</span>');
+      /* 2026-12-07 사용자 지시 — "하나를 골라 주세요" 같은 안내 줄은 지운다(선지가 이미 보인다) */
+      if (last || engine.S().hook.answered) btns.push('<button class="btn primary" data-act="next">개념 카드로 →</button>');
     } else if (cur.stage === 'concept') {
+      var nxt = (cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →';
+      var cbz = (cloze && cloze.key === cardKeyOf(cur)) ? cloze : null;
       var evc = evSeenCount(cur);
-      if (evc.n && evc.seen < evc.n) {
+      if (cbz && !cbz.done && cbz.phase === 'review') {
+        var rbad = 0;
+        for (var ri = 0; ri < cbz.blanks.length; ri++) if (cbz.blanks[ri].state === 'bad') rbad += 1;
+        btns.push('<button class="btn primary" data-act="cloze-retry">틀린 칸 ' + rbad + '개만 다시 풀기</button>');
+      } else if (cbz && !cbz.done) {
+        var bzn = cbz.blanks.length, bokN = 0, bbadN = 0;
+        for (var bi = 0; bi < bzn; bi++) {
+          if (cbz.blanks[bi].state === 'ok') bokN += 1;
+          else if (cbz.blanks[bi].state === 'bad') bbadN += 1;
+        }
+        btns.push('<button class="btn primary" data-act="concept-next">구멍 건너뛰고 계속 →</button>');
+        btns.push('<span class="keyhint">📖 구멍 ' + bokN + ' / ' + bzn + ' 완료' +
+          (bbadN ? ' · 틀린 ' + bbadN + '개는 다시 풀어요' : '') + '</span>');
+      } else if (clozeSeen[cardKeyOf(cur)] && evc.n && evc.seen < evc.n) {
         btns.push('<span class="keyhint">🎯 근거 문장 ' + (evc.n - evc.seen) + '개를 더 눌러 봐요</span>' +
-          '<button class="btn" data-act="concept-next" disabled>' + ((cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →') + '</button>');
+          '<button class="btn" data-act="concept-next" disabled>' + nxt + '</button>');
       } else {
-        btns.push('<button class="btn primary" data-act="concept-next">' + ((cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →') + '</button>');
+        btns.push('<button class="btn primary" data-act="concept-next">' + nxt + '</button>');
       }
     } else if (cur.stage === 'blank') {
       if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸 →' : '넘어가기 →') + '</button>');
-      else btns.push('<span class="keyhint">답을 입력하거나 보기를 눌러요</span>');
     } else if (cur.stage === 'ox') {
       if (cur.phase === 'ask' && last && last.feedback && last.feedback.retry) btns.push('<button class="btn primary" data-act="retry">한 번 더 풀기</button>');
-      else if (cur.phase === 'ask' && !last) btns.push('<span class="keyhint">O 또는 X를 골라요</span>');
       else if (cur.phase === 'fail' || cur.phase === 'done' || (last && !last.ok && !last.feedback.retry)) btns.push('<button class="btn primary" data-act="next">다음 선지 →</button>');
     } else if (cur.stage === 'mc') {
       var ph = cur.phase;
       if (ph === 'ask' && last && last.feedback && last.feedback.retry) btns.push('<button class="btn primary" data-act="retry">다시 풀기</button>');
-      else if (ph === 'ask' && !last) btns.push('<span class="keyhint">정답이라고 생각하는 번호를 눌러요</span>');
       else if (ph === 'solution') btns.push('<button class="btn primary" data-act="next">' + (cur.item && cur.item.recall ? '한 줄 인출 →' : '다음 문제 →') + '</button>');
       else if (ph === 'done' || ph === 'fail') btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
       else if (ph === 'split') {
@@ -2035,19 +2499,18 @@
         var atS = splitShownIndex(cur, nCh);
         if (sSplit[atS] && sSplit[atS].ok) {
           btns.push('<button class="btn primary" data-act="split-next">' + (atS + 1 < nCh ? '다음 선지 →' : '다음 단계 →') + '</button>');
-        } else {
-          btns.push('<span class="keyhint">①번부터 하나씩 O/X로 판정해요</span>');
         }
-      }      else if (ph === 'retry') btns.push('<span class="keyhint">같은 문제를 다시 풀어요</span>');
-      else if (ph === 'related' && last) btns.push('<span class="keyhint">OX ' + (cur.item ? '' : '') + '를 맞히면 다음으로</span>');
-      else if (ph === 'recall' && !last) btns.push('<span class="keyhint">출발점 하나를 골라요</span>');
+      }
       else if (ph === 'recall' && last) btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
     } else if (cur.stage === 'essay') {
       if (last && last.ok) btns.push('<button class="btn primary" data-act="next">다음 서술형 →</button>');
-      else if (last) btns.push('<span class="keyhint">빠진 키워드를 넣어 다시 써 보세요</span>');
-      else btns.push('<span class="keyhint">답을 쓴 뒤 채점하기를 눌러요</span>');
     }
     n.innerHTML = btns.join('');
+    /* 2026-12-07 — 버튼이 하나도 없는 빈 액션바는 화면을 차지하지 않게 숨긴다 */
+    var hasAct = btns.some(function (x) { return !!x; });
+    var bar = $('actionBar');
+    if (bar && bar.classList) bar.classList[hasAct ? 'remove' : 'add']('empty');
+    if (document.body && document.body.classList) document.body.classList[hasAct ? 'remove' : 'add']('no-actions');
     bindActs(n);
   }
 
@@ -2166,6 +2629,27 @@
       return;
     }
     if (act === 'concept-next') {
+      var cur0 = engine.current();
+      var ck0 = cardKeyOf(cur0);
+      /* 2026-12-06 — 지문을 읽은 뒤 [다음]을 누르면 그 카드의 지그재그 구멍이 먼저 뚫린다.
+         구멍이 도는 중에 누르면 구멍만 건너뛰고 같은 카드의 🎯 근거 문장으로 넘어간다. */
+      if (cloze && cloze.key === ck0 && !cloze.done) {
+        clozeSeen[ck0] = true;
+        cloze = null;
+        cbScrollNext = false;
+        last = null; lastAct = '';
+        render();
+        return;
+      }
+      if (cloze && cloze.key === ck0 && cloze.done) cloze = null;   /* 구멍을 다 채운 카드는 그대로 넘어간다 */
+      if (!clozeSeen[ck0]) {
+        var started0 = startCloze(cur0);
+        if (started0 || clozeSeen[ck0]) {      /* 구멍이 없으면 바로 근거 문장으로 */
+          last = null; lastAct = '';
+          render();
+          return;
+        }
+      }
       var c = engine.nextConcept();
       last = null; lastAct = '';
       saveSnapshot();
@@ -2187,6 +2671,12 @@
       return;
     }
     if (act === 'ev-reset') { evPick = null; evSeen = {}; evClearLock(); render(); return; }
+    if (act === 'cb-tile') { placeClozeTile(Number(n.getAttribute('data-i')), null); return; }
+    if (act === 'cb-cell') { returnClozeCell(Number(n.getAttribute('data-i'))); return; }
+    if (act === 'cloze-retry') {
+      if (cloze && cloze.phase === 'review') { startClozeRetry(); render(); scrollActiveBlank(); }
+      return;
+    }
     if (act === 'term') { openTermPop(n, Number(n.getAttribute('data-i'))); return; }
     if (act === 'term-list') { openTermList(); return; }
     if (act === 'term-close') { closeTermPop(); return; }
@@ -4830,6 +5320,48 @@
     staffLogin: doStaffLogin, endPreview: endPreview,
     previewOn: function () { return preview; },
     openEncy: openEncy, startGame: startGame, restore: autoResume, previewJump: previewJump,
+    /* 📖 지그재그 구멍 — 화면·전수 확인용 (2026-12-06) */
+    cloze: function () {
+      if (!cloze) return null;
+      var b = cloze.blanks[cloze.active] || null, bad = [];
+      cloze.blanks.forEach(function (x) { if (x.state === 'bad') bad.push(x.term); });
+      return { key: cloze.key, letters: cloze.letters, done: cloze.done, ok: cloze.ok,
+               targets: cloze.blanks.map(function (t) { return t.term; }),
+               active: cloze.active, phase: cloze.phase, round: cloze.round, wrong: cloze.wrong,
+               queue: cloze.queue.slice(), qi: cloze.qi, bad: bad,
+               tiles: b ? b.tiles.slice() : [], used: b ? b.used.slice() : [],
+               cells: b ? b.chars.slice() : [],
+               blanks: cloze.blanks.map(function (x) {
+                 return { no: x.no, term: x.term, letters: x.letters, base: x.base, chars: x.chars.slice(),
+                          tiles: x.tiles.slice(), used: x.used.slice(), state: x.state, piece: x.piece,
+                          para: (x.para == null ? x.piece : x.para), s: x.s, e: x.e };
+               }) };
+    },
+    clozeSolve: clozeSolve, clozePlace: placeClozeTile, clozeReturn: returnClozeCell,
+    clozeStart: function () { var c = engine && engine.current(); var ok2 = startCloze(c); if (ok2) render(); return ok2; },
+    clozeTargetsFor: function (id, idx) {
+      var u = unitOf(id);
+      if (!u || !u.concepts || !u.concepts[idx]) return null;
+      var core = coreTermsOf(u.concepts[idx]);
+      return clozeTargets(u.concepts[idx].b, core).map(function (t) {
+        return { term: t.term, letters: t.letters, inB: t.inB, para: t.para, piece: t.piece, s: t.s, e: t.e };
+      });
+    },
+    /* 근거 문장 상태 — 화면·전수 확인용 */
+    evidence: function () {
+      var cu = engine && engine.current();
+      if (!cu || cu.stage !== 'concept' || !cu.item || !cu.item.evidence) return null;
+      var ev = cu.item.evidence, n = ev.passage.length, s = 0, i;
+      for (i = 0; i < n; i++) if (evSeen[i]) s += 1;
+      return { n: n, seen: s, left: n - s, locked: Date.now() < evLockUntil, cooldown: evCooldownMs() };
+    },
+    evidenceTouch: function (i) {
+      var cu = engine && engine.current();
+      if (!cu || cu.stage !== 'concept') return false;
+      var node = { getAttribute: function () { return String(i); } };
+      handleAct('ev', node, null);
+      return true;
+    },
     /* ▶️ 추천 유튜브 전체 화면 — 테스트가 열기·주소·끝(ENDED) 복귀를 직접 확인한다 */
     video: function () { return { open: ytOpen, src: ytOpen ? videoSrc() : '', info: videoInfo() }; },
     openVideo: openVideo, closeVideo: closeVideo, videoState: ytState,

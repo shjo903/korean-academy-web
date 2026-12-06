@@ -41,14 +41,22 @@ with sync_playwright() as p:
             w=pg.evaluate("document.documentElement.scrollWidth")
             stage=pg.evaluate("window.KorApp.state().view")
             if w>390: bad.append((uid,"concept%d"%i,w))
-            # 2026-12-06 — 근거 문장을 하나씩 다 터치해야 다음 카드로 넘어간다(2.5초 읽기 틈은 테스트에서 끈다)
+            # 2026-12-06 — 지문 읽기 → 지그재그 구멍 → 근거 문장 터치 순서로 넘어간다
+            #   (한 단어씩 나오는 지문·2.5초 읽기 팀은 기다리지 않고 앱 API로 바로 넘긴다)
             pg.evaluate("window.KOR_NO_EV_COOLDOWN = true")
+            pg.evaluate("if(!window.KorApp.cloze()) window.KorApp.clozeStart();")
+            pg.wait_for_timeout(200)
+            w=pg.evaluate("document.documentElement.scrollWidth")
+            if w>390: bad.append((uid,"cloze%d"%i,w))
+            pg.evaluate("window.KorApp.clozeSolve()")
+            pg.wait_for_timeout(200)
             for _ in range(8):
                 pg.evaluate("()=>{var n=document.querySelector('.ev-item .ev-sent:not(.ok):not(.no)'); if(n) n.click();}")
                 pg.wait_for_timeout(120)
-            nxt=pg.query_selector('[data-act="concept-next"]')
-            if not nxt: break
-            nxt.click(); pg.wait_for_timeout(350)
+            w=pg.evaluate("document.documentElement.scrollWidth")
+            if w>390: bad.append((uid,"ev%d"%i,w))
+            pg.evaluate("()=>{var n=document.querySelector('[data-act=\"concept-next\"]'); if(n && !n.disabled) n.click();}")
+            pg.wait_for_timeout(350)
         # stages via demo jump (2026-12-06: 띠를 접어 두므로 앱 API로 바로 이동)
         for st in ["blank","ox","mc","essay"]:
             if not pg.evaluate("(s)=>window.KorApp.previewJump(s)", st): continue

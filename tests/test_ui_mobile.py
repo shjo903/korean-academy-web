@@ -91,7 +91,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     pg.click('[data-act="next"]')
     pg.wait_for_timeout(600)
-    ok("B4 1차 지문·개념 화면", "근거 문장 터치" in pg.inner_text("#lessonBody"))
+    ok("B4 1차 지문·개념 화면", pg.evaluate("document.querySelectorAll('.concept-card .body').length") == 1)
 
     # ---- 2026-12-06 사용자 지시: 지문 읽는 속도 + 밑줄 순서 ----
     rv_left = pg.evaluate("document.querySelectorAll('.concept-card .body .rv:not(.on)').length")
@@ -110,9 +110,26 @@ with sync_playwright() as p:
                           "var u=document.querySelectorAll('.concept-card .body .tw.u');"
                           "return {n:u.length, first:(!t.length||!u.length)?true:(u[0]===t[0])};})()")
     ok("B4e 밑줄이 위에서부터(읽는 순서대로) 그어진다", u_order["n"] > 0 and u_order["first"], str(u_order))
-    pg.wait_for_timeout(2600)
-    u_end = pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length")
-    ok("B4f 마지막에는 개념어 전부에 밑줄", u_end == t_all, "%d / %d" % (u_end, t_all))
+    # ---- 2026-12-06 지그재그 구멍 → 근거 문장 터치 ----
+    pg.wait_for_function("document.querySelectorAll('.cb-group').length > 0", timeout=45000)
+    ok("B4f 지문을 다 읽으면 지그재그 구멍이 자동으로 뚫린다", True)
+    ok("B4g 한 번에 한 자리만 □", pg.evaluate("document.querySelectorAll('.cb-group').length") == 1,
+       pg.evaluate("document.querySelectorAll('.cb-group').length"))
+    ok("B4h 구멍 화면에서도 개념어 밑줄은 그대로",
+       pg.evaluate("document.querySelectorAll('.concept-card .body .tw.u').length") ==
+       pg.evaluate("document.querySelectorAll('.concept-card .body .tw').length"))
+    ok("B4i 보기 타일 10글자", pg.evaluate("document.querySelectorAll('.cb-tile').length") >= 10,
+       pg.evaluate("document.querySelectorAll('.cb-tile').length"))
+    ok("B4j 구멍을 채우기 전에는 근거 문장이 아직 없다", pg.evaluate("document.querySelectorAll('.ev-box').length") == 0)
+    pg.evaluate("document.querySelectorAll('.cb-tile')[0].click()")
+    pg.wait_for_timeout(250)
+    ok("B4k 타일을 누르면 칸이 찬다", pg.evaluate("document.querySelectorAll('.cb-cell.filled').length") >= 1,
+       pg.evaluate("Array.from(document.querySelectorAll('.cb-cell')).map(n=>n.textContent)"))
+    pg.evaluate("window.KorApp.clozeSolve()")
+    pg.wait_for_timeout(500)
+    ok("B4l 구멍을 다 채우면 통과하고 근거 문장으로 이어진다",
+       pg.evaluate("window.KorApp.cloze() && window.KorApp.cloze().done") is True and
+       pg.evaluate("document.querySelectorAll('.ev-box').length") == 1)
 
     sents = pg.query_selector_all(".ev-sent")
     ok("B5 근거 문장 4개", len(sents) == 4, len(sents))
