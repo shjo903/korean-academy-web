@@ -1548,9 +1548,10 @@
     var left = (r.left + (r.width || 0) / 2) - w / 2;
     if (left < pad) left = pad;
     if (left + w > vw - pad) left = vw - pad - w;
+    var MIN_TOP = 56;                        /* 상단 헤더(42px)·진행선 아래로 — 헤더를 가리지 않게 */
     var top = r.top - ph - 10, below = false;
-    if (top < pad) { top = r.bottom + 10; below = true; }
-    if (top + ph > vh - pad) { top = Math.max(pad, vh - pad - ph); below = top >= r.bottom; }
+    if (top < MIN_TOP) { top = r.bottom + 10; below = true; }
+    if (top + ph > vh - pad) { top = Math.max(MIN_TOP, vh - pad - ph); below = top >= r.bottom; }
     p.style.left = Math.round(left) + 'px';
     p.style.top = Math.round(top) + 'px';
     p.setAttribute('data-arrow', below ? 'up' : 'down');
