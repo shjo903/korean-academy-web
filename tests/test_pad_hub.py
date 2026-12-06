@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 APP_PORT = 8810
 PARENT_PORT = 8080
-CHROME = "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
+CHROME = os.environ.get("CHROME_BIN", "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
 fails = []
 
 

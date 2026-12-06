@@ -692,7 +692,7 @@
     if (b) {
       b.title = on ? '학습 중에는 학습 목록이 잠겨 있어요' : '학습 목록으로';
       b.style.opacity = on ? '.55' : '1';
-      b.innerHTML = (on ? '🔒' : '←') + ' 학습 목록';
+      b.innerHTML = '<span class="ico">' + (on ? '🔒' : '←') + '</span><span class="fsl"> 목록</span>';
     }
   }
   function tryList() {
@@ -1184,6 +1184,12 @@
      렌더링 — 5단계
      ===================================================================== */
   var renderedKey = '';
+  /* 모바일 브라우저는 고정 하단 버튼을 누른 뒤 스크롤을 되돌리는 경우가 있어 한 번 더 올린다 */
+  function scrollDocTop() {
+    try { if (window.scrollTo) window.scrollTo({ top: 0, left: 0, behavior: 'auto' }); } catch (e) {
+      try { window.scrollTo(0, 0); } catch (e2) {}
+    }
+  }
   function scrollLessonTop() {
     /* 단계·국면·문항이 바뀌면 맨 위부터 보여 준다.
        모바일에서 1차 쪼개기로 들어올 때 본문제 카드가 상단 고정 헤더 뒤로 올라가 가려지던 문제(2026-12-02 제보) */
@@ -1194,6 +1200,7 @@
   function render() {
     if (!engine || !unit) return;
     var cur = engine.current();
+    if (termPopAt) closeTermPop();
     renderRail(cur);
     renderProgress();
     var b = $('lessonBody');
@@ -1209,11 +1216,12 @@
     else if (cur.stage === 'mc') b.innerHTML = renderMc(cur);
     else if (cur.stage === 'essay') b.innerHTML = renderEssay(cur);
     bindActs(b);
+    if (cur.stage === 'concept') startReveal(cur);
     renderActionBar(cur);
     syncQTimer();
     updateSync();
     touch();
-    var key = cur.stage + '|' + (cur.phase || '') + '|' + ((cur.item && cur.item.id) || '');
+    var key = cur.stage + '|' + (cur.phase || '') + '|' + ((cur.item && cur.item.id) || '') + '|' + (cur.idx || 0);
     if (key !== renderedKey) {
       renderedKey = key;
       scrollLessonTop();
@@ -1223,6 +1231,8 @@
   function renderRail(cur) {
     var n = $('stepRail');
     if (!n) return;
+    /* 2026-12-06 꽉 찬 화면 — 5단계 글자(1차 지문·개념 | 2차 빈칸 …)를 지우고 3px 진행선만 남긴다.
+       지금 몇 단계인지는 오른쪽 작은 1/5 칩(#stageNo)과 채워진 칸으로 충분하다. */
     var steps = [
       { k: 'concept', t: '1차 지문·개념' },
       { k: 'blank', t: '2차 빈칸' },
@@ -1234,8 +1244,10 @@
     var curIdx = order[cur.stage] === undefined ? 0 : order[cur.stage];
     n.innerHTML = steps.map(function (s, i) {
       var cls = i < curIdx ? 'done' : (i === curIdx ? 'cur' : '');
-      return '<div class="s ' + cls + '"><div class="bar"><i></i></div><span class="lb">' + s.t + '</span></div>';
+      return '<div class="s ' + cls + '" title="' + s.t + '"><div class="bar"><i></i></div></div>';
     }).join('');
+    var no = $('stageNo');
+    if (no) no.textContent = Math.min(curIdx + 1, 5) + '/5';
   }
   function renderProgress() {
     var p = engine.progress();
@@ -1347,23 +1359,267 @@
     return html;
   }
 
+  /* ---------------- 본문 개념어 클릭 → 한자 뜻·풀이 (2026-12-06) ----------------
+     본문 글자 속에서 이 카드의 개념어를 찾아 점선 밑줄로 만든다. 누르면 말풍선 하나가 뜨고,
+     다른 단어를 누르면 이전 말풍선은 닫힌다(한 번에 1개). */
+  var termPool = [];
+  /* 2026-12-06 사용자 지시 — "그럼 더 많은 단어 뜻 설명할수 있겠네 몇배로 / 최대한 많이"
+     카드의 개념어 3~5개만 링크하던 것을 ① 같은 단원 다른 카드의 개념어 ② 같은 단원 빈칸의 정답·풀이
+     ③ 전 단원 개념어 사전 ④ 공통 한자어 사전(data/glossary.js)까지 끌어와 본문에서 최대한 많이 링크한다.
+     앞쪽 core(카드 개념어)는 그대로 두어 팝업 인덱스가 어긋나지 않게 한다. */
+  var ALL_TERMS = null;
+  function allUnitTerms() {
+    if (ALL_TERMS) return ALL_TERMS;
+    var seen = {}, out = [];
+    function add(t) {
+      if (!t || !t.t || seen[t.t]) return;
+      seen[t.t] = 1;
+      out.push({ t: t.t, hanja: t.hanja || '', mean: t.mean || '' });
+    }
+    ((window.KOR_GLOSSARY) || []).forEach(add);
+    for (var uid in UNITS) {
+      (((UNITS[uid] || {}).concepts) || []).forEach(function (c) { (c.terms || []).forEach(add); });
+    }
+    out.sort(function (a, b) { return String(b.t).length - String(a.t).length; });
+    ALL_TERMS = out;
+    return out;
+  }
+  function termPoolOf(c) {
+    var core = [], extra = [], seen = {};
+    ((c && c.terms) || []).forEach(function (t) {
+      if (!t || !t.t || seen[t.t]) return;
+      if (!/[가-힣A-Za-z]/.test(String(t.t))) return;   /* 숫자만인 개념어는 링크하지 않는다 */
+      seen[t.t] = 1;
+      core.push({ t: t.t, hanja: t.hanja || '', mean: t.mean || '', key: 1 });
+    });
+    core.sort(function (a, b) { return String(b.t).length - String(a.t).length; });
+    function addX(t) {
+      if (!t || !t.t || seen[t.t]) return;
+      if (String(t.t).length < 2) return;          /* 한 글자는 오탐이 많아 core만 */
+      if (!/[가-힣A-Za-z]/.test(String(t.t))) return;   /* 숫자·기호만은 낱말이 아니다 */
+      seen[t.t] = 1;
+      extra.push({ t: t.t, hanja: t.hanja || '', mean: t.mean || '', key: 0 });
+    }
+    ((unit && unit.concepts) || []).forEach(function (x) { if (x !== c) (x.terms || []).forEach(addX); });
+    allUnitTerms().forEach(addX);
+    extra.sort(function (a, b) { return String(b.t).length - String(a.t).length; });
+    return core.concat(extra);
+  }
+  function bodyPieces(html) {
+    var src = String(html == null ? '' : html), out = [], i = 0, m;
+    var tagRe = /<[^>]*>/g;
+    while (i < src.length) {
+      tagRe.lastIndex = i;
+      m = tagRe.exec(src);
+      if (!m) { out.push({ text: src.slice(i), tag: '' }); break; }
+      if (m.index > i) out.push({ text: src.slice(i, m.index), tag: '' });
+      out.push({ text: '', tag: m[0] });
+      i = tagRe.lastIndex;
+    }
+    return out;
+  }
+  function isWordChar(ch) { return /[가-힣A-Za-z0-9]/.test(ch || ''); }
+  function termFits(text, i, len) {
+    if (i > 0 && isWordChar(text.charAt(i - 1))) return false;
+    if (i + len >= text.length) return true;
+    if (len >= 2) return true;
+    return !isWordChar(text.charAt(i + len));
+  }
+  function termBuckets(pool) {
+    var b = pool.__buckets;
+    if (b) return b;
+    b = {};
+    for (var p = 0; p < pool.length; p++) {
+      var k = String(pool[p] && pool[p].t || '').charAt(0);
+      if (!k) continue;
+      (b[k] || (b[k] = [])).push(p);
+    }
+    try { Object.defineProperty(pool, '__buckets', { value: b, enumerable: false }); } catch (e) { }
+    return b;
+  }
+  function findTermHits(text, pool) {
+    var hits = [], i = 0, bk = termBuckets(pool);
+    while (i < text.length) {
+      var hit = null, cand = bk[text.charAt(i)];
+      if (cand) {
+        for (var c = 0; c < cand.length; c++) {
+          var p = cand[c], t = pool[p].t;
+          if (!t || text.substr(i, t.length) !== t) continue;
+          if (!termFits(text, i, t.length)) continue;
+          hit = { s: i, e: i + t.length, ti: p };
+          break;
+        }
+      }
+      if (hit) { hits.push(hit); i = hit.e; } else i += 1;
+    }
+    return hits;
+  }
+  function decorateTerms(html, pool) {
+    if (!pool || !pool.length) return html;
+    var pieces = bodyPieces(html), out = '', used = {};
+    for (var k = 0; k < pieces.length; k++) {
+      var pc = pieces[k];
+      if (pc.tag) { out += pc.tag; continue; }
+      var hits = findTermHits(pc.text, pool), last = 0;
+      for (var h = 0; h < hits.length; h++) {
+        var it = hits[h];
+        if (used[it.ti]) continue;                     /* 같은 개념어는 첫 자리만 */
+        used[it.ti] = 1;
+        out += esc(pc.text.slice(last, it.s));
+        var tE = pool[it.ti] || {};
+        out += '<span class="tw" data-act="term" data-i="' + it.ti + '"' + (tE.key ? '' : ' data-auto="1"') +
+          ' role="button" tabindex="0">' + esc(pc.text.slice(it.s, it.e)) + '</span>';
+        last = it.e;
+      }
+      out += esc(pc.text.slice(last));
+    }
+    return out;
+  }
+  /* 2026-12-06 사용자 지시 — "국어도 단어가 하나씩 나오게" (과사역과 같은 방식)
+     개념 카드를 처음 열면 본문 낱말이 하나씩 나타난다. 한 번 본 카드는 바로 다 보인다. */
+  var revealDone = {}, revealStarted = {}, revealTimer = 0;
+  function cardKeyOf(cur) { return (unit ? unit.id : '') + '#' + (cur ? cur.idx : 0); }
+  function wordWrapHtml(html) {
+    var pieces = bodyPieces(html), out = '', tw = 0;
+    for (var i = 0; i < pieces.length; i++) {
+      var pc = pieces[i];
+      if (pc.tag) {
+        var tg = String(pc.tag);
+        if (/^<span\b[^>]*class="tw"/.test(tg)) {           /* 개념어 링크는 자기 자신이 rv — 밑줄이 먼저 보이지 않게 */
+          tw += 1;
+          out += tg.replace(/class="tw"/, 'class="tw rv"');
+          continue;
+        }
+        if (tw > 0 && /^<\/span>/.test(tg)) tw -= 1;
+        out += tg; continue;
+      }
+      if (tw > 0) { out += pc.text; continue; }
+      out += String(pc.text).replace(/[^\s]+/g, function (w) { return '<span class="rv">' + w + '</span>'; });
+    }
+    return out;
+  }
+  function revealStepMs(n) {
+    if (n > 90) return 40;
+    if (n > 50) return 55;
+    return 70;
+  }
+  function startReveal(cur) {
+    if (!cur || cur.stage !== 'concept') return;
+    var key = cardKeyOf(cur);
+    if (revealDone[key]) return;
+    var bodyEl = $('lessonBody') && $('lessonBody').querySelector ? $('lessonBody').querySelector('.concept-card .body') : null;
+    if (!bodyEl || !bodyEl.querySelectorAll) return;
+    var spans = bodyEl.querySelectorAll('.rv');
+    if (!spans.length) { revealDone[key] = true; return; }
+    revealStarted[key] = 1;
+    if (revealTimer) { try { window.clearTimeout(revealTimer); } catch (e) {} revealTimer = 0; }
+    var i = 0, step = revealStepMs(spans.length);
+    (function tick() {
+      var upto = Math.min(spans.length, i + 1);
+      for (; i < upto; i++) { if (spans[i] && spans[i].classList) spans[i].classList.add('on'); }
+      if (i >= spans.length) { revealDone[key] = true; revealTimer = 0; return; }
+      revealTimer = window.setTimeout(tick, step);
+    })();
+  }
+  /* 말풍선 — 한 번에 하나만. 카드 빈 곳/같은 단어를 다시 누르면 닫힌다. */
+  var termPopAt = '';
+  function closeTermPop() {
+    var p = $('termPop'), b = $('termBack');
+    if (p) p.hidden = true;
+    if (b) b.hidden = true;
+    termPopAt = '';
+    var body = $('lessonBody');
+    if (body && body.querySelectorAll) {
+      var on = body.querySelectorAll('.tw.on');
+      for (var i = 0; i < on.length; i++) on[i].classList.remove('on');
+    }
+  }
+  function placeTermPop(n) {
+    var p = $('termPop');
+    if (!p) return;
+    var r = null;
+    try { r = n.getBoundingClientRect ? n.getBoundingClientRect() : null; } catch (e) { r = null; }
+    if (!r) r = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+    var vw = window.innerWidth || 390, vh = window.innerHeight || 844, pad = 12;
+    var w = Math.min(320, vw - pad * 2);
+    p.style.width = w + 'px';
+    p.style.left = '0px'; p.style.top = '0px';
+    var ph = p.offsetHeight || 110;
+    var left = (r.left + (r.width || 0) / 2) - w / 2;
+    if (left < pad) left = pad;
+    if (left + w > vw - pad) left = vw - pad - w;
+    var top = r.top - ph - 10, below = false;
+    if (top < pad) { top = r.bottom + 10; below = true; }
+    if (top + ph > vh - pad) { top = Math.max(pad, vh - pad - ph); below = top >= r.bottom; }
+    p.style.left = Math.round(left) + 'px';
+    p.style.top = Math.round(top) + 'px';
+    p.setAttribute('data-arrow', below ? 'up' : 'down');
+    p.setAttribute('data-mode', 'one');
+  }
+  function openTermPop(n, ti) {
+    var t = termPool[ti];
+    if (!t || !t.t) return;
+    var p = $('termPop');
+    if (!p) { toast(t.t + ' — ' + (t.hanja ? t.hanja + ' · ' : '') + (t.mean || ''), 'ok'); return; }
+    var key = String(t.t) + '#' + ti;
+    if (termPopAt === key && !p.hidden) { closeTermPop(); return; }   /* 같은 단어 다시 누르면 닫힘 */
+    closeTermPop();                                                   /* 다른 단어 → 이전 말풍선 닫기 */
+    termPopAt = key;
+    if (n && n.classList) n.classList.add('on');
+    var te = $('termT'), he = $('termH'), me = $('termM'), le = $('termList');
+    if (te) te.textContent = t.t;
+    if (he) he.textContent = t.hanja || '';
+    if (me) me.textContent = t.mean || '';
+    if (le) { le.innerHTML = ''; le.hidden = true; }
+    p.hidden = false;
+    var bk = $('termBack'); if (bk) bk.hidden = false;
+    placeTermPop(n);
+  }
+  /* 漢 버튼 — 카드의 개념어 전체를 한 번에(칩 줄을 지운 자리를 대신한다) */
+  function openTermList() {
+    var p = $('termPop');
+    if (!p) return;
+    if (!termPool.length) return;
+    var key = 'list';
+    if (termPopAt === key && !p.hidden) { closeTermPop(); return; }
+    closeTermPop();
+    termPopAt = key;
+    var te = $('termT'), he = $('termH'), me = $('termM'), le = $('termList');
+    if (te) te.textContent = '이 카드의 단어';
+    if (he) he.textContent = '';
+    if (me) me.textContent = '';
+    if (le) {
+      le.hidden = false;
+      var coreOnly = termPool.filter(function (t) { return t.key !== 0; });
+      le.innerHTML = (coreOnly.length ? coreOnly : termPool).map(function (t) {
+        return '<div class="tl-row"><b>' + esc(t.t) + '</b>' +
+          (t.hanja ? '<span class="tl-h">' + esc(t.hanja) + '</span>' : '') +
+          '<div class="tl-m">' + esc(t.mean || '') + '</div></div>';
+      }).join('');
+    }
+    p.setAttribute('data-mode', 'list');
+    p.style.width = '';
+    p.style.left = ''; p.style.right = ''; p.style.top = ''; p.style.bottom = '';
+    p.hidden = false;
+    var bk = $('termBack'); if (bk) bk.hidden = false;
+  }
+
   function renderConcept(cur) {
     var c = cur.item;
     if (!c) return '';
     var s = subjectOf(unit.subject);
     var isLast = (cur.idx + 1) >= cur.count;
-    var html = '<div class="stage-tag">📖 1차 · 지문 읽기 + 근거 터치</div>';
+    var html = '';   /* 2026-12-06 꽉 찬 화면 — 단계 배지는 진행선과 겹쳐 지운다 */
+    /* 2026-12-06 사용자 지시 — "본문에 단어 클릭하면 뜻이 나오게 하면 더좋고 그럼 두줄 확보"
+       단어 칩 줄(독서 상황 | 독서 수준 | 난이도)과 '단어를 누르면…' 안내 줄을 지우고,
+       본문 속 개념어를 직접 눌러 뜻을 본다. 칩 줄이 없던 정보는 제목 옆 [漢] 버튼으로 모은다. */
+    termPool = termPoolOf(c);
     html += '<div class="concept-card" style="border-top:4px solid ' + s.color + '">' +
-      '<div class="row" style="justify-content:space-between"><h3>' + esc(c.h) + '</h3>' +
-      '<span class="qno">' + (cur.idx + 1) + ' / ' + cur.count + '</span></div>' +
-      '<div class="body">' + c.b + '</div>';
-    if (c.terms && c.terms.length) {
-      html += '<div class="terms">' + c.terms.map(function (t, i) {
-        return '<span class="term" data-act="term" data-i="' + i + '">' + esc(t.t) +
-          '<span class="bubble" hidden><b>' + esc(t.hanja) + '</b>' + esc(t.mean) + '</span></span>';
-      }).join('') + '</div>';
-      html += '<p class="tiny muted" style="margin-top:6px">단어를 누르면 한자 뜻과 풀이가 바로 보여요.</p>';
-    }
+      '<div class="row" style="justify-content:space-between;gap:8px"><h3>' + esc(c.h) + '</h3>' +
+      '<span class="row" style="gap:6px;flex:0 0 auto;align-items:center">' +
+      (termPool.length ? '<button class="term-btn" type="button" data-act="term-list" title="이 카드의 단어 · 한자 풀이" aria-label="단어 뜻 보기">漢</button>' : '') +
+      '<span class="qno">' + (cur.idx + 1) + ' / ' + cur.count + '</span></span></div>' +
+      '<div class="body">' + ((revealDone[cardKeyOf(cur)] || revealStarted[cardKeyOf(cur)]) ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool))) + '</div>';
     if (c.tip) html += '<div class="tipcard">💡 1초 암기 팁 · ' + esc(c.tip) + '</div>';
     /* 🎯 근거 문장 터치 — 지문 속 정답 근거 문장을 손가락으로 직접 고른다.
        틀리면 고른 문장과 근거 문장을 1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다. */
@@ -1412,7 +1668,7 @@
     if (!it) return '';
     var text = esc(it.text).replace('@@', '<span class="blank-slot' + (last && last.ok ? ' filled' : '') + '">' +
       (last && last.ok ? esc(it.answer) : '　　　') + '</span>');
-    var html = '<div class="stage-tag">✏️ 2차 · 빈칸 넣기</div>' +
+    var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + Math.min(cur.pos, (unit.blanks || []).length) + ' / ' + (unit.blanks || []).length + '</span>' +
       '<span class="row" style="gap:6px;align-items:center"><span class="chip">' + esc(unit.title) + '</span>' + qTimerChip() + '</span></div>' +
       '<div class="card pad"><div class="blank-sentence">' + text + '</div>';
@@ -1431,7 +1687,7 @@
   function renderOx(cur) {
     var it = cur.item;
     if (!it) return '';
-    var html = '<div class="stage-tag">⭕ 3차 · 선지 쪼개기 OX</div>' +
+    var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span>' +
       '<span class="chip ' + (cur.phase === 'fix' ? 'warn' : 'acc') + '">' +
       (cur.phase === 'fix' ? 'X → 바른 답 확인' : '문장이 맞으면 O, 틀리면 X') + '</span>' + qTimerChip() + '</div>' +
@@ -1465,7 +1721,7 @@
     var it = cur.item;
     if (!it) return '';
     var ph = cur.phase;
-    var html = '<div class="stage-tag">🎯 4차 · 실전 5지선다</div>' +
+    var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span>' +
       '<span class="chip">난이도 ' + esc(it.level || '중') + '</span>' +
       (ph === 'hint' ? '<span class="chip warn">역질문 1</span>' : '') +
@@ -1569,7 +1825,7 @@
   function renderEssay(cur) {
     var it = cur.item;
     if (!it) return '';
-    var html = '<div class="stage-tag">✍️ 5차 · 서술형 완성</div>' +
+    var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span><span class="chip">키워드 자동 채점 · 0원</span>' + qTimerChip() + '</div>' +
       '<div class="card pad"><div class="qtext">' + esc(it.prompt) + '</div>' +
       '<div class="essay-cond"><b>조건</b><br>' + (it.conditions || []).map(function (c) { return '· ' + esc(c); }).join('<br>') +
@@ -1725,6 +1981,10 @@
       last = null; lastAct = '';
       saveSnapshot();
       if (c && c.stage === 'done') render(); else render();
+      /* 2026-12-06 사용자 지시 — "다음카드를 클릭하면 그다음카드 본문으로 올라가게"
+         카드를 넘기면 스크롤이 아래에 남지 않고 새 카드 맨 위에서 시작한다. */
+      scrollLessonTop();
+      scrollDocTop();
       return;
     }
     if (act === 'ev') {
@@ -1734,20 +1994,13 @@
       return;
     }
     if (act === 'ev-reset') { evPick = null; render(); return; }
-    if (act === 'term') {
-      var b = n.querySelector ? n.querySelector('.bubble') : null;
-      if (b) b.hidden = !b.hidden;
-      return;
-    }
+    if (act === 'term') { openTermPop(n, Number(n.getAttribute('data-i'))); return; }
+    if (act === 'term-list') { openTermList(); return; }
+    if (act === 'term-close') { closeTermPop(); return; }
     if (act === 'pen') { penMode = !penMode; render(); return; }
     if (act === 'speak') { speakConcept(); return; }
-    if (act === 'video') {
-      var q = encodeURIComponent(unit.video.query || unit.title);
-      var url = 'https://www.youtube.com/results?search_query=' + q;
-      try { if (window.open) window.open(url, '_blank'); } catch (e) {}
-      toast('추천 강의를 새 창에서 열었어요: ' + (unit.video.channel || 'YouTube'), 'ok');
-      return;
-    }
+    if (act === 'video') { openVideo(); return; }
+    if (act === 'video-close') { closeVideo(); return; }
     if (act === 'memo') { openEncy(unit.subject); return; }
     if (act === 'blank-submit') { submitBlank(); return; }
     if (act === 'blank-pick') {
@@ -4006,24 +4259,154 @@
       var box = $('staffLogin'); if (box) box.hidden = true;
       var bn = $('demoBanner'); if (bn) bn.hidden = true;
       ['previewChip', 'previewChip2'].forEach(function (id) { var n = $(id); if (n) n.hidden = true; });
+      ['previewJumpBtn', 'gamePrevBtn'].forEach(function (id) { var n = $(id); if (n) n.hidden = true; });
       var out = $('outBtn'); if (out) out.textContent = '하원';
       updateDots(); setView('login');
       toast('미리보기를 끝냈습니다.', 'ok');
     });
   }
+  /* =====================================================================
+     ▶️ 추천 유튜브 — 2026-12-06 사용자 지시
+       "추천유튜브 꽉찬 화면으로 해당 설명으로 넘어가게 / 처음 인트로는 건너뛰고
+        강의가 끝나면 바로 본창으로 복귀 (국과사역 마찬가지)"
+     · 화면 전체(100vw×100dvh) 오버레이에서 유튜브를 재생한다
+     · unit.video.start(초)가 있으면 playerVars.start로 그 지점부터 — 인트로를 건너뛴다
+     · unit.video.id가 없으면 그 단원의 검색어(listType=search)로 관련 강의를 바로 띄운다
+     · 영상이 끝나면(IFrame API ENDED 또는 postMessage playerState 0) 오버레이를 닫고 본창으로
+     ===================================================================== */
+  var ytPlayer = null, ytOpen = false, ytApiWait = 0;
+  function videoInfo() {
+    var v = (unit && unit.video) || {};
+    /* data/videos.js — 검색으로 찾아 둔 단원별 실제 강의(없으면 단원 검색어로) */
+    var saved = (window.KOR_VIDEOS && unit && window.KOR_VIDEOS[unit.id]) || {};
+    return {
+      id: String(v.id || v.videoId || saved.id || '').trim(),
+      title: v.title || saved.title || '',
+      q: String(v.query || (unit && unit.title) || '중학 국어'),
+      channel: v.channel || saved.channel || 'YouTube',
+      start: Math.max(0, Number(v.start || v.startSec || saved.start || 0) || 0),
+      end: Math.max(0, Number(v.end || v.endSec || saved.end || 0) || 0)
+    };
+  }
+  function videoSrc() {
+    var v = videoInfo();
+    var p = ['autoplay=1', 'playsinline=1', 'rel=0', 'enablejsapi=1', 'modestbranding=1'];
+    if (v.start) p.push('start=' + v.start);
+    if (v.end) p.push('end=' + v.end);
+    try { if (window.location && window.location.origin) p.push('origin=' + encodeURIComponent(window.location.origin)); } catch (e) {}
+    if (v.id) return 'https://www.youtube.com/embed/' + encodeURIComponent(v.id) + '?' + p.join('&');
+    return 'https://www.youtube.com/embed?' + p.join('&') + '&listType=search&list=' + encodeURIComponent(v.q);
+  }
+  function ytFullEl() { return $('ytFull'); }
+  function closeVideo() {
+    var box = ytFullEl(), holder = $('ytFrame');
+    if (ytPlayer && ytPlayer.stopVideo) { try { ytPlayer.stopVideo(); } catch (e) {} }
+    ytPlayer = null;
+    if (holder) holder.innerHTML = '';
+    if (box) box.hidden = true;
+    ytOpen = false;
+    try { document.body.classList.remove('yt-open'); } catch (e) {}
+  }
+  function ytState(code) {           /* 0 = ENDED → 본창으로 바로 복귀 */
+    if (Number(code) === 0 && ytOpen) closeVideo();
+  }
+  function ensureYtApi(cb) {
+    if (window.YT && window.YT.Player) { cb(true); return; }
+    if (ytApiWait) return;
+    var done = false;
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (typeof prev === 'function') { try { prev(); } catch (e) {} }
+      if (done) return; done = true; cb(true);
+    };
+    try {
+      var sc = document.createElement('script');
+      sc.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(sc);
+    } catch (e) {}
+    ytApiWait = window.setTimeout(function () {
+      ytApiWait = 0;
+      if (done) return; done = true;
+      cb(!!(window.YT && window.YT.Player));      /* 4초 안에 안 오면 iframe 폴백 */
+    }, 4000);
+  }
+  function openVideo() {
+    var box = ytFullEl(), holder = $('ytFrame'), fail = $('ytFail');
+    if (!box || !holder) return;
+    closeVideo();
+    box.hidden = false;
+    ytOpen = true;
+    try { document.body.classList.add('yt-open'); } catch (e) {}
+    if (fail) fail.hidden = true;
+    var v = videoInfo();
+    var src = videoSrc();
+    var link = $('ytLink');
+    if (link) link.href = v.id ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(v.id)) :
+      ('https://www.youtube.com/results?search_query=' + encodeURIComponent(v.q));
+    /* ① IFrame API — 끝(ENDED)을 정확히 잡는다 */
+    ensureYtApi(function (ready) {
+      if (!ytOpen) return;
+      if (ready && window.YT && window.YT.Player) {
+        holder.innerHTML = '';
+        var d = document.createElement('div');
+        d.id = 'ytPlayerBox';
+        holder.appendChild(d);
+        var pv = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1 };
+        if (v.start) pv.start = v.start;
+        if (v.end) pv.end = v.end;
+        if (!v.id) { pv.listType = 'search'; pv.list = v.q; }
+        try {
+          ytPlayer = new window.YT.Player(d, {
+            videoId: v.id || undefined,
+            playerVars: pv,
+            events: {
+              onReady: function (e) { try { e.target.playVideo(); } catch (er) {} },
+              onStateChange: function (e) { ytState(e && e.data); },
+              onError: function () { if (fail) fail.hidden = false; }
+            }
+          });
+          return;
+        } catch (e) { ytPlayer = null; }
+      }
+      /* ② 폴백 — API가 없어도 전체 화면 재생은 된다 */
+      holder.innerHTML = '<iframe id="ytPlain" title="추천 유튜브 강의" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="' + src + '"></iframe>';
+    });
+  }
+  /* API 없이도 끝을 알 수 있게 — 유튜브가 보내는 정보 메시지(playerState 0)를 받는다 */
+  if (window.addEventListener) window.addEventListener('message', function (e) {
+    if (!ytOpen) return;
+    try { if (String(e.origin || '').indexOf('youtube') < 0) return; } catch (er) { return; }
+    var d = e.data;
+    try { if (typeof d === 'string') d = JSON.parse(d); } catch (er) { return; }
+    if (!d) return;
+    var st = (d.info && d.info.playerState !== undefined) ? d.info.playerState : d.playerState;
+    if (Number(st) === 0) ytState(0);
+  });
+
+  /* 🧪 체험·미리보기 띠 — 2026-12-06 "꽉 찬 화면": 늘 떠 있던 띠를 접고, 👨‍🏫 칩을 눌렀을 때만 연다 */
+  function pvMode() { return !!preview || !!window.KOR_DEMO_PREVIEW; }
+  function pvBarOpen() { var n = $('demoBanner'); return !!(n && !n.hidden); }
+  function pvBarSet(open) {
+    var n = $('demoBanner');
+    if (n) n.hidden = !open;
+    try { document.body.classList.toggle('pv-open', !!open); } catch (e) {}
+    var chip = $('previewChip');
+    if (chip) chip.textContent = open ? '👨‍🏫 미리보기 ▴' : '👨‍🏫 미리보기 ▾';
+  }
   function applyPreviewChrome() {
-    ['previewChip', 'previewChip2'].forEach(function (id) { var n = $(id); if (n) n.hidden = !preview; });
+    var pv = pvMode();
+    ['previewChip', 'previewChip2'].forEach(function (id) { var n = $(id); if (n) n.hidden = !pv; });
+    ['previewJumpBtn', 'gamePrevBtn'].forEach(function (id) { var n = $(id); if (n) n.hidden = !pv; });
+    pvBarSet(false);
     var out = $('outBtn');
     if (out) out.textContent = preview ? '미리보기 끝내기' : '하원';
-    var bn = $('demoBanner');
-    if (bn) bn.hidden = !preview;
     var tx = $('demoText');
     if (tx) tx.textContent = preview ? '👨‍🏫 원장님 미리보기 · 채점·알림·출석 모두 저장되지 않아요.' : '🧪 체험용 화면 · 기록은 이 기기에만 저장돼요.';
     var g = $('demoGame'); if (g) g.hidden = !preview;
     var ex = $('demoExit'); if (ex) ex.textContent = preview ? '미리보기 끝내기' : '체험 끝내기';
     updateSync();
   }
-  function menuOpen(){ return !!(document.querySelector && document.querySelector('#demoBanner:not([hidden])')); }
+  function menuOpen(){ return pvBarOpen(); }
   function doStaffLogin() {
     var idv = String(($('loginId') && $('loginId').value) || '').trim() || 'admin';
     var pw = String(($('staffPw') && $('staffPw').value) || '').trim();
@@ -4089,13 +4472,36 @@
     if ((b = $('gameBack'))) b.addEventListener('click', leaveGame);
     document.querySelectorAll('[data-home]').forEach(function (n) { n.addEventListener('click', goHomeNow); });
     if ((b = $('reportHomeTop'))) b.addEventListener('click', function () { setView('home'); refreshHome(); });
+    /* 📖 개념어 말풍선 — 바깥(배경)을 누르거나 ✕를 누르면 닫힌다 */
+    if ((b = $('termBack'))) b.addEventListener('click', function () { closeTermPop(); });
+    if ((b = $('ytClose'))) b.addEventListener('click', function () { closeVideo(); });
+    if ((b = $('termPop'))) {
+      var tx = b.querySelector('.term-x');
+      if (tx) tx.addEventListener('click', function (e) { e.stopPropagation(); closeTermPop(); });
+    }
     bindTeacher();          /* 🙋 선생님 호출 버튼 */
     bindModals();
-    document.querySelectorAll('#demoBanner [data-jump]').forEach(function (n) {
+    document.querySelectorAll('#demoBanner [data-jump], .pv-jumps [data-jump]').forEach(function (n) {
       n.addEventListener('click', function () {
+        pvBarSet(false);
         if (view !== 'lesson') { toast('단원을 먼저 열어 주세요.', 'no'); return; }
         previewJump(n.getAttribute('data-jump'));
       });
+    });
+    /* 👨‍🏫 칩 — 미리보기 띠 열기/닫기 */
+    document.querySelectorAll('.pv-open').forEach(function (n) {
+      n.addEventListener('click', function (e) { e.stopPropagation(); pvBarSet(!pvBarOpen()); });
+    });
+    if ((b = $('pvClose'))) b.addEventListener('click', function () { pvBarSet(false); });
+    var pvj = $('previewJumpBtn');
+    if (pvj) pvj.addEventListener('click', function (e) { e.stopPropagation(); pvBarSet(!pvBarOpen()); });
+    var pvg = $('gamePrevBtn');
+    if (pvg) pvg.addEventListener('click', function (e) { e.stopPropagation(); pvBarSet(!pvBarOpen()); });
+    if (document.addEventListener) document.addEventListener('click', function (e) {
+      if (!pvBarOpen()) return;
+      var t = e.target;
+      if (t && t.closest && (t.closest('#demoBanner') || t.closest('.pv-open') || t.closest('#previewJumpBtn') || t.closest('#gamePrevBtn'))) return;
+      pvBarSet(false);
     });
     if ((b = $('demoGame'))) b.addEventListener('click', function () {
       var gu = unit;
@@ -4146,8 +4552,7 @@
       return;
     }
     if (window.KOR_DEMO_PREVIEW) {
-      var bn = $('demoBanner');
-      if (bn) bn.hidden = false;
+      applyPreviewChrome();   /* ?demo=1 — 띠는 접힌 채, 👨‍🏫 칩으로만 연다 */
       if (!Store.session()) {
         Store.loginStudent('minjun', '1234').then(function (r) {
           if (r && r.ok) {
@@ -4217,6 +4622,9 @@
     staffLogin: doStaffLogin, endPreview: endPreview,
     previewOn: function () { return preview; },
     openEncy: openEncy, startGame: startGame, restore: autoResume, previewJump: previewJump,
+    /* ▶️ 추천 유튜브 전체 화면 — 테스트가 열기·주소·끝(ENDED) 복귀를 직접 확인한다 */
+    video: function () { return { open: ytOpen, src: ytOpen ? videoSrc() : '', info: videoInfo() }; },
+    openVideo: openVideo, closeVideo: closeVideo, videoState: ytState,
     /* 게임 고르기 화면 — 테스트가 메뉴 카드(6~7종)를 직접 확인할 수 있게 노출 */
     openGameMenu: openGameMenu, gameList: function (u) { return gameList(u || unit || {}); },
     goHome: goHomeNow, backToLesson: backToLesson, gameFrom: function () { return gameFrom; },

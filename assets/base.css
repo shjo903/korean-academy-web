@@ -1069,3 +1069,149 @@ body.game-playing #demoBanner{display:none}
 .unit-group:first-child{margin-top:0}
 .unit-group .badge{font-size:12.5px;font-weight:800;color:var(--acc-ink);background:var(--acc-soft);border-radius:999px;padding:5px 12px;white-space:nowrap}
 .unit-group .line{flex:1;height:1px;background:var(--line)}
+
+/* ==========================================================================
+   2026-12-06 사용자 지시 — "아래위로 불필요한 게 많다. 꽉 찬 화면에 문제만 심플하게"
+   폰(390×844) 한 화면에서 본창이 최대한 넓게: 상단은 42px 헤더 + 3px 진행선 한 줄뿐.
+   ========================================================================== */
+
+/* ① 원장님 미리보기·체험 띠 → 늘 떠 있지 않고 👨‍🏫 칩을 눌렀을 때만 열리는 드롭다운 */
+.demo-banner.pv-pop{
+  position:fixed;top:calc(50px + env(safe-area-inset-top));z-index:80;
+  left:max(8px, calc(50vw - 260px));right:max(8px, calc(50vw - 260px));
+  display:flex;flex-direction:column;gap:6px;margin:0;padding:8px 10px;border-radius:14px;
+  background:#FFFDF6;border:1px solid #E3EAD6;box-shadow:0 14px 34px rgba(18,32,26,.24);
+  font-size:12px;font-weight:800;color:#5B6B4A;text-align:left;
+}
+.demo-banner.pv-pop .pv-head{display:flex;align-items:center;gap:6px;min-width:0}
+.demo-banner.pv-pop #demoText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.demo-banner.pv-pop .pv-x{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:#fff;
+  border:1px solid #DCE5CE;color:#5B6B4A;font-weight:900;line-height:1}
+.demo-banner.pv-pop .pv-jumps{display:flex;flex-wrap:wrap;gap:4px}
+.demo-banner.pv-pop .pv-jumps button{flex:1 1 auto;min-width:46px;padding:7px 8px;border-radius:9px;
+  background:#fff;border:1px solid #DCE5CE;color:#4E6042;font-size:12.5px;font-weight:900}
+.demo-banner.pv-pop .pv-foot{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.demo-banner.pv-pop .pv-foot .demo-home{padding:5px 10px;border-radius:9px;background:#fff;
+  border:1px solid #DCE5CE;color:#4E6042;font-size:12px;font-weight:800;margin:0}
+.demo-banner.pv-pop .pv-foot a{font-size:11.5px;color:#5B6B4A}
+
+/* ② 학습 상단 헤더 — 42px 한 줄: ← · 단원명(1줄 말줌) · 타이머 · 🙋 · ⛶ · 🏠 */
+#lessonView>.top{padding:calc(2px + env(safe-area-inset-top)) 8px 2px;min-height:42px;max-height:46px;gap:4px}
+#lessonView>.top .brand{gap:4px}
+#lessonView>.top .unit{font-size:14px;letter-spacing:-.4px}
+#lessonView>.top #listBtn{min-height:32px;padding:3px 7px;border-radius:9px;font-size:13.5px;gap:2px}
+#lessonView>.top .tags .btn.sm{padding:4px 7px;font-size:12px;min-height:32px;border-radius:9px}
+#lessonView>.top .qtimer-top{font-size:12.5px;padding:2px 7px}
+
+/* 👨‍🏫 미리보기 단계 바로가기 칩 (미리보기·체험일 때만) */
+.pv-jump{flex:0 0 auto;width:24px;height:18px;border-radius:6px;background:var(--acc-soft);
+  color:var(--acc-deep);font-size:10.5px;font-weight:900;display:grid;place-items:center;border:1px solid var(--acc-soft2);padding:0}
+.pv-open{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(255,255,255,.35);cursor:pointer}
+
+/* ③ 5단계 글자 줄 → 3px 진행선 한 줄 + 작은 1/5 칩 */
+#lessonView .lesson-head{padding:2px 0 0;gap:6px;flex-wrap:nowrap;align-items:center}
+#lessonView .steprail{gap:3px;min-width:0;flex:1}
+#lessonView .steprail .s{flex-direction:row;gap:0;min-width:0}
+#lessonView .steprail .s .bar{flex:1 1 auto;width:auto;min-width:0;height:3px;border-radius:999px}
+#lessonView .steprail .lb{display:none}
+#lessonView .stage-no{flex:0 0 auto;font-size:10px;font-weight:900;color:var(--muted);
+  letter-spacing:-.2px;white-space:nowrap;min-width:22px;text-align:right}
+#lessonView .progressline{display:none}
+
+/* ④ 본창 — 위아래 여백을 걷고 카드가 화면을 꽉 채운다 */
+#lessonView .lesson-body{padding:1px 0 92px}
+#lessonView .lesson-body.focus{min-height:calc(100vh - 126px)}
+#lessonView .concept-card{padding:15px 14px;border-radius:17px}
+#lessonView .qhead{margin-bottom:7px}
+#lessonView .card.pad{padding:13px 12px}
+#lessonView .ev-box{margin-top:10px;padding:12px}
+#lessonView .stage-tag{display:none}
+
+/* ⑤ 하단 고정 버튼 — 여백만 줄이고 버튼은 그대로 큼직하게 */
+.actionbar{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.actionbar .inner{gap:7px}
+.actionbar .inner .btn{min-height:48px}
+
+@media (max-width:760px){
+  .shell{padding:0 10px 30px}
+  .top{margin:0 -10px;padding-left:10px;padding-right:10px}
+}
+
+/* ---------- 📖 본문 개념어 클릭 → 말풍선 (2026-12-06) ----------
+   단어 칩 줄과 안내 문구를 지운 자리를 대신한다. 한 번에 말풍선 하나만 뜨고,
+   다른 단어를 누르면 이전 것은 닫힌다. 좌우로 잘리지 않게 폭은 뷰포트에 맞춘다. */
+.body .tw{position:relative;color:var(--acc-ink);font-weight:900;cursor:pointer;
+  border-bottom:1.5px dashed var(--acc);padding-bottom:1px;
+  -webkit-tap-highlight-color:transparent;border-radius:3px}
+.body .tw.on{background:var(--acc-soft);border-bottom-color:transparent}
+.term-btn{flex:0 0 auto;width:26px;height:26px;border-radius:8px;background:var(--acc-soft);
+  color:var(--acc-deep);font-size:12.5px;font-weight:900;border:1px solid var(--acc-soft2);
+  display:grid;place-items:center;line-height:1;padding:0}
+.term-back{position:fixed;inset:0;z-index:74;background:transparent}
+.term-pop{position:fixed;z-index:76;max-width:calc(100vw - 24px);box-sizing:border-box;
+  background:var(--acc-deep);color:#fff;padding:12px 34px 13px 14px;border-radius:15px;
+  font-size:13.5px;font-weight:600;line-height:1.5;text-align:left;box-shadow:0 16px 34px rgba(0,0,0,.28)}
+.term-pop .term-t{font-size:16.5px;font-weight:900;letter-spacing:-.3px;word-break:keep-all}
+.term-pop .term-h{color:var(--acc-soft2,#F3D8CE);font-weight:900;font-size:13px;margin:2px 0 5px;word-break:keep-all}
+.term-pop .term-h:empty{display:none;margin:0}
+.term-pop .term-m{font-weight:600;opacity:.97;word-break:keep-all}
+.term-pop .term-m:empty{display:none}
+.term-pop .term-x{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;
+  background:rgba(255,255,255,.18);color:#fff;font-size:12px;font-weight:900;line-height:1}
+.term-pop[data-arrow="down"]::after,.term-pop[data-arrow="up"]::after{content:"";position:absolute;
+  left:50%;margin-left:-7px;border:7px solid transparent}
+.term-pop[data-arrow="down"]::after{bottom:-14px;border-top-color:var(--acc-deep)}
+.term-pop[data-arrow="up"]::after{top:-14px;border-bottom-color:var(--acc-deep)}
+.term-pop[data-mode="list"]{left:10px !important;right:10px !important;top:auto !important;bottom:calc(12px + env(safe-area-inset-bottom)) !important;
+  width:auto !important;max-height:60vh;overflow:auto;padding:13px 14px 8px}
+.term-pop[data-mode="list"]::after{display:none}
+.term-pop[data-mode="list"] .term-x{right:8px;top:8px}
+.term-listbox{display:grid;gap:7px;margin-top:6px}
+.tl-row{padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.13)}
+.tl-row b{font-size:14px;font-weight:900}
+.tl-row .tl-h{margin-left:6px;font-size:12px;font-weight:900;color:var(--acc-soft2,#F3D8CE)}
+.tl-row .tl-m{font-size:12.5px;font-weight:600;opacity:.95;margin-top:2px;word-break:keep-all}
+
+/* 미리보기 띠를 접었으니 헤더의 👨‍🏫 칩은 좁은 폰에서도 반드시 보인다 */
+.top .tags .chip.preview#previewChip{display:inline-flex !important}
+
+/* 본문에서 찾아 링크한 '사전' 낱말은 핵심 개념어보다 옅게 — 글줄이 시끄러워지지 않게 */
+.body .tw[data-auto]{font-weight:800;border-bottom:1px dotted var(--muted);color:inherit}
+
+/* ==========================================================================
+   2026-12-06 사용자 지시 2 — "국어 개념카드 아랫부분도 줄일수 있는데까지 줄여줘"
+   카드 아래 도구 버튼·여백·하단 고정 버튼을 얇게 만들어 본문이 더 보이게.
+   ========================================================================== */
+#lessonView .lesson-body{padding:1px 0 72px}
+#lessonView .dualview{gap:6px;margin-top:9px}
+#lessonView .dualview .btn{min-height:34px;font-size:12.5px;padding:0 10px;border-radius:10px;gap:4px}
+#lessonView .concept-nav{margin-top:8px;font-size:12px}
+#lessonView .concept-nav .small{font-size:11.5px}
+#lessonView .tipcard{margin-top:8px;padding:10px 12px;font-size:13px}
+#lessonView .card.pad{margin-bottom:0}
+#lessonView .dualview + .dualmain{margin-top:8px}
+.actionbar{padding:4px 10px calc(4px + env(safe-area-inset-bottom))}
+.actionbar .inner .btn{min-height:46px}
+#lessonView .lesson-body > *:last-child{margin-bottom:0}
+/* 다음 카드로 넘어갈 때 본문 위쪽에서 시작 */
+#lessonView .lesson-body{padding-top:0}
+
+/* 개념 카드 본문 — 낱말이 하나씩 나타난다 (2026-12-06 사용자 지시) */
+#lessonView .concept-card .body .rv{opacity:0;transition:opacity .16s ease}
+#lessonView .concept-card .body .rv.on{opacity:1}
+@media (prefers-reduced-motion: reduce){
+  #lessonView .concept-card .body .rv{opacity:1;transition:none}
+}
+
+/* ---------- ▶️ 추천 유튜브 전체 화면 (2026-12-06) ---------- */
+.yt-full{position:fixed;inset:0;z-index:120;background:#000;display:block}
+.yt-full[hidden]{display:none !important}
+.yt-full .yt-frame{position:absolute;inset:0;background:#000}
+.yt-full .yt-frame iframe,.yt-full .yt-frame > div,.yt-full #ytPlayerBox{position:absolute !important;inset:0;width:100% !important;height:100% !important;border:0}
+.yt-full .yt-close{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:2;
+  padding:7px 12px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font-size:13px;font-weight:900;
+  border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(6px)}
+.yt-full .yt-fail{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:2;color:#fff;
+  background:rgba(0,0,0,.66);padding:14px 18px;border-radius:14px;font-size:13.5px;font-weight:800;text-align:center}
+.yt-full .yt-fail a{color:#8BD5FF;text-decoration:underline}
+body.yt-open{overflow:hidden}

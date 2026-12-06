@@ -21,7 +21,7 @@ APP = os.path.dirname(HERE)
 WS = os.path.normpath(os.path.join(APP, "..", ".."))
 SHOTS = os.path.join(WS, "downloads")
 PORT = 8807
-CHROME = "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
+CHROME = os.environ.get("CHROME_BIN", "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
 
 fails = []
 
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     pg.click('[data-act="next"]')
     pg.wait_for_timeout(600)
-    ok("B4 1차 지문·개념 화면", "근거 터치" in pg.inner_text("#lessonBody"))
+    ok("B4 1차 지문·개념 화면", "근거 문장 터치" in pg.inner_text("#lessonBody"))
 
     sents = pg.query_selector_all(".ev-sent")
     ok("B5 근거 문장 4개", len(sents) == 4, len(sents))
@@ -200,7 +200,14 @@ with sync_playwright() as p:
     pg.wait_for_timeout(1200)
     ok("E1 ?hub=admin 미리보기 홈", pg.evaluate("window.KorApp.state().view") == "home", pg.evaluate("window.KorApp.state()"))
     ok("E2 미리보기 칩", pg.evaluate("(function(){var n=document.getElementById('previewChip');return !!n && !n.hidden;})()"))
-    ok("E3 미리보기 저장 안 함 배지", "미리보기" in pg.inner_text("#demoBanner"))
+    ok("E3 미리보기 칩으로 띠를 연다", pg.evaluate("""()=>{
+        var chip=document.getElementById('previewChip');
+        var closed=document.getElementById('demoBanner').hidden;
+        chip.click();
+        var open=!document.getElementById('demoBanner').hidden && document.getElementById('demoBanner').innerText.indexOf('미리보기')>=0;
+        document.getElementById('pvClose').click();
+        return closed && open && document.getElementById('demoBanner').hidden;
+      }"""))
     pg.goto(BASE + "?hub=vice", wait_until="load")
     pg.wait_for_timeout(1000)
     ok("E4 ?hub=vice 미리보기 홈", pg.evaluate("window.KorApp.state().view") == "home")

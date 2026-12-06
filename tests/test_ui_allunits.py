@@ -22,7 +22,8 @@ units=["ele-vocab","ele-read","mid-grammar","mid-lit","hig-classic","hig-reading
        "mid-bs-1-1","mid-bs-1-2","mid-bs-2-1","mid-bs-2-2","mid-bs-3-1","mid-bs-3-2","mid-bs-4-1","mid-bs-4-2"]
 bad=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path="/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
+    import os as _os
+    b=p.chromium.launch(executable_path=_os.environ.get("CHROME_BIN","/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"))
     ctx=b.new_context(viewport={"width":390,"height":844},device_scale_factor=2,is_mobile=True,has_touch=True)
     pg=ctx.new_page()
     for uid in units:
@@ -43,11 +44,10 @@ with sync_playwright() as p:
             nxt=pg.query_selector('[data-act="concept-next"]')
             if not nxt: break
             nxt.click(); pg.wait_for_timeout(350)
-        # stages via demo jump
+        # stages via demo jump (2026-12-06: 띠를 접어 두므로 앱 API로 바로 이동)
         for st in ["blank","ox","mc","essay"]:
-            btn=pg.query_selector('#demoBanner [data-jump="%s"]'%st)
-            if not btn: continue
-            btn.click(); pg.wait_for_timeout(500)
+            if not pg.evaluate("(s)=>window.KorApp.previewJump(s)", st): continue
+            pg.wait_for_timeout(500)
             w=pg.evaluate("document.documentElement.scrollWidth")
             if w>390: bad.append((uid,st,w))
     print("BAD:", bad)

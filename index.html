@@ -13,15 +13,17 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="preload" as="image" href="assets/mascot-coka-cut.png">
-<link rel="stylesheet" href="assets/base.css?v=20261206k2">
-<link rel="stylesheet" href="assets/student.css?v=20261206k2">
+<link rel="stylesheet" href="assets/base.css?v=20261206k3">
+<link rel="stylesheet" href="assets/student.css?v=20261206k3">
 </head>
 <body>
 <div class="shell">
-  <div id="demoBanner" class="demo-banner" hidden>
-    <span id="demoText">🧪 체험용 화면 · 기록은 이 기기에만 저장돼요.</span>
-    <span class="jump"><button data-jump="hook">진입</button><button data-jump="concept">1차</button><button data-jump="blank">2차</button><button data-jump="ox">3차</button><button data-jump="mc">4차</button><button data-jump="essay">5차</button><button id="demoGame" hidden>🎮 게임</button></span>
-    <button id="demoHome" class="demo-home">홈</button> <a href="index.html" id="demoExit">체험 끝내기</a>
+  <!-- 🧪 체험·원장님 미리보기 — 2026-12-06 사용자 지시 "아래위로 불필요한 게 많다. 꽉 찬 화면"
+       상단 띠로 늘 떠 있던 것을 접었다. 헤더의 👨‍🏫 칩을 누를 때만 드롭다운으로 열린다. -->
+  <div id="demoBanner" class="demo-banner pv-pop" hidden>
+    <div class="pv-head"><span id="demoText">🧪 체험용 화면 · 기록은 이 기기에만 저장돼요.</span><button class="pv-x" id="pvClose" type="button" title="닫기" aria-label="닫기">✕</button></div>
+    <div class="pv-jumps jump"><button data-jump="hook">진입</button><button data-jump="concept">1차</button><button data-jump="blank">2차</button><button data-jump="ox">3차</button><button data-jump="mc">4차</button><button data-jump="essay">5차</button><button id="demoGame" hidden>🎮 게임</button></div>
+    <div class="pv-foot"><button id="demoHome" class="demo-home">🏠 홈</button> <a href="index.html" id="demoExit">체험 끝내기</a></div>
   </div>
 
   <!-- ================= 로그인 ================= -->
@@ -91,7 +93,7 @@
         </div>
       </div>
       <div class="tags">
-        <span class="chip preview" id="previewChip" hidden>👨‍🏫 원장님 미리보기</span>
+        <button class="chip preview pv-open" id="previewChip" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫 미리보기 ▾</button>
         <span class="ver" id="verHome" title="앱 버전">v–</span>
         <span class="sync" id="syncChip"><i></i><span id="syncText">저장 준비</span></span>
         <div class="who">
@@ -151,10 +153,13 @@
       </div>
     </header>
 
-    <div class="lesson-head">
+    <!-- 2026-12-06 꽉 찬 화면 — 5단계 글자를 지우고 3px 진행선 한 줄만 남긴다.
+         왼쪽 👨‍🏫 는 미리보기 단계 바로가기(미리보기 때만), 오른쪽 1/5 은 지금 몇 단계인지. -->
+    <div class="lesson-head identity-head">
+      <button class="pv-jump" id="previewJumpBtn" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫</button>
       <div class="steprail" id="stepRail"></div>
+      <span class="stage-no" id="stageNo">1/5</span>
     </div>
-    <div class="progressline"><i id="lessonProgress"></i></div>
 
     <main class="lesson-body" id="lessonBody"></main>
 
@@ -193,6 +198,7 @@
       <div class="tags">
         <span class="ver" id="verGame" title="앱 버전">v–</span>
         <span class="chip acc" id="gameScore">0점</span>
+        <button class="btn ghost sm pv-open" id="gamePrevBtn" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫</button>
         <button class="btn ghost sm teacher-btn" id="teacherBtn3" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
         <button class="btn ghost sm" id="gameFs">⛶<span class="fsl"> 전체화면</span></button>
         <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
@@ -220,6 +226,23 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- ▶️ 추천 유튜브 — 화면 전체로 재생하고, 끝나면 본창으로 돌아온다 (2026-12-06) -->
+<div class="yt-full" id="ytFull" hidden role="dialog" aria-label="추천 유튜브 강의">
+  <div class="yt-frame" id="ytFrame"></div>
+  <button class="yt-close" id="ytClose" type="button" aria-label="닫고 본창으로">✕ 본창으로</button>
+  <div class="yt-fail" id="ytFail" hidden>영상을 불러오지 못했어요. <a id="ytLink" target="_blank" rel="noopener">유튜브에서 보기</a></div>
+</div>
+
+<!-- 📖 본문 개념어 말풍선 — 한 번에 하나만. 다른 단어를 누르면 이전 것은 닫힌다. -->
+<div class="term-back" id="termBack" hidden></div>
+<div class="term-pop" id="termPop" hidden role="dialog" aria-labelledby="termT">
+  <button class="term-x" type="button" data-act="term-close" aria-label="닫기">✕</button>
+  <div class="term-t" id="termT"></div>
+  <div class="term-h" id="termH"></div>
+  <div class="term-m" id="termM"></div>
+  <div class="term-listbox" id="termList" hidden></div>
+</div>
 
 <!-- 정답 표시: 선생님이 빨간 색연필로 채점하듯 손으로 그린 큰 동그라미 — 수학 앱과 같은 SVG(굵기 강약·뾰족한 꼬리) -->
 <div class="stampmark" id="stampMark" hidden aria-hidden="true">
@@ -291,16 +314,18 @@
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
 <script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
 <script src="config.js"></script>
-<script src="data/subjects.js?v=20261206k2"></script>
-<script src="data/content_kor.js?v=20261206k2"></script>
+<script src="data/subjects.js?v=20261206k3"></script>
+<script src="data/content_kor.js?v=20261206k3"></script>
 <script src="data/encyclopedia.js"></script>
-<script src="js/util.js?v=20261206k2"></script>
-<script src="js/store.js?v=20261206k2"></script>
-<script src="js/kokacards.js?v=20261206k2"></script>
-<script src="js/lesson.js?v=20261206k2"></script>
-<script src="js/tts.js?v=20261206k2"></script>
-<script src="js/games.js?v=20261206k2"></script>
-<script src="js/student.js?v=20261206k2"></script>
-<script src="js/pad-bridge.js?v=20261206k2"></script>
+<script src="data/glossary.js?v=20261206k3"></script>
+<script src="data/videos.js?v=20261206k3"></script>
+<script src="js/util.js?v=20261206k3"></script>
+<script src="js/store.js?v=20261206k3"></script>
+<script src="js/kokacards.js?v=20261206k3"></script>
+<script src="js/lesson.js?v=20261206k3"></script>
+<script src="js/tts.js?v=20261206k3"></script>
+<script src="js/games.js?v=20261206k3"></script>
+<script src="js/student.js?v=20261206k3"></script>
+<script src="js/pad-bridge.js?v=20261206k3"></script>
 </body>
 </html>

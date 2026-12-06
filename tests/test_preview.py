@@ -39,7 +39,14 @@ runMain(async function(){
   T('10-8 미리보기 뱃지', $('previewChip').hidden === false && txt('previewChip').indexOf('미리보기') >= 0);
   T('10-9 저장 안 함 표시', txt('syncChip').indexOf('저장 안 함') >= 0, txt('syncChip'));
   T('10-10 하원 버튼 이름 변경', txt('outBtn').indexOf('미리보기') >= 0, txt('outBtn'));
-  T('10-11 미리보기 띠', $('demoBanner').hidden === false && txt('demoText').indexOf('저장되지 않아요') >= 0, txt('demoText'));
+  /* 2026-12-06 "꽉 찬 화면" — 띠는 접혀 있고 👨‍🏫 칩으로만 연다 */
+  T('10-11 미리보기 띠는 접혀 있다', $('demoBanner').hidden === true);
+  T('10-11b 저장 안 함 안내는 칩으로 연다', $('previewChip').click ? (function () {
+    $('previewChip').click();
+    var ok = $('demoBanner').hidden === false && txt('demoText').indexOf('저장되지 않아요') >= 0;
+    $('previewChip').click();
+    return ok && $('demoBanner').hidden === true;
+  })() : false, txt('demoText'));
   T('10-12 게임 바로가기', $('demoGame').hidden === false);
 
   /* 자유 이동: 3과목·모든 단원 */

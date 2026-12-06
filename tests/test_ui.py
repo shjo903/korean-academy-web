@@ -95,13 +95,14 @@ runMain(async function(){
   await settle(5);
   T('6-23 개념 카드 진입', $('lessonBody').textContent.indexOf('구석기 시대') >= 0);
 
-  /* 용어 말풍선 */
-  var term = $('lessonBody').querySelector('.term');
-  T('6-24 용어 칩', !!term);
-  term.click();
-  T('6-25 용어 말풍선 열림', term.querySelector('.bubble').hidden === false);
-  term.click();
-  T('6-26 말풍선 닫힘', term.querySelector('.bubble').hidden === true);
+  /* 본문 개념어 클릭 → 말풍선 (2026-12-06: 칩 줄을 지우고 본문 단어로 옮겼다) */
+  var tws = $('lessonBody').querySelectorAll('.body .tw');
+  T('6-24 본문 개념어 밑줄 표시', tws.length >= 1, tws.length);
+  T('6-24b 하단 용어 칩 줄 없음', !$('lessonBody').querySelector('.terms') && !$('lessonBody').querySelector('.term'));
+  tws[0].click();
+  T('6-25 개념어 말풍선 열림', $('termPop').hidden === false && txt('termT') === tws[0].textContent, txt('termT'));
+  tws[0].click();
+  T('6-26 말풍선 닫힘', $('termPop').hidden === true);
 
   /* 형광펜 모드 */
   var pen = $('lessonBody').querySelector('[data-act="pen"]');

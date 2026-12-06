@@ -13,6 +13,8 @@ BASE_ORDER = [
     "data/subjects.js",
     "data/content_kor.js",
     "data/encyclopedia.js",
+    "data/glossary.js",
+    "data/videos.js",
     "js/util.js",
     "js/store.js",
     "js/kokacards.js",
