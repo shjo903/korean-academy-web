@@ -238,6 +238,8 @@ window.KorGames = (function () {
        위치로 찍는 꼼수를 막는다. 맞힌 두 장은 초록으로 남고 그 사이에 선이 그어진다.
      · 한 판 안에 같은 쌍이 두 번 올라오지 않는다 — 쌍이 6개보다 적은 단원은 있는 만큼만,
        쌍이 8개처럼 6의 배수가 아닌 단원은 덱이 한 바퀴 돈 뒤 남은 쌍부터 다시 채운다.
+     2026-12-06 사용자 지시 — "문제에 해당하는 부분이 왼쪽, 답에 해당하는 부분이 오른쪽으로"
+     → 왼쪽 열 = 문제(설명·정의), 오른쪽 열 = 답(핵심 개념어·단어)으로 고정한다(qaSides).
      ===================================================================== */
   var COMBO_MULT_MAX = GAME_DEFAULTS.comboMax;
   function comboMult(combo) {
@@ -261,21 +263,41 @@ window.KorGames = (function () {
   var MATCH_TARGET_PAIRS = 30;          /* 👑 끝판왕 정규화 — 2분에 30쌍(6쌍 5판)이면 진행량 만점 */
   var MATCH_BOARD_TARGET_SEC = 15;      /* 한 판(6쌍)을 15초에 깨우는 속도면 속도 보너스 만점 */
 
+  /* 2026-12-06 사용자 지시 — "문제에 해당하는 부분이 왼쪽, 답에 해당하는 부분이 오른쪽으로"
+     왼쪽 열 = 문제(설명·정의), 오른쪽 열 = 답(핵심 개념어·단어)으로 고정한다.
+     단원마다 pairs의 a·b 순서가 달라(어떤 단원은 a가 개념어, 어떤 단원은 a가 설명) 짝마다
+     따로 판단하면 한 판 안에서 좌·우 역할이 섞이므로, **단원 전체를 한 방향으로 통일**한다.
+     단원의 짝들을 보고 긴 쪽이 b인 짝이 많으면 그 단원은 b=문제(왼쪽)로, a가 많으면 a=문제로.
+     (길이 차 3자 미만인 짝은 투표에서 빼고, 동수면 지은 그대로 둔다) */
+  function qaSides(list) {
+    var voteB = 0, voteA = 0, i, p, la, lb;
+    for (i = 0; i < list.length; i++) {
+      p = list[i] || {};
+      if (p.a === undefined || p.b === undefined) continue;
+      la = U.norm(p.a).length; lb = U.norm(p.b).length;
+      if (lb >= la + 3) voteB += 1;          /* b가 더 길다 = b가 설명(문제) */
+      else if (la >= lb + 3) voteA += 1;     /* a가 더 길다 = a가 설명(문제) */
+    }
+    return voteB > voteA;                    /* true면 이 단원은 왼쪽에 b */
+  }
+
   function match(unit, opts) {
-    /* 단원 짝 — 같은 왼쪽(개념어)이 두 번 나오면 짝이 꼬이므로 먼저 지운다 */
+    /* 단원 짝 — 같은 문제나 같은 답이 두 번 나오면 어느 카드가 짝인지 모호해지므로 먼저 지운다 */
     var src = (unit && unit.pairs) || [], seen = {}, pool = [];
+    var swap = qaSides(src);
     for (var i = 0; i < src.length; i++) {
       var p = src[i] || {};
-      var k = U.norm(p.a);
-      if (!k || seen[k]) continue;
       if (p.a === undefined || p.b === undefined) continue;
-      seen[k] = 1;
-      pool.push({ a: String(p.a), b: String(p.b) });
+      var q = swap ? String(p.b) : String(p.a), k = swap ? String(p.a) : String(p.b);
+      var kq = U.norm(q), kk = U.norm(k);
+      if (!kq || !kk || seen[kq] || seen[kk]) continue;
+      seen[kq] = 1; seen[kk] = 1;
+      pool.push({ q: q, k: k });             /* q = 문제(왼쪽) · k = 답(오른쪽) */
     }
     if (!pool.length) return null;
     var per = Math.min(MATCH_PER_BOARD, pool.length);
-    pool = roundPick(pool, pool.length, function (p) { return U.norm(p.a); }, prevKeys(opts));
-    var pairDeck = makeDeck(pool.map(function (p, i) { return i; }), function (i) { return U.norm(pool[i].a); });
+    pool = roundPick(pool, pool.length, function (p) { return U.norm(p.k); }, prevKeys(opts));
+    var pairDeck = makeDeck(pool.map(function (p, i) { return i; }), function (i) { return U.norm(pool[i].k); });
     var state = {
       pool: pool, perBoard: per, limit: limitOf(opts, MATCH_LIMIT),
       startedAt: Date.now(), finishedAt: 0, done: false, finishReason: '',
@@ -295,9 +317,10 @@ window.KorGames = (function () {
     };
     function elapsed() { return Math.max(0, ((state.finishedAt || Date.now()) - state.startedAt) / 1000); }
     function remaining() { return Math.max(0, state.limit - elapsed()); }
+    /* 왼쪽(side 'a') = 문제, 오른쪽(side 'b') = 답 — 2026-12-06 사용자 지시 */
     function item(side, pid) {
       var p = pool[pid];
-      return { pid: pid, side: side, text: side === 'a' ? p.a : p.b, matched: false };
+      return { pid: pid, side: side, text: side === 'a' ? p.q : p.k, matched: false };
     }
     /* 한 판에 올릴 쌍 — 덱에서 앞에서부터 꺼낸다(한 바퀴를 다 쓴 뒤에야 다시 섞인다).
        단원 쌍이 6개보다 적으면 있는 만큼만 올린다(per = min(6, pool.length)).
@@ -337,7 +360,7 @@ window.KorGames = (function () {
       var chars = 0;
       for (j = 0; j < leftPids.length; j++) {
         var pp = pool[leftPids[j]] || {};
-        chars += String(pp.a || '').length + String(pp.b || '').length;
+        chars += String(pp.q || '').length + String(pp.k || '').length;
       }
       state.boardChars = chars;
       state.boardExtra = Math.ceil(chars / Math.max(1, MATCH_READ));

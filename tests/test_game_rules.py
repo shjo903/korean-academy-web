@@ -158,6 +158,77 @@ T('2b-5 읽기 기준(자/초)을 선생님 설정에서 바꿀 수 있다', (fu
   return l2 > l3 && G.gameSettingRows.filter(function (r) { return r.k === 'matchRead'; }).length === 1;
 })(), '자/초 설정');
 
+/* ---------- 2c. 좌 = 문제 · 우 = 답 (2026-12-06 사용자 지시) ----------
+   "문제에 해당하는 부분이 왼쪽, 답에 해당하는 부분이 오른쪽으로"
+   → 왼쪽 열에는 설명·정의(문제), 오른쪽 열에는 핵심 개념어·단어(답)만 놓인다. */
+function sideHas(g, side, txt) {
+  var arr = side === 'a' ? g.left : g.right;
+  for (var i = 0; i < arr.length; i++) if (arr[i] && U.norm(arr[i].text) === U.norm(txt)) return true;
+  return false;
+}
+T('2c-1 왼쪽=문제(설명·정의)·오른쪽=답(개념어) — 캡처 그대로', (function () {
+  var g = G.match({ id: 'qa-sides', pairs: [
+    { a: '배경지식', b: '이미 알고 있는 지식' },
+    { a: '능동적 독자', b: '스스로 점검하고 보완하는 독자' },
+    { a: '예측', b: '제목을 보고 미리 짐작함' },
+    { a: '조정', b: '상황에 맞게 방법을 바꿈' },
+    { a: '독서 상황', b: '형태·시간·관심사' },
+    { a: '점검', b: '잘되고 있는지 살펴봄' }] });
+  return sideHas(g, 'a', '이미 알고 있는 지식') && sideHas(g, 'b', '배경지식') &&
+    sideHas(g, 'a', '스스로 점검하고 보완하는 독자') && sideHas(g, 'b', '능동적 독자') &&
+    sideHas(g, 'a', '제목을 보고 미리 짐작함') && sideHas(g, 'b', '예측') &&
+    sideHas(g, 'a', '상황에 맞게 방법을 바꿈') && sideHas(g, 'b', '조정');
+})(), '캡처 4쌍');
+T('2c-2 실제 국어 단원도 왼쪽=설명·오른쪽=개념어', (function () {
+  var src = UNITS['ele-vocab'].pairs.slice(0, 4);       /* 관찰 ↔ 자세히 살펴보는 일 … */
+  var g = G.match({ id: 'qa-vocab', pairs: src });
+  return sideHas(g, 'a', src[0].b) && sideHas(g, 'b', src[0].a) && !sideHas(g, 'a', src[0].a);
+})(), 'ele-vocab');
+T('2c-3 국어 단원은 모두 왼쪽=뜻(설명)·오른쪽=개념어', (function () {
+  var bad = [], id, i;
+  for (id in UNITS) {
+    var uu = UNITS[id], g = G.match(uu);
+    if (!g) continue;
+    var bs = {};
+    (uu.pairs || []).forEach(function (p) { if (p && p.a !== undefined && p.b !== undefined) bs[U.norm(p.b)] = 1; });
+    for (i = 0; i < g.state.pool.length; i++) {
+      if (!bs[U.norm(g.state.pool[i].q)]) bad.push(id + ':' + g.state.pool[i].q);
+    }
+  }
+  return bad.length === 0;
+})(), '전 단원');
+T('2c-3b 한 단원 안에서 좌·우 역할이 섞이지 않는다', (function () {
+  var bad = [], id;
+  for (id in UNITS) {
+    var uu = UNITS[id], g = G.match(uu);
+    if (!g) continue;
+    var as = {}, bs = {}, na = 0, nb = 0, i;
+    (uu.pairs || []).forEach(function (p) {
+      if (p && p.a !== undefined && p.b !== undefined) { as[U.norm(p.a)] = 1; bs[U.norm(p.b)] = 1; }
+    });
+    for (i = 0; i < g.state.pool.length; i++) {
+      var q = U.norm(g.state.pool[i].q);
+      if (as[q] && !bs[q]) na += 1;
+      else if (bs[q] && !as[q]) nb += 1;
+    }
+    if (na && nb) bad.push(id + ':' + na + '/' + nb);
+  }
+  return bad.length === 0;
+})(), '전 단원');
+T('2c-4 같은 답이 두 번 나오면 한 쌍만 남긴다(어느 카드가 짝인지 모호해지지 않게)', (function () {
+  var g = G.match({ id: 'qa-dup', pairs: [
+    { a: '광합성 결과', b: '포도당 + 산소' },
+    { a: '호흡 재료', b: '포도당 + 산소' },
+    { a: '증산', b: '기공에서 물이 빠져나감' },
+    { a: '아이오딘 용액', b: '녹말 검출' }] });
+  var seen = {}, dup = 0;
+  for (var i = 0; i < g.state.pool.length; i++) {
+    if (seen[U.norm(g.state.pool[i].q)]) dup += 1;
+    seen[U.norm(g.state.pool[i].q)] = 1;
+  }
+  return g.state.pool.length === 3 && dup === 0;
+})(), '중복 답');
+
 /* ---------- 3. 📜 연표/순서 — 한 판 5개 · 매 판 5초 미리보기 뒤 섞기 ---------- */
 /* 국어 단원에 아직 연표 자료가 없어, 자료가 들어올 때의 규칙을 가짜 단원으로 검사한다 */
 var fake = { id: 'fake-tl', timeline: [

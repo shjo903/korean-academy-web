@@ -3082,7 +3082,7 @@
       (st.boardExtra ? ' · 📖 ' + st.boardChars + '자 +' + st.boardExtra + '초' : '') + '</span></div>' +
       '<div class="mz-board" id="mzBoard"><svg class="mz-lines" aria-hidden="true"></svg>' +
       '<div class="mz-col">' + col('a') + '</div><div class="mz-col">' + col('b') + '</div></div>' +
-      '<p class="mz-hint">왼쪽 → 오른쪽 차례로 눌러 선을 이어요 · 틀리면 −' + (window.KorGames.MATCH ? window.KorGames.MATCH.penalty : 50) + '</p>';
+      '<p class="mz-hint">왼쪽 문제 → 오른쪽 답을 차례로 눌러 선을 이어요 · 틀리면 −' + (window.KorGames.MATCH ? window.KorGames.MATCH.penalty : 50) + '</p>';
     if (!matchLock) {
       body.querySelectorAll('[data-mm]').forEach(function (n) {
         n.addEventListener('click', function () { pickMatch(n.getAttribute('data-mm'), Number(n.getAttribute('data-mi'))); });
