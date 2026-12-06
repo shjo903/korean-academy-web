@@ -30,8 +30,9 @@ def J(js):
 E = ctx.eval
 
 ok("1 KorReview 로드", E("typeof window.KorReview") == "object")
-ok("2 망각곡선 간격", J("window.KorReview.INTERVALS") == [1, 3, 7, 14, 30])
-ok("3 시작 복습 상한 20", J("window.KorReview.LIMIT") == 20)
+ok("2 망각곡선 간격 — 1·3·7·14(30일 없음)", J("window.KorReview.INTERVALS") == [1, 3, 7, 14])
+ok("3 시작 복습 개수 제한 없음(0 = 무제한)", J("window.KorReview.LIMIT") == 0)
+ok("3b 누적오답에서 틀리면 +7일", J("window.KorReview.WRONG_GAP") == 7)
 
 # ---- 학기 코드 ----
 terms = J("""(function(){
@@ -75,7 +76,7 @@ r = J("""(function(){
   var due = R.due(st, {studentStage:'중2-1', keepPrev:false, now:new Date(Date.now()+2*86400000).toISOString()});
   return { n: due.length, allMc: due.every(function(x){return x.kind==='mc';}) };
 })()""")
-ok("18 시작 복습 최대 20문항", r["n"] == 20, r)
+ok("18 시작 복습은 제한 없이 전부(30문항)", r["n"] == 30, r)
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
@@ -88,7 +89,7 @@ r = J("""(function(){
   }
   return { steps: steps, wrongs: st.items['u|mc|i'].wrongs, asks: st.items['u|mc|i'].asks };
 })()""")
-ok("19 5번 연속 통과하면 완료", r["steps"][-1]["status"] == "cleared", r)
+ok("19 네 번 통과하면 완료(1·3·7·14)", r["steps"][-1]["status"] == "cleared", r)
 ok("20 맞힌 횟수 기록", r["asks"] == 6, r)
 
 r = J("""(function(){
@@ -102,6 +103,31 @@ r = J("""(function(){
 })()""")
 ok("21 마무리 테스트는 일정을 미루지 않음", r["dueSame"] is True and r["step"] == 0, r)
 ok("22 마무리 테스트 오답도 기록", r["wrongs"] == 2 and r["status"] == "queued", r)
+
+# 2026-12-07 #34370 — 시작 누적오답에서 틀리면 그다음 주(+7일)에 한 번 더(통과로 치지 않음)
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty(), day = 86400000;
+  R.observe(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:false});
+  /* 1회·2회 통과한 상태에서 시작 복습 중 틀림 */
+  R.answer(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:true}, {advance:true, review:true});
+  R.answer(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:true}, {advance:true, review:true});
+  var before = st.items['u|mc|i'].step;
+  R.answer(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:false}, {advance:true, review:true});
+  var it = st.items['u|mc|i'];
+  return { before: before, step: it.step, status: it.status,
+           gap: Math.round((Date.parse(it.dueAt) - Date.now()) / day), wrongs: it.wrongs };
+})()""")
+ok("22b 시작 복습에서 틀리면 통과로 치지 않음", r["before"] == 2 and r["step"] == 2, r)
+ok("22c 그다음 주(+7일)에 한 번 더", r["gap"] == 7 and r["status"] == "queued", r)
+
+# 학습 중 새로 틀린 문항은 그대로 다음 날(D+1)부터
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty(), day = 86400000;
+  R.observe(st, {unitId:'u', itemId:'n', kind:'mc', term:'중2-1', ok:false});
+  var it = st.items['u|mc|n'];
+  return { gap: Math.round((Date.parse(it.dueAt) - Date.now()) / day), step: it.step };
+})()""")
+ok("22d 새 오답의 첫 복습은 1일 뒤", r["gap"] == 1 and r["step"] == 0, r)
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();

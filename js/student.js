@@ -765,7 +765,7 @@
   /* 지금 복습할 문항을 실제 문항 내용과 함께 — 없는 문항은 건너뛴다 */
   function rvDueItems(ctx) {
     if (!RV || !reviewState) return [];
-    var list = RV.due(reviewState, { studentStage: ctx ? ctx.stage : '', keepPrev: !!(ctx && ctx.keepPrev), limit: RV.LIMIT });
+    var list = RV.due(reviewState, { studentStage: ctx ? ctx.stage : '', keepPrev: !!(ctx && ctx.keepPrev) });
     var out = [];
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
@@ -786,7 +786,8 @@
     if (!RV || !it) return;
     if (!reviewState) reviewState = RV.empty();
     RV.answer(reviewState, { unitId: it.unitId, itemId: it.itemId, kind: it.kind, term: it.term,
-                             title: it.unitTitle, ok: !!ok }, { advance: advance !== false });
+                             title: it.unitTitle, ok: !!ok },
+              { advance: advance !== false, review: advance !== false });
     rvSaveNow();
   }
   /* 채점 한 건을 누적오답 큐에 반영 — 처음부터 맞힌 문항은 올리지 않고, 큐에 있던 문항은 다음 복습일을 미룬다 */
@@ -836,18 +837,50 @@
   /* 마칠 때 — 오늘 틀린 문항을 한 번 더 확인한 뒤 결과 화면 */
   function startFinalTest() {
     finalTestDone = true;
-    var items = wrongToday.slice(0, RV ? RV.LIMIT : 20);
-    if (!RV || !items.length) { finish(); return; }
-    finalTesting = true;
-    var s = sessionStudent() || {};
-    RV.openSession({
-      title: '🎯 마무리 오답 테스트',
-      subtitle: (s.name || '') + ' · 오늘 틀린 ' + items.length + '문항 · 한 번 더 확인',
-      brand: '국어끝판왕', mode: 'final', items: items,
-      onAnswer: function (it, ok) { rvAnswer(it, ok, false); },
-      onDone: function (res) { finalTesting = false; finalTest = res; finish(); },
-      onSkip: function (res) { finalTesting = false; finalTest = res; finish(); }
-    });
+    if (!RV || !wrongToday.length) { finish(); return; }
+    /* 2026-12-07 원장님 지시(#34370) — 마무리 오답 테스트는
+       · 오늘 틀린 문항을 개수 제한 없이 전부
+       · 틀린 문항은 원래 문제로(queue 뒤에 다시 붙여) **다 맞을 때까지** 반복 (국어·과사역은 쌍둥이 문제가 없다)
+       · 학습 중 틀린 기록은 그대로 두고, 여기서의 재확인은 일정을 바꾸지 않는다 */
+    var round = 1;
+    var total = { correct: 0, total: 0, rounds: 0 };
+    var s0 = sessionStudent() || {};
+    var name0 = s0.name || '';
+
+    function afterRound(res) {
+      finalTesting = false;
+      if (res && !res.empty) {
+        total.correct += res.correct || 0;
+        total.total += res.total || 0;
+        total.rounds += 1;
+      }
+      if (again.length) {
+        round += 1;
+        var next = again;
+        again = [];
+        runRound(next);
+        return;
+      }
+      finalTest = { correct: total.correct, total: total.total, rounds: total.rounds,
+                    skipped: !!(res && res.skipped) };
+      finish();
+    }
+
+    var again = [];
+
+    function runRound(items) {
+      finalTesting = true;
+      RV.openSession({
+        title: '🎯 마무리 오답 테스트' + (round > 1 ? ' · ' + round + '차' : ''),
+        subtitle: name0 + ' · ' + items.length + '문항' + (round > 1 ? ' · 틀린 문항 다시' : ' · 한 번 더 확인'),
+        brand: '국어끝판왕', mode: 'final', items: items,
+        onAnswer: function (it, ok) { rvAnswer(it, ok, false); if (!ok) again.push(it); },
+        onDone: afterRound,
+        onSkip: afterRound
+      });
+    }
+
+    runRound(wrongToday.slice());
   }
 
   /* =====================================================================

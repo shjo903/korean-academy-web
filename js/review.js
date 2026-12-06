@@ -1,8 +1,9 @@
 /* 국어끝판왕 🔁 누적오답 — 수업 시작 복습 · 마칠 때 마무리 오답 테스트 · 이전 학기 오답 자동 보관
    (2026-12-07 사용자 지시 #33624 · #33660 1번 확정 · #34055 학기별 보관)
 
-   ┌ 수업 시작 누적오답 ─ 하루 한 번, 그날 처음 단원을 열 때 망각곡선(1·3·7·14·30일) 복습 예정 문항을
-   │                      최대 20개 먼저 풀고 오늘 학습으로 들어간다. 대상이 없으면 바로 학습.
+   ┌ 수업 시작 누적오답 ─ 하루 한 번, 그날 처음 단원을 열 때 망각곡선(1·3·7·14일) 복습 예정 문항을
+   │                      **개수 제한 없이 전부** 먼저 풀고 오늘 학습으로 들어간다. 대상이 없으면 바로 학습.
+   │                      (2026-12-07 원장님 지시 #34370 — 30일 단계 없이 최소 네 번, 20개 상한 없음)
    ├ 마칠 때 마무리 오답 테스트 ─ 오늘 이 단원에서 한 번이라도 틀린 문항을 한 번 더 확인한 뒤 결과 화면.
    └ 이전 학기 오답 자동 보관 ─ 오답마다 그 교재의 학기(중1-1 · 중2-2 · 고1-1 …)를 함께 저장하고,
                                 학생의 현재 학기보다 이전 학기 오답은 기록은 남긴 채 시작 복습에서 뺀다.
@@ -11,9 +12,11 @@
 window.KorReview = (function () {
   'use strict';
   var V = 1;
-  var INTERVALS = [1, 3, 7, 14, 30];          /* 망각곡선 복습 간격(일) — 1회 통과 다음날, 그 뒤 3·7·14·30일 */
+  /* 2026-12-07 #34370 — 1·3·7·14일 최소 네 번(30일 없음), 개수 제한 없음 */
+  var INTERVALS = [1, 3, 7, 14];              /* 망각곡선 복습 간격(일) — 1회 통과 다음날, 그 뒤 3·7·14일 */
+  var WRONG_GAP = 7;                           /* 누적오답에서 틀리면 그다음 주(+7일)에 한 번 더 */
   var DAY = 86400000;
-  var LIMIT = 20;                              /* 시작 복습 한 번에 최대 20문항 */
+  var LIMIT = 0;                               /* 0 = 제한 없음 — 오늘 복습 예정 문항 전부 */
   var KINDS = { blank: '빈칸', ox: 'OX', mc: '5지선다', essay: '서술형' };
   var KORDS = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ', 4: 'Ⅳ', 5: 'Ⅴ', 6: 'Ⅵ', 7: 'Ⅶ', 8: 'Ⅷ', 9: 'Ⅸ', 10: 'Ⅹ' };
 
@@ -113,7 +116,8 @@ window.KorReview = (function () {
       if (advance) {
         it.step = (it.step || 0) + 1;
         if (it.step >= INTERVALS.length) {
-          it.step = INTERVALS.length - 1;
+          /* 1·3·7·14 네 번을 통과하면 클리어 — 30일 단계는 없다 */
+          it.step = INTERVALS.length;
           it.status = 'cleared';
           it.dueAt = null;
         } else {
@@ -124,10 +128,19 @@ window.KorReview = (function () {
         it.status = 'queued';
       }
     } else {
-      it.step = 0;
       it.wrongs = (it.wrongs || 0) + 1;
       it.status = 'queued';
-      it.dueAt = iso(now + INTERVALS[0] * DAY);
+      if (!advance) {
+        /* 마무리 오답 테스트의 재확인 — 일정은 그대로 두고 기록만 (이 자리에서 다시 풀어 다 맞힌다) */
+      } else if (opts.review) {
+        /* 2026-12-07 #34370 — 누적오답(시작 복습)에서 틀리면 그 회차는 통과로 치지 않고
+           그다음 주(+7일)에 한 번 더 낸다. step 은 그대로라 네 번을 채우려면 한 회차가 더 필요하다. */
+        it.dueAt = iso(now + WRONG_GAP * DAY);
+      } else {
+        /* 학습 중 새로 틀린 문항 — 다음 날(1일)부터 복습 */
+        it.step = 0;
+        it.dueAt = iso(now + INTERVALS[0] * DAY);
+      }
     }
     state.updatedAt = iso(now);
     return state;
@@ -141,7 +154,7 @@ window.KorReview = (function () {
     var nowMs = opts.now ? Date.parse(opts.now) : Date.now();
     var studentStage = String(opts.studentStage || '');
     var keepPrev = !!opts.keepPrev;
-    var limit = opts.limit === undefined ? LIMIT : Number(opts.limit) || LIMIT;
+    var limit = opts.limit === undefined ? LIMIT : Math.max(0, Number(opts.limit) || 0);
     var out = [];
     Object.keys(state.items).forEach(function (k) {
       var it = state.items[k];
@@ -159,7 +172,7 @@ window.KorReview = (function () {
       if (da !== db) return da - db;
       return String(a.itemId).localeCompare(String(b.itemId));
     });
-    return out.slice(0, limit);
+    return limit > 0 ? out.slice(0, limit) : out;
   }
   function archived(state, opts) {
     state = norm(state);
@@ -593,7 +606,7 @@ window.KorReview = (function () {
   }
 
   return {
-    V: V, INTERVALS: INTERVALS, LIMIT: LIMIT, KINDS: KINDS, KORDS: KORDS,
+    V: V, INTERVALS: INTERVALS, WRONG_GAP: WRONG_GAP, LIMIT: LIMIT, KINDS: KINDS, KORDS: KORDS,
     empty: empty, norm: norm, key: key, parseKey: parseKey,
     observe: observe, answer: answer, due: due, archived: archived, byTerm: byTerm, summary: summary,
     seedFromAttempts: seedFromAttempts, kindOf: kindOf, itemOf: itemOf, itemName: itemName,
