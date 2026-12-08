@@ -261,6 +261,7 @@ window.KorStore = (function(){
         if (!pfSubject) return res;
         return otherSettingsGet().then(function(cur){
           if (cur && typeof cur !== 'object') cur = null;
+          if (cur && cur.ok === false) cur = null;      /* 토큰 오류 응답은 없는 것으로 본다 */
           var prev = cur ? String(cur.subject || '') : '';
           var merged = mergeSubject(prev, pfSubject);
           if (cur && merged === prev) return res;
