@@ -5551,7 +5551,8 @@
     h.push('<div class="psheet-head"><div class="psheet-brand">국어끝판왕</div>' +
       '<h1>' + esc((u.no ? u.no + ' ' : '') + u.title) + '</h1>' +
       '<p>' + esc([u.grade, u.publisher].filter(Boolean).join(' · ')) +
-      ' · ' + printDate() + ' · 이름 <span class="pline"></span></p></div>');
+      ' · ' + printDate() + '</p>' +
+      '<p class="pname">이름 <span class="pline"></span></p></div>');
     var cons = u.concepts || [];
     if (cons.length){
       h.push('<div class="psec"><h2>① 개념 정리</h2>');
