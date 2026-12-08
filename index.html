@@ -13,8 +13,8 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="preload" as="image" href="assets/mascot-coka-cut.png">
-<link rel="stylesheet" href="assets/base.css?v=20261207k8">
-<link rel="stylesheet" href="assets/student.css?v=20261207k8">
+<link rel="stylesheet" href="assets/base.css?v=20261209k1">
+<link rel="stylesheet" href="assets/student.css?v=20261209k1">
 </head>
 <body>
 <div class="shell">
@@ -56,6 +56,31 @@
 
       <div class="err" id="loginErr" hidden></div>
       <button class="btn primary lg block" id="loginBtn" style="margin-top:14px" disabled>국어 시작하기</button>
+
+      <!-- 처음 온 학생 체험 입장 (2026-12-08 원장님 지시 — 수학·과사역과 같은 규칙)
+           전화번호 칸 위에 학교 이름 한 칸만('부흥중'·'해운대초'). 학년·학기는 체험에서 연 교재로
+           선생님 화면 [등록]이 자동으로 잡는다. 번호는 한 칸에서 ① 학생 → ② 엄마 순서로 받는다.
+           이미 수학·영어 등 다른 과목에서 체험한 학생이 같은 이름·번호로 들어오면 그 학생 기록에
+           '국어' 과목만 더해져 선생님 화면 [등록]에 '수학, 국어'로 보인다. -->
+      <div class="trialbox" id="trialBox">
+        <div class="trial-h"><b>처음 오셨나요?</b><span>이름·학교를 쓰고, 번호를 차례로 입력하세요</span></div>
+        <div class="trial-school">
+          <input class="input ts-name" id="tsName" type="text" maxlength="20" autocomplete="off"
+                 autocapitalize="off" spellcheck="false" placeholder="학교 (예: 부흥중)" aria-label="학교 이름">
+        </div>
+        <div class="tp-done" id="tpDone" hidden>
+          <span class="tp-tag">학생 <b id="tpDoneNum">010-0000-0000</b></span>
+          <button class="tp-edit" id="tpEdit" type="button" title="학생 번호를 다시 입력합니다">수정</button>
+        </div>
+        <div class="trial-ph">
+          <span class="tp-step" id="tpStep">① 학생</span>
+          <span class="tp-fix">010</span>
+          <span class="tp-dash">-</span>
+          <input class="input tp8" id="tpNum" inputmode="numeric" maxlength="8" autocomplete="off"
+                 placeholder="본인 번호 뒤 8자리" aria-label="휴대폰 번호 뒤 8자리">
+        </div>
+        <button class="btn block" id="trialGo" type="button" disabled>체험으로 들어가기</button>
+      </div>
 
       <div class="staff-entry">
         <button class="linkbtn" id="staffToggle" type="button">원장님·선생님 계정으로 열기(미리보기) →</button>
@@ -318,19 +343,19 @@
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
 <script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
 <script src="config.js"></script>
-<script src="data/subjects.js?v=20261207k8"></script>
-<script src="data/content_kor.js?v=20261207k8"></script>
+<script src="data/subjects.js?v=20261209k1"></script>
+<script src="data/content_kor.js?v=20261209k1"></script>
 <script src="data/encyclopedia.js"></script>
-<script src="data/glossary.js?v=20261207k8"></script>
-<script src="data/videos.js?v=20261207k8"></script>
-<script src="js/util.js?v=20261207k8"></script>
-<script src="js/store.js?v=20261207k8"></script>
-<script src="js/kokacards.js?v=20261207k8"></script>
-<script src="js/lesson.js?v=20261207k8"></script>
-<script src="js/tts.js?v=20261207k8"></script>
-<script src="js/games.js?v=20261207k8"></script>
-<script src="js/review.js?v=20261207k8"></script>
-<script src="js/student.js?v=20261207k8"></script>
-<script src="js/pad-bridge.js?v=20261207k8"></script>
+<script src="data/glossary.js?v=20261209k1"></script>
+<script src="data/videos.js?v=20261209k1"></script>
+<script src="js/util.js?v=20261209k1"></script>
+<script src="js/store.js?v=20261209k1"></script>
+<script src="js/kokacards.js?v=20261209k1"></script>
+<script src="js/lesson.js?v=20261209k1"></script>
+<script src="js/tts.js?v=20261209k1"></script>
+<script src="js/games.js?v=20261209k1"></script>
+<script src="js/review.js?v=20261209k1"></script>
+<script src="js/student.js?v=20261209k1"></script>
+<script src="js/pad-bridge.js?v=20261209k1"></script>
 </body>
 </html>

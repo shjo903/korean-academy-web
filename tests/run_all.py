@@ -10,7 +10,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
-SUITES = ["test_static.py", "test_content.py", "test_bisang.py", "test_engine.py", "test_games.py", "test_game_rules.py", "test_pad_hub.py", "test_video.py", "test_ui_mobile.py", "test_ui_allunits.py", "test_zigzag.py", "test_review.py", "test_review_ui.py", "test_category.py"]
+SUITES = ["test_static.py", "test_content.py", "test_bisang.py", "test_engine.py", "test_games.py", "test_game_rules.py", "test_pad_hub.py", "test_video.py", "test_ui_mobile.py", "test_ui_allunits.py", "test_zigzag.py", "test_review.py", "test_review_ui.py", "test_category.py", "test_trial_print.py"]
 LIB = "/workspace/work/academy-nav-check/libs-extra:/workspace/work/tamsa-mobile-check/libs"
 
 

@@ -235,3 +235,80 @@
 
 /* 코카 간식 행맨 보기 칩 — 어느 폭에서나 5×2로 크게 (2026-12-03 z11) */
 .hang-chips{grid-template-columns:repeat(5,minmax(0,1fr))}
+
+/* ============================================================
+   🧪 처음 온 학생 체험 입장 (2026-12-09 — 수학·과사역과 같은 규칙)
+   전화번호 칸 위에 학교 한 칸, 번호는 ① 학생 → ② 엄마 순서로 한 칸에서.
+   ============================================================ */
+.trialbox{margin-top:16px;padding:12px 12px 13px;border:1px dashed var(--line);border-radius:14px;background:var(--acc-tint,#F7FBFE)}
+.trial-h{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-bottom:9px}
+.trial-h b{font-size:12.5px;color:var(--acc-deep)}
+.trial-h span{font-size:11px;color:var(--muted)}
+.trial-school{display:flex;align-items:center;margin-bottom:7px}
+.trial-school .ts-name{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:800;padding:9px 6px;letter-spacing:.3px}
+.trial-school .ts-name::placeholder{color:var(--muted);letter-spacing:0;font-weight:600;font-size:13px;opacity:.72}
+.trial-ph{display:flex;align-items:center;gap:5px}
+.trial-ph .tp-step{flex:none;font-size:11.5px;font-weight:800;color:var(--acc-deep);background:var(--acc-soft);
+  border:1px solid var(--line);border-radius:8px;padding:3px 7px;white-space:nowrap}
+.trial-ph .tp-step.mom{color:#9A5B12;background:#FDF1DE;border-color:#EDD7B4}
+.trial-ph .tp-fix{font-size:16px;font-weight:800;color:var(--ink);letter-spacing:.5px}
+.trial-ph .tp-dash{color:var(--muted);font-weight:800}
+.trial-ph .tp8{flex:1;min-width:0;text-align:center;font-size:16px;font-weight:800;letter-spacing:2px;padding:8px 6px}
+.trial-ph .tp8::placeholder{color:var(--muted);letter-spacing:0;font-weight:600;font-size:13px;opacity:.72}
+.tp-done{display:flex;align-items:center;gap:6px;margin:0 0 7px}
+.tp-done[hidden]{display:none}
+.tp-done .tp-tag{font-size:12px;font-weight:700;color:#1E6A4B;background:#E6F6EE;border:1px solid #BFE5D2;border-radius:8px;padding:3px 8px}
+.tp-done .tp-tag b{font-weight:800;letter-spacing:.3px}
+.tp-done .tp-edit{font-size:11.5px;font-weight:700;color:var(--ink2);background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px;cursor:pointer}
+.trialbox .btn.block{margin-top:9px}
+@media (max-width:360px){.trial-ph .tp-step{font-size:11px;padding:2px 5px}.trial-school .ts-name{font-size:14px}}
+
+/* ============================================================
+   🖨 단원 연습장 인쇄 (2026-12-09)
+   화면에서는 흰 종이 오버레이, 인쇄에서는 이 시트만 남긴다.
+   ============================================================ */
+.printsheet{position:fixed;inset:0;z-index:9990;background:#fff;color:#1F2D27;
+  overflow:auto;padding:0 0 60px;-webkit-overflow-scrolling:touch}
+.printbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:10px 14px;background:#F4F8F5;border-bottom:1px solid var(--line)}
+.printbar span{font-size:11.5px;color:var(--muted)}
+.printsheet .psheet-head{padding:18px 20px 10px;border-bottom:2px solid #1F2D27;margin:0 18px}
+.printsheet .psheet-brand{font-size:12px;font-weight:900;letter-spacing:.5px;color:var(--acc-deep)}
+.printsheet .psheet-head h1{font-size:20px;margin:4px 0 6px;letter-spacing:-.4px}
+.printsheet .psheet-head p{font-size:11.5px;color:#4B5B53;margin:0}
+.printsheet .pline{display:inline-block;min-width:120px;border-bottom:1px solid #94A3B8}
+.printsheet .psec{padding:12px 20px 4px;margin:0 18px}
+.printsheet .psec h2{font-size:14px;font-weight:900;margin:10px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.printsheet .psec h3{font-size:13px;margin:10px 0 3px;color:#204034}
+.printsheet .pbody{font-size:12px;line-height:1.75}
+.printsheet .pbody b{background:linear-gradient(transparent 60%,#EAF4EE 60%);padding:0 1px}
+.printsheet .pnote{font-size:11px;color:#5B6B63;margin:-2px 0 6px}
+.printsheet .pqs{margin:0 0 6px;padding-left:22px;font-size:12px;line-height:1.9}
+.printsheet .pqs>li{margin-bottom:9px}
+.printsheet .pch{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:3px;font-size:11.5px;color:#3A4A42}
+.printsheet .pcond{font-size:11px;color:#5B6B63;margin-top:2px}
+.printsheet .pwrite{margin-top:5px;height:52px;border-bottom:1px solid #C6D2CB;
+  background:repeating-linear-gradient(to bottom,transparent 0 25px,#E9EFEA 25px 26px)}
+.printsheet .pox{list-style:none;margin:0;padding:0;font-size:12px;line-height:1.9}
+.printsheet .pox>li{margin-bottom:6px;display:flex;gap:8px;align-items:flex-start}
+.printsheet .pmark{flex:0 0 40px;font-size:10.5px;font-weight:800;color:#8A6A2E;border:1px solid #E4D6B4;
+  border-radius:6px;padding:0 4px;text-align:center;line-height:18px}
+.printsheet .pgap{display:inline-block;min-width:74px;border-bottom:1px solid #64766C;margin:0 2px;height:1em}
+.printsheet .pans{padding:14px 20px 0;margin:0 18px}
+.printsheet .pans h2{font-size:14px;font-weight:900;margin:0 0 6px;padding-bottom:4px;border-bottom:2px solid #1F2D27}
+.printsheet .pans h3{font-size:12px;margin:10px 0 3px;color:#204034}
+.printsheet .pkey{margin:0;padding-left:22px;font-size:11.5px;line-height:1.75;color:#3A4A42}
+
+@media print{
+  /* 화면의 나머지는 모두 숨기고 인쇄 시트만 남긴다 */
+  body.cp-print > *{display:none !important}
+  body.cp-print > #printSheet{display:block !important}
+  html,body{background:#fff !important}
+  .printsheet{position:static !important;overflow:visible !important;padding:0 !important;z-index:auto}
+  .printsheet .noprint,.printbar{display:none !important}
+  .printsheet .psheet-head{margin:0 0 6px;padding:0 0 8px}
+  .printsheet .psec,.printsheet .pans{margin:0;padding:8px 0 0}
+  .printsheet .pans{break-before:page}
+  .printsheet .pqs>li,.printsheet .pox>li,.printsheet .pbody{break-inside:avoid}
+  @page{size:A4;margin:14mm}
+}

@@ -109,7 +109,7 @@
   var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1207-k7';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1209-k1';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -590,11 +590,15 @@
         '<span class="chip">' + itemCount(u) + '문항</span>' + doneChip + '</div></div>' +
         '<div class="go"><button class="btn primary sm" data-open="' + esc(id) + '">' + goLabel + '</button>' +
         '<button class="btn sm" data-game="' + esc(id) + '" style="margin-left:6px" title="게임으로 복습">' +
-        (locked && !doneP ? '🔒' : '🎮') + '</button></div>' +
+        (locked && !doneP ? '🔒' : '🎮') + '</button>' +
+        '<button class="btn sm" data-print="' + esc(id) + '" style="margin-left:6px" title="이 단원 연습장 인쇄">🖨</button></div>' +
         '</div>';
     }).join('');
     n.querySelectorAll('[data-open]').forEach(function (b) {
       b.addEventListener('click', function () { openUnit(b.getAttribute('data-open')); });
+    });
+    n.querySelectorAll('[data-print]').forEach(function (b) {
+      b.addEventListener('click', function () { printUnit(b.getAttribute('data-print')); });
     });
     n.querySelectorAll('[data-game]').forEach(function (b) {
       b.addEventListener('click', function () { openGameMenu(unitOf(b.getAttribute('data-game'))); });
@@ -5377,6 +5381,260 @@
     });
   }
 
+  /* =====================================================================
+     🧪 처음 온 학생 체험 입장 (2026-12-08 원장님 지시 — 수학·과사역과 같은 규칙)
+     로그인 화면 이름 칸에 이름을 쓰고, 전화번호 칸 위 학교 한 칸('부흥중')을 적은 뒤
+     한 칸에서 ① 학생 본인 번호 8자리 → ② 엄마(보호자) 번호 8자리를 차례로 받는다.
+     · ①을 다 채우면 칸이 비워지고 위에 '학생 010-1234-5678 [수정]' 배지가 생기며 안내가 ②로 바뀐다.
+     · 둘 다 채우면 [체험으로 들어가기]가 열린다 — 이름·학교·두 번호로 서버에 체험 학생을 만들고,
+       이미 다른 과목에서 체험한 학생이면 같은 기록에 '국어'만 더해진다.
+     · 학년·학기는 묻지 않는다(체험에서 연 교재로 선생님 화면 [등록]이 자동으로 잡는다). */
+  var tpStu = '';                /* ①에서 받은 학생 본인 번호 8자리 */
+  var tpMom = '';                /* ②에서 받은 엄마(보호자) 번호 8자리 */
+  function tsSchoolName(){
+    var el = $('tsName');
+    if (!el) return '';
+    /* '해운대초등학교'·'부흥중학교'처럼 길게 써도 '해운대초'·'부흥중'으로 줄인다 */
+    return String(el.value || '').replace(/\s+/g, '')
+      .replace(/(초등학교|중학교|고등학교)$/, function (m) { return m.charAt(0); })
+      .slice(0, 20);
+  }
+  function tsTidySchool(){
+    var el = $('tsName');
+    if (!el) return;
+    var v = tsSchoolName();
+    if (v !== el.value) el.value = v;
+  }
+  function tsReset(){ if ($('tsName')) $('tsName').value = ''; }
+  function tpStage2(){ return !!tpStu; }
+  function tpNumEl(){ return $('tpNum'); }
+  function tpNarrow(){
+    var el = tpNumEl(), w = 0;
+    try { w = Number((el && (el.clientWidth || el.offsetWidth)) || 0); } catch (e) { w = 0; }
+    if (!w) { try { w = Number(window.innerWidth || 0); } catch (e2) { w = 0; } }
+    return !!w && w < 260;
+  }
+  function tpPlaceholder(){
+    var el = tpNumEl();
+    if (!el || !el.setAttribute) return;
+    var narrow = tpNarrow();
+    el.setAttribute('placeholder', tpStage2()
+      ? (narrow ? '엄마 번호 8자리' : '엄마(보호자) 번호 뒤 8자리')
+      : (narrow ? '본인 번호 8자리' : '학생 본인 번호 뒤 8자리'));
+  }
+  function trialReady(){
+    var name = $('loginId') ? String($('loginId').value || '').trim() : '';
+    return !!name && /^\d{8}$/.test(tpStu) && /^\d{8}$/.test(tpMom);
+  }
+  function trialPaint(){
+    var done = $('tpDone'), num = $('tpDoneNum'), step = $('tpStep'), go = $('trialGo');
+    var stage2 = tpStage2();
+    if (done) done.hidden = !stage2;
+    if (num) num.textContent = stage2 ? ('010-' + tpStu.slice(0, 4) + '-' + tpStu.slice(4)) : '';
+    if (step){
+      step.textContent = stage2 ? '② 엄마' : '① 학생';
+      step.className = 'tp-step' + (stage2 ? ' mom' : '');
+    }
+    tpPlaceholder();
+    if (go) go.disabled = !trialReady();
+  }
+  function tpReset(){
+    tpStu = ''; tpMom = '';
+    var el = tpNumEl();
+    if (el) el.value = '';
+    trialPaint();
+  }
+  function trialGoBtn(busy){
+    var go = $('trialGo');
+    if (!go) return;
+    go.textContent = busy ? '확인 중…' : '체험으로 들어가기';
+    go.disabled = busy ? true : !trialReady();
+  }
+  function trialEnter(){
+    var name = $('loginId') ? String($('loginId').value || '').trim() : '';
+    if (!name){ loginError('이름을 먼저 입력하세요.'); if ($('loginId')) $('loginId').focus && $('loginId').focus(); return; }
+    var school = tsSchoolName();
+    if (!school){ loginError('학교 이름을 적어 주세요. (예: 부흥중)'); if ($('tsName')) $('tsName').focus && $('tsName').focus(); return; }
+    if (!/^\d{8}$/.test(tpStu)){ loginError('학생 본인 전화번호를 010-1234-5678 처럼 모두 입력하세요.'); return; }
+    if (!/^\d{8}$/.test(tpMom)){ loginError('엄마(보호자) 전화번호까지 모두 입력하세요.'); return; }
+    trialGoBtn(true);
+    loginError('');
+    /* 학교·과목 — 입장에 성공하면 학생 설정에 적힌다(학년·학기는 체험 교재로 자동 추론). */
+    var prof = { school: school, grade: '', subject: '국어' };
+    function afterTrial(res){
+      if (res && res.ok){
+        var who = (res.student && res.student.name) || name;
+        tpReset(); tsReset(); pins = ''; updateDots();
+        enterHome();
+        toast(who + '님, 국어 체험을 시작합니다!', 'ok');
+        return;
+      }
+      /* 서버가 '한 번 더'를 요청해도 이미 두 번호를 받았으니 같은 번호로 그대로 이어 간다 */
+      if (res && res.need_confirm){
+        Store.trialLogin(name, tpStu, true, tpMom, prof).then(afterTrial, function () {
+          trialGoBtn(false); loginError('로그인하지 못했습니다.');
+        });
+        return;
+      }
+      trialGoBtn(false);
+      loginError((res && res.message) || '체험 입장을 하지 못했습니다.');
+    }
+    Store.trialLogin(name, tpStu, true, tpMom, prof).then(afterTrial, function () {
+      trialGoBtn(false);
+      loginError('로그인하지 못했습니다.');
+    });
+  }
+  function bindTrialEntry(){
+    var el = tpNumEl(), go = $('trialGo'), edit = $('tpEdit');
+    if (!el) return;
+    el.addEventListener('input', function (){
+      var v = String(el.value || '').replace(/\D/g, '').slice(0, 8);
+      if (el.value !== v) el.value = v;
+      if (!tpStage2()){
+        if (v.length === 8){                 /* ① 학생 번호를 다 채우면 ② 엄마 번호로 넘어간다 */
+          tpStu = v; tpMom = ''; el.value = '';
+          trialPaint();
+          return;
+        }
+      } else {
+        tpMom = (v.length === 8) ? v : '';
+      }
+      trialPaint();
+    });
+    el.addEventListener('keydown', function (e){
+      if (e.key === 'Enter' && trialReady()) trialEnter();
+    });
+    if (edit) edit.addEventListener('click', function (){
+      tpReset();
+      if (el.focus) el.focus();
+    });
+    if (go) go.addEventListener('click', trialEnter);
+    /* 학교 — 한 칸. 칸을 떠날 때 '해운대초등학교' → '해운대초'로 다듬는다 */
+    var sEl = $('tsName');
+    if (sEl){
+      sEl.addEventListener('change', tsTidySchool);
+      sEl.addEventListener('blur', tsTidySchool);
+    }
+    trialPaint();
+    if (window.addEventListener) window.addEventListener('resize', trialPaint);
+    var idEl = $('loginId');
+    if (idEl) idEl.addEventListener('input', trialPaint);
+  }
+
+  /* =====================================================================
+     🖨 단원 연습장 인쇄 (2026-12-09 — 원장님 "국어·한자 전용 인쇄 버튼")
+     단원 카드의 🖨 를 누르면 그 단원의 개념 정리·빈칸·OX·5지선다·서술형을
+     A4 연습장 한 장으로 그려 window.print() 로 바로 인쇄한다.
+     · @media print 에서 화면의 다른 요소는 모두 숨기고(#printSheet 만 남긴다)
+     · 정답은 맨 뒤 새 장(break-before:page)에 모아 두어 학생용/선생님용으로 같이 쓴다
+     · 머리에 이름 쓰는 빈칸과 날짜가 있다 */
+  var PRINT_CIRC = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+  function printDate(){
+    var d = new Date();
+    return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate();
+  }
+  function printBlankText(t){
+    return String(t === null || t === undefined ? '' : t)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/@@/g, '<span class="pgap"></span>');
+  }
+  function printUnit(id){
+    var u = UNITS[id];
+    if (!u) return;
+    var old = document.getElementById('printSheet');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var h = [];
+    h.push('<div class="printbar noprint">' +
+      '<button class="btn primary sm" id="printGo" type="button">🖨 인쇄하기</button>' +
+      '<button class="btn sm" id="printClose" type="button">닫기</button>' +
+      '<span>인쇄 대화상자에서 용지를 A4·여백 기본으로 두면 그대로 나옵니다.</span></div>');
+    h.push('<div class="psheet-head"><div class="psheet-brand">국어끝판왕</div>' +
+      '<h1>' + esc((u.no ? u.no + ' ' : '') + u.title) + '</h1>' +
+      '<p>' + esc([u.grade, u.publisher].filter(Boolean).join(' · ')) +
+      ' · ' + printDate() + ' · 이름 <span class="pline"></span></p></div>');
+    var cons = u.concepts || [];
+    if (cons.length){
+      h.push('<div class="psec"><h2>① 개념 정리</h2>');
+      cons.forEach(function (c){
+        h.push('<h3>' + esc(c.h) + '</h3><div class="pbody">' + String(c.b || '') + '</div>');
+      });
+      h.push('</div>');
+    }
+    var bl = u.blanks || [];
+    if (bl.length){
+      h.push('<div class="psec"><h2>② 빈칸 넣기</h2><p class="pnote">㉠ 안에 알맞은 말을 쓰세요.</p><ol class="pqs">');
+      bl.forEach(function (b){
+        h.push('<li>' + printBlankText(b.text) + '</li>');
+      });
+      h.push('</ol></div>');
+    }
+    var ox = u.ox || [];
+    if (ox.length){
+      h.push('<div class="psec"><h2>③ OX 판단</h2><p class="pnote">맞으면 O, 틀리면 X에 표시하고, 틀린 것은 바르게 고쳐 쓰세요.</p><ul class="pox">');
+      ox.forEach(function (o){
+        h.push('<li><span class="pmark">O / X</span>' + esc(o.text) + '</li>');
+      });
+      h.push('</ul></div>');
+    }
+    var mc = u.mc || [];
+    if (mc.length){
+      h.push('<div class="psec"><h2>④ 5지선다</h2><ol class="pqs">');
+      mc.forEach(function (m){
+        h.push('<li>' + esc(m.stem) + '<div class="pch">' +
+          (m.choices || []).map(function (c, i){
+            return '<span>' + (PRINT_CIRC[i] || (i + 1) + '.') + ' ' + esc(c) + '</span>';
+          }).join('') + '</div></li>');
+      });
+      h.push('</ol></div>');
+    }
+    var es = u.essay || [];
+    if (es.length){
+      h.push('<div class="psec"><h2>⑤ 서술형</h2><ol class="pqs">');
+      es.forEach(function (e){
+        h.push('<li>' + esc(e.prompt) +
+          ((e.conditions || []).length ? '<div class="pcond">조건: ' + (e.conditions || []).map(esc).join(' / ') + '</div>' : '') +
+          '<div class="pwrite"></div></li>');
+      });
+      h.push('</ol></div>');
+    }
+    /* 정답 — 맨 뒤 새 장 */
+    h.push('<div class="pans"><h2>정답</h2>');
+    if (bl.length){
+      h.push('<h3>② 빈칸</h3><ol class="pkey">' + bl.map(function (b){ return '<li>' + esc(b.answer) + '</li>'; }).join('') + '</ol>');
+    }
+    if (ox.length){
+      h.push('<h3>③ OX</h3><ol class="pkey">' + ox.map(function (o){
+        return '<li>' + (o.answer ? 'O' : 'X') + (o.why ? ' — ' + esc(o.why) : '') + '</li>';
+      }).join('') + '</ol>');
+    }
+    if (mc.length){
+      h.push('<h3>④ 5지선다</h3><ol class="pkey">' + mc.map(function (m){
+        return '<li>' + (PRINT_CIRC[m.answerIndex] || ((Number(m.answerIndex) || 0) + 1) + '.') + ' — ' + esc(m.sol || '') + '</li>';
+      }).join('') + '</ol>');
+    }
+    if (es.length){
+      h.push('<h3>⑤ 서술형 모범답안</h3><ol class="pkey">' + es.map(function (e){
+        return '<li>' + esc(e.model || '') + '</li>';
+      }).join('') + '</ol>');
+    }
+    h.push('</div>');
+    var box = document.createElement('div');
+    box.id = 'printSheet';
+    box.className = 'printsheet';
+    box.innerHTML = h.join('');
+    document.body.appendChild(box);
+    document.body.classList.add('cp-print');
+    var go = document.getElementById('printGo');
+    var cl = document.getElementById('printClose');
+    if (go) go.addEventListener('click', function () { try { window.print(); } catch (e) {} });
+    if (cl) cl.addEventListener('click', closePrint);
+  }
+  function closePrint(){
+    var box = document.getElementById('printSheet');
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+    document.body.classList.remove('cp-print');
+  }
+
   function bindLogin() {
     var pad = $('pinPad');
     if (pad) pad.querySelectorAll('.key').forEach(function (k) {
@@ -5483,6 +5741,7 @@
     var badge = $('modeBadge');
     if (badge) badge.textContent = m === 'demo' ? '데모 모드(이 기기 저장)' : '서버 연결 · 수학 앱 계정 공유';
     bindLogin();
+    bindTrialEntry();
     bindChrome();
     bindWatchers();
     document.querySelectorAll('.modal').forEach(function (mm) {

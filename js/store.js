@@ -189,6 +189,139 @@ window.KorStore = (function(){
   function publicStudent(s){
     return {id: s.id, name: s.name, login_id: s.login_id, grade: s.grade || '', class_name: s.class_name || ''};
   }
+
+  /* =====================================================================
+     🧪 처음 온 학생 체험 입장 (2026-12-08 원장님 지시 — 수학·과사역과 같은 규칙)
+     서버는 수학 앱과 **같은 Supabase·같은 RPC(trial_login)** 를 쓴다.
+     · 이름 + 휴대폰 번호 8자리로 trial_students 를 대조하고, 처음이면 students 행을 하나 만든다.
+     · 이미 수학·영어·과사역에서 체험한 학생이 같은 이름·번호로 들어오면 같은 student_id·같은 기록으로
+       이어진다 — 이 앱의 과목('국어')만 더해진다.
+     · 입장에 성공한 뒤에만 엄마(보호자) 번호·학교·과목을 학생 설정에 적는다 — 실패해도 입장은 그대로.
+       이 앱 설정은 'kor:' 접두어(kor:settings), 과목을 합치는 칸은 수학 앱이 읽는 접두어 없는 'settings'.
+     · 학년·학기는 묻지 않는다(체험한 단원을 보고 선생님 화면 [등록]이 잡는다).
+     · 원장님이 [삭제]한 조합은 서버가 입장을 거부한다. */
+  var MY_SUBJECT = '국어';
+  function subjectParts(v){
+    return String(v === null || v === undefined ? '' : v).split(',')
+      .map(function(x){ return x.replace(/^\s+|\s+$/g, ''); }).filter(Boolean);
+  }
+  /* 과목 합치기 — 이미 적힌 과목에서 이 앱의 과목만 빼고 뒤에 붙인다('수학' → '수학, 국어') */
+  function mergeSubject(prev, mine){
+    var out = [], parts = subjectParts(prev);
+    for (var i = 0; i < parts.length; i++){
+      if (parts[i] === mine || parts[i].split('·').indexOf(mine) >= 0) continue;
+      out.push(parts[i]);
+    }
+    if (mine) out.push(mine);
+    return out.join(', ');
+  }
+  /* 다른 과목 앱(수학)의 학생 설정은 접두어 없는 'settings' 키다 — 과목을 합칠 때만 읽고 쓴다 */
+  function otherSettingsGet(){
+    if (preview) return Promise.resolve(null);
+    if (mode === 'demo'){
+      var db = demoDb();
+      var v = db.state['student|' + myId() + '|settings'];
+      return Promise.resolve(v === undefined ? null : v);
+    }
+    return rpc('state_get', {p_token: token(), p_kind: 'student', p_key: 'settings'})
+      .then(function(d){ return d && d.value !== undefined ? d.value : d; })
+      .catch(function(){ return null; });
+  }
+  function otherSettingsPut(obj){
+    if (mode === 'demo'){
+      var db = demoDb();
+      db.state['student|' + myId() + '|settings'] = obj;
+      demoSave(db);
+      return Promise.resolve({ok: true});
+    }
+    return rpc('state_put', {p_token: token(), p_kind: 'student', p_key: 'settings', p_value: obj})
+      .then(function(d){ return d || {ok: true}; })
+      .catch(function(e){ return {ok: false, message: e.message}; });
+  }
+
+  function trialLogin(name, phone8, confirm, guardian8, profile){
+    var n = normLogin(name);
+    var p = String(phone8 === null || phone8 === undefined ? '' : phone8).replace(/\D/g, '');
+    var g = String(guardian8 === null || guardian8 === undefined ? '' : guardian8).replace(/\D/g, '');
+    if (!/^\d{8}$/.test(g)) g = '';                 /* 엄마 번호는 8자리일 때만 적는다 */
+    var pf = profile || {};
+    var pfSchool = String(pf.school || '').replace(/\s+/g, '');
+    if (pfSchool.length > 20) pfSchool = pfSchool.slice(0, 20);
+    var pfSubject = String(pf.subject || MY_SUBJECT).trim();
+    if (!n) return Promise.resolve({ok: false, error: 'id_required', message: '이름 또는 아이디를 입력하세요.'});
+    if (!/^\d{8}$/.test(p)) return Promise.resolve({ok: false, error: 'pin_format', message: '전화번호 8자리를 다시 확인해 주세요.'});
+    function keepProfile(res){
+      if (!res || !res.ok) return Promise.resolve(res);
+      var patch = {};
+      if (g) patch.parentPhone = '010-' + g.slice(0, 4) + '-' + g.slice(4);
+      if (pfSchool) patch.school = pfSchool;
+      if (pfSubject) patch.subject = pfSubject;      /* 이 앱(국어)의 과목 */
+      if (!Object.keys(patch).length) return Promise.resolve(res);
+      return settingsSave(patch).then(function(){
+        if (!pfSubject) return res;
+        return otherSettingsGet().then(function(cur){
+          if (cur && typeof cur !== 'object') cur = null;
+          var prev = cur ? String(cur.subject || '') : '';
+          var merged = mergeSubject(prev, pfSubject);
+          if (cur && merged === prev) return res;
+          var next = {};
+          if (cur) for (var k in cur) next[k] = cur[k];
+          next.subject = merged;
+          /* 학교·엄마 번호는 비어 있을 때만 적는다 — 수학 쪽에 이미 있던 값을 덮지 않는다 */
+          if (!next.school && pfSchool) next.school = pfSchool;
+          if (!next.parentPhone && g) next.parentPhone = '010-' + g.slice(0, 4) + '-' + g.slice(4);
+          next.updatedAt = new Date().toISOString();
+          return otherSettingsPut(next).then(function(){ return res; }, function(){ return res; });
+        }, function(){ return res; });
+      }, function(){ return res; });
+    }
+
+    if (mode === 'demo'){
+      var db = demoDb();
+      var tr = (db.trials || []).filter(function(t){ return t.name === n && t.phone8 === p; })[0];
+      if (tr){
+        if (tr.state === 'blocked') return Promise.resolve({ok: false, error: 'blocked', message: '체험 입장이 제한되었습니다. 선생님께 문의하세요.'});
+        var st0 = db.students.filter(function(s){ return s.id === tr.student_id; })[0];
+        if (!st0 || st0.active === false) return Promise.resolve({ok: false, error: 'blocked', message: '체험 입장이 제한되었습니다. 선생님께 문의하세요.'});
+        tr.last_seen_at = new Date().toISOString();
+        demoSave(db);
+        saveSession({role: 'student', token: 'demo-' + st0.id, student: publicStudent(st0), trial: true, at: new Date().toISOString()});
+        return keepProfile({ok: true, student: publicStudent(st0)});
+      }
+      if (!confirm) return Promise.resolve({ok: false, need_confirm: true, error: 'confirm', message: '전화번호를 한 번 더 확인해 주세요.'});
+      var sid = 'st-' + String(U.uid()).slice(-8);
+      var guard = 1;
+      while (db.students.filter(function(x){ return x.id === sid; }).length > 0 && guard < 100){
+        sid = 'st-' + String(U.uid()).slice(-8) + guard; guard += 1;
+      }
+      var rec = {id: sid, login_id: 'p' + p, name: n, grade: '', class_name: '', pin: '',
+                 memo: '', active: true, created_at: new Date().toISOString()};
+      db.students.push(rec);
+      db.trials = db.trials || [];
+      db.trials.push({name: n, phone8: p, student_id: sid, state: 'trial',
+                      created_at: new Date().toISOString(), last_seen_at: new Date().toISOString()});
+      demoSave(db);
+      saveSession({role: 'student', token: 'demo-' + sid, student: publicStudent(rec), trial: true, at: new Date().toISOString()});
+      return keepProfile({ok: true, student: publicStudent(rec)});
+    }
+    function fromServer(d){
+      if (!d) return {ok: false, error: 'fail', message: '로그인하지 못했습니다.'};
+      if (d.ok && d.token){
+        saveSession({role: 'student', token: d.token, student: d.student, trial: true, at: new Date().toISOString()});
+        return {ok: true, student: d.student};
+      }
+      return {ok: false, error: (d && d.error) || 'fail', need_confirm: !!(d && d.need_confirm),
+              message: (d && d.message) || '로그인하지 못했습니다.'};
+    }
+    return rpc('trial_login', {p_name: n, p_phone8: p, p_confirm: !!confirm}).then(function(d){
+      return keepProfile(fromServer(d));
+    }, function(){
+      /* 서버에 체험 입장 함수가 없거나 연결이 끊긴 경우 — 내부 오류 문구를 학생에게 보이지 않는다 */
+      return {ok: false, error: 'network', message: '지금은 체험 입장을 할 수 없습니다. 선생님께 확인하세요.'};
+    });
+  }
+  /* 가드 — 체험 세션인가 */
+  function isTrial(){ return !!(session && session.trial); }
   function loginStaff(loginId, pin){
     var id = normLogin(loginId), p = normLogin(pin);
     if (!id) return Promise.resolve({ok: false, error: 'id_required', message: '아이디를 입력하세요.'});
@@ -805,7 +938,7 @@ window.KorStore = (function(){
   return {
     init: init, mode: modeName, session: currentSession, restoreSession: restoreSession,
     setPreview: setPreview, inPreview: inPreview,
-    loginStudent: loginStudent, loginStaff: loginStaff, logout: logout,
+    loginStudent: loginStudent, loginStaff: loginStaff, trialLogin: trialLogin, isTrial: isTrial, logout: logout,
     startRun: startRun, finishRun: finishRun, submitAttempt: submitAttempt,
     flush: flush, queuedCount: queuedCount,
     myAttempts: myAttempts, myRuns: myRuns,

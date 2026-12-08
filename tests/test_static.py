@@ -53,7 +53,7 @@ ok("24 코카 마스코트 파일 존재", os.path.exists(os.path.join(APP, "ass
 ok("25 아이콘 파일 존재", os.path.exists(os.path.join(APP, "assets/icon-512.png")))
 ok("26 매니페스트 테마 색", '"theme_color": "#E07A5F"' in man)
 ok("27 바로가기 3개(초·중·고)", man.count("index.html?subject=") == 3)
-ok("28 버전 표기 k7", "v1207-k7" in read("js/student.js"))
+ok("28 버전 표기 k1", "v1209-k1" in read("js/student.js"))
 ok("29 허브 미리보기 지원", "/[?&]hub=(admin|vice)/" in read("js/student.js"))
 ok("30 학년군 쿼리 지원", "subject=(ele|mid|hig)" in read("js/student.js"))
 ok("31 체험 배너 넘침 방지 규칙", "demo-banner{margin:0 -12px" in css)
