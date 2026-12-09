@@ -143,7 +143,7 @@ runMain(async function(){
   var chips = $('lessonBody').querySelectorAll('.wb-chip');
   T('6-32a 단어 상자 칩 10개', chips.length === 10, chips.length);
   T('6-32b 번호 붙은 보기 그리드는 사라짐', $('lessonBody').querySelectorAll('.choice-grid').length === 0);
-  T('6-32c 안내 문구', txt('lessonBody').indexOf('개념어 보기에서 고르거나 직접 입력하세요') >= 0);
+  T('6-32c 안내 문구 없음(단어 상자만)', txt('lessonBody').indexOf('개념어 보기에서 고르거나') < 0);
   var ans2 = App.engine().current().item.answer;
   var hit = null;
   for (var ci = 0; ci < chips.length; ci++) { if (chips[ci].getAttribute('data-v') === ans2) hit = chips[ci]; }

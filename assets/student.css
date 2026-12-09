@@ -313,3 +313,13 @@
   .printsheet .pqs>li,.printsheet .pox>li,.printsheet .pbody{break-inside:avoid}
   @page{size:A4;margin:14mm}
 }
+
+/* ? 도움말 — 화면에는 작은 ? 하나만, 설명은 모달 한 곳에 (2026-12-09 원장님 지시) */
+.help-btn{font-weight:900;width:30px;min-width:30px;padding:0;text-align:center;opacity:.75}
+.help-btn:hover{opacity:1}
+.helplist{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.75;color:var(--ink,#22302a)}
+.helplist li{margin:2px 0}
+/* 보기 가림 — 설명 문구 없이 큰 숫자와 막대만 (2026-12-09) */
+.hold-box{padding:24px 14px 18px}
+.hold-count{font-size:17px;font-weight:900;color:var(--acc-deep)}
+.hold-count b{min-width:46px;height:46px;font-size:24px}

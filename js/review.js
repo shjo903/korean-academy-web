@@ -480,7 +480,7 @@ window.KorReview = (function () {
       if (it.conditions && it.conditions.length) {
         html += '<div class="rv-cond"><b>조건</b><br>' + it.conditions.map(function (c) { return '· ' + esc(c); }).join('<br>') + '</div>';
       }
-      html += '<textarea class="rv-ta" id="rvEssay" placeholder="배운 개념어를 넣어 두세 문장으로 써 보세요."' + (ans ? ' disabled' : '') + '>' +
+      html += '<textarea class="rv-ta" id="rvEssay" placeholder="답 쓰기"' + (ans ? ' disabled' : '') + '>' +
         esc(ans && ans.text ? ans.text : '') + '</textarea>';
       if (!ans) html += '<div style="margin-top:10px"><button type="button" class="rv-foot-next btn" id="rvGrade" ' +
         'style="width:100%;font-size:18px;font-weight:800;padding:15px;border:none;border-radius:16px;background:#E07A5F;color:#fff">채점하기</button></div>';

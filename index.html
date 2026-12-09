@@ -13,8 +13,8 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
 <link rel="preload" as="image" href="assets/mascot-coka-cut.png">
-<link rel="stylesheet" href="assets/base.css?v=20261209k2">
-<link rel="stylesheet" href="assets/student.css?v=20261209k2">
+<link rel="stylesheet" href="assets/base.css?v=20261209k3">
+<link rel="stylesheet" href="assets/student.css?v=20261209k3">
 </head>
 <body>
 <div class="shell">
@@ -63,7 +63,7 @@
            이미 수학·영어 등 다른 과목에서 체험한 학생이 같은 이름·번호로 들어오면 그 학생 기록에
            '국어' 과목만 더해져 선생님 화면 [등록]에 '수학, 국어'로 보인다. -->
       <div class="trialbox" id="trialBox">
-        <div class="trial-h"><b>처음 오셨나요?</b><span>이름·학교를 쓰고, 번호를 차례로 입력하세요</span></div>
+        <div class="trial-h"><b>처음 오셨나요?</b></div>
         <div class="trial-school">
           <input class="input ts-name" id="tsName" type="text" maxlength="20" autocomplete="off"
                  autocapitalize="off" spellcheck="false" placeholder="학교 (예: 부흥중)" aria-label="학교 이름">
@@ -95,10 +95,6 @@
         </div>
       </div>
 
-      <div class="login-note">
-        수학을풀다학원에서 쓰는 <b>같은 계정(이름·PIN)</b>으로 들어갑니다.
-        국어·영어·과학사회 학습 기록이 한곳에 저장돼 선생님이 함께 봅니다.
-      </div>
       <div class="login-foot">
         <span id="modeBadge" class="mode-badge">–</span>
         <span class="ver" id="verLogin" title="앱 버전">v–</span>
@@ -114,7 +110,6 @@
         <div class="mark">국</div>
         <div>
           <div class="unit" id="homeTitle">국어끝판왕</div>
-          <div class="sub">초등 · 중등 · 고등을 골라 시작하세요</div>
         </div>
       </div>
       <div class="tags">
@@ -127,6 +122,7 @@
         </div>
         <button class="btn ghost sm" id="outBtn">하원</button>
         <button class="btn ghost sm teacher-btn" id="teacherBtn" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+        <button class="btn ghost sm help-btn" id="helpBtn" type="button" title="도움말" aria-label="도움말">?</button>
       </div>
     </header>
 
@@ -134,7 +130,6 @@
       <div class="home-h">
         <div>
           <h2 id="greet">안녕하세요</h2>
-          <p id="greetSub">지문·근거 터치부터 게임·끝판왕까지, 오늘 한 단원을 끝내 봐요.</p>
         </div>
         <button class="btn soft sm" id="encyBtn">💡 암기법 대백과</button>
       </div>
@@ -177,6 +172,7 @@
         <button class="btn ghost sm" id="askBtn" type="button" title="선생님께 질문">✋<span class="fsl"> 질문</span></button>
         <button class="btn ghost sm" id="reportBtn" type="button" title="문제 오류 신고">🚨<span class="fsl"> 신고</span></button>
         <button class="btn ghost sm teacher-btn" id="teacherBtn2" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+        <button class="btn ghost sm help-btn" id="helpBtn2" type="button" title="도움말" aria-label="도움말">?</button>
         <button class="btn ghost sm" id="fsBtn" type="button" title="전체화면">⛶<span class="fsl"> 전체화면</span></button>
         <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
       </div>
@@ -229,6 +225,7 @@
         <span class="chip acc" id="gameScore">0점</span>
         <button class="btn ghost sm pv-open" id="gamePrevBtn" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫</button>
         <button class="btn ghost sm teacher-btn" id="teacherBtn3" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
+        <button class="btn ghost sm help-btn" id="helpBtn3" type="button" title="도움말" aria-label="도움말">?</button>
         <button class="btn ghost sm" id="gameFs">⛶<span class="fsl"> 전체화면</span></button>
         <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
       </div>
@@ -304,7 +301,7 @@
   <div class="box">
     <button class="close" data-close="askModal">✕</button>
     <h3>✋ 선생님께 질문</h3>
-    <p class="small muted" style="margin-bottom:10px">질문은 선생님 화면에 바로 뜹니다. 지금 막힌 부분을 한 줄로 적어 주세요.</p>
+    <p class="small muted" style="margin-bottom:10px">질문은 선생님 화면에 바로 뜹니다. 막힌 부분을 한 줄로 적어 주세요.</p>
     <div class="field"><textarea class="input" id="askText" placeholder="예: 밀도 구하는 식에서 분모가 왜 부피인지 모르겠어요"></textarea></div>
     <button class="btn primary block" id="askSend">질문 보내기</button>
   </div>
@@ -328,7 +325,7 @@
   <div class="box">
     <button class="close" data-close="errModal">✕</button>
     <h3>🚨 문제 오류 신고</h3>
-    <p class="small muted" style="margin-bottom:10px">그림·정답·오타가 이상하면 알려 주세요. 선생님이 확인하고 고칩니다.</p>
+    <p class="small muted" style="margin-bottom:10px">그림·정답·오타가 이상하면 알려 주세요.</p>
     <div class="row wrap" id="errReasons" style="margin-bottom:10px">
       <button class="chip" data-r="정답이 이상해요">정답이 이상해요</button>
       <button class="chip" data-r="문제가 잘못됐어요">문제가 잘못됐어요</button>
@@ -340,22 +337,40 @@
   </div>
 </div>
 
+<!-- 도움말 — 설명은 여기 한 곳에만 모은다(화면에는 ? 하나) -->
+<div class="modal" id="helpModal" hidden>
+  <div class="box">
+    <button class="close" data-close="helpModal">✕</button>
+    <h3>? 도움말</h3>
+    <ul class="helplist">
+      <li>본문 속 <b>개념어</b>를 누르면 뜻이 보입니다.</li>
+      <li><b>□ 구멍</b>은 아래 글자를 눌러 채우고, 틀린 칸은 한 번 더 풀어요.</li>
+      <li>지문에서 질문의 답이 되는 <b>근거 문장</b>을 눌러요.</li>
+      <li>5지선다는 <b>5초</b> 뒤 보기가 열립니다. 그동안 문제를 읽어요.</li>
+      <li>틀리면 <b>역질문 → 쪼개기 → 쌍둥이</b> 순서로 다시 봐요.</li>
+      <li>쪼개기는 선지가 질문에 맞으면 <b>O</b>, 아니면 <b>X</b>. 부정형은 틀린 설명을 골라요.</li>
+      <li>해설은 잠시 뒤 저절로 넘어가고, <b>[멈추기]</b>로 세울 수 있어요.</li>
+      <li>형광펜을 켜면 본문을 길게 끌어 칠 수 있어요.</li>
+    </ul>
+  </div>
+</div>
+
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
 <script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
 <script src="config.js"></script>
-<script src="data/subjects.js?v=20261209k2"></script>
-<script src="data/content_kor.js?v=20261209k2"></script>
+<script src="data/subjects.js?v=20261209k3"></script>
+<script src="data/content_kor.js?v=20261209k3"></script>
 <script src="data/encyclopedia.js"></script>
-<script src="data/glossary.js?v=20261209k2"></script>
-<script src="data/videos.js?v=20261209k2"></script>
-<script src="js/util.js?v=20261209k2"></script>
-<script src="js/store.js?v=20261209k2"></script>
-<script src="js/kokacards.js?v=20261209k2"></script>
-<script src="js/lesson.js?v=20261209k2"></script>
-<script src="js/tts.js?v=20261209k2"></script>
-<script src="js/games.js?v=20261209k2"></script>
-<script src="js/review.js?v=20261209k2"></script>
-<script src="js/student.js?v=20261209k2"></script>
-<script src="js/pad-bridge.js?v=20261209k2"></script>
+<script src="data/glossary.js?v=20261209k3"></script>
+<script src="data/videos.js?v=20261209k3"></script>
+<script src="js/util.js?v=20261209k3"></script>
+<script src="js/store.js?v=20261209k3"></script>
+<script src="js/kokacards.js?v=20261209k3"></script>
+<script src="js/lesson.js?v=20261209k3"></script>
+<script src="js/tts.js?v=20261209k3"></script>
+<script src="js/games.js?v=20261209k3"></script>
+<script src="js/review.js?v=20261209k3"></script>
+<script src="js/student.js?v=20261209k3"></script>
+<script src="js/pad-bridge.js?v=20261209k3"></script>
 </body>
 </html>

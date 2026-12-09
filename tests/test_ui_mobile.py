@@ -150,7 +150,7 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelectorAll('.ev-item .ev-sent')[2].click()")
     pg.wait_for_timeout(350)
     ok("B8 정답 근거 → 정확해요", "정확해요" in pg.inner_text("#lessonBody"))
-    ok("B8a 남은 선지 터치 안내", "나머지 선지들도 터치해서" in pg.inner_text("#lessonBody"))
+    ok("B8a 남은 선지 안내 문구 없음", "나머지 선지들도 터치해서" not in pg.inner_text("#lessonBody"))
     ok("B9 가로 넘침 없음(학습)", pg.evaluate("document.documentElement.scrollWidth") <= 390,
        pg.evaluate("document.documentElement.scrollWidth"))
     pg.screenshot(path=os.path.join(SHOTS, "국어끝판왕-학습.png"))
@@ -231,7 +231,7 @@ with sync_playwright() as p:
     pg.click('.gm-card[data-game="memory"]')
     pg.wait_for_timeout(600)
     body = pg.inner_text("#gameBody")
-    ok("D7 카드 뒤집기 20초 미리보기", ("20" in body and ("외우" in body or "미리" in body)), body[:80])
+    ok("D7 카드 뒤집기 20초 미리보기", ("외우" in body or "미리" in body) and pg.evaluate("()=>window.KorApp.gClockState().limit") == 20, body[:80])
     pg.click("#gameBack"); pg.wait_for_timeout(300)
 
     # 코카 간식 먹기 / 틱택토

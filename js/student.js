@@ -123,7 +123,7 @@
   var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1209-k2';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1209-k3';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -1688,8 +1688,7 @@
         if (seen) {
           out += '<div class="ev-inl ' + (isAns ? 'ok' : 'no') + '">' +
             (isAns
-              ? '<b>🎯 정확해요 — 이 문장이 근거예요.</b><p>' + esc(ev.why) + '</p>' +
-                (seenN < n ? '<p class="ev-more">나머지 선지들도 터치해서 꼼꼼하게 공부해 보세요!</p>' : '')
+              ? '<b>🎯 정확해요 — 이 문장이 근거예요.</b><p>' + esc(ev.why) + '</p>'
               : '<b>이 문장은 근거가 아니에요.</b><p>' +
                 esc((ev.trap && (ev.trap[String(i)] || ev.trap[i])) || '질문이 묻는 것과 바로 이어지는 문장을 다시 찾아보세요.') + '</p>') +
             '</div>';
@@ -1697,9 +1696,7 @@
         return out + '</div>';
       }).join('') + '</div>';
     if (seenN >= n) {
-      html += '<div class="ev-fb ok"><b>👍 ' + n + '개 문장을 모두 확인했어요.</b><p>이제 다음 카드로 넘어가요.</p></div>';
-    } else {
-      html += '<p class="tiny muted">나머지 선지들도 터치해서 꼼꼼하게 공부해 보세요! (' + seenN + ' / ' + n + ')</p>';
+      html += '<div class="ev-fb ok"><b>👍 ' + n + '개 문장을 모두 확인했어요.</b></div>';
     }
     return html + '</div>';
   }
@@ -2090,31 +2087,28 @@
     }
     if (z.phase === 'review') {
       return '<div class="cb-wrap review" id="clozeBox">' +
-        '<div class="cb-hint">🎯 구멍 ' + total + '개 중 ' + okN + '개를 맞혔어요 — 틀린 ' + badN + '개는 정답을 봤지요?' +
-        '<span class="cb-sub">틀린 칸: ' + esc(badList.join(' · ')) + ' · 아래 [틀린 칸만 다시 풀기]를 눌러 한 번 더 채워요</span></div></div>';
+        '<div class="cb-hint">🎯 구멍 ' + total + '개 중 ' + okN + '개를 맞혔어요' +
+        '<span class="cb-sub">틀린 칸: ' + esc(badList.join(' · ')) + '</span></div></div>';
     }
     var b = z.blanks[z.active];
     if (!b) return '';
-    var head, sub, todoN = 0, doneN = 0;
+    var head, todoN = 0, doneN = 0;
     for (i = 0; i < total; i++) {
       if (z.blanks[i].state === 'todo') todoN += 1;
       else doneN += 1;
     }
     if (z.phase === 'retry') {
       head = '🔁 틀린 칸만 다시 — ' + todoN + '개 남았어요';
-      sub = '틀린 칸만 □로 비웠어요 · 맞힌 칸은 초록으로 남아 있어요';
     } else {
-      head = '📖 방금 읽은 그 지문이에요 — 구멍 ' + Math.min(doneN + 1, total) + ' / ' + total;
-      sub = '줄글은 그대로 두고 한 자리씩 뚫려요 · 글자를 눌러 칸에 넣으면 바로 다음 자리로' +
-        (badN ? ' · 틀린 칸 ' + badN + '개는 다시 풀어요' : '');
+      head = '📖 구멍 ' + Math.min(doneN + 1, total) + ' / ' + total +
+        (badN ? ' · 틀린 칸 ' + badN + '개' : '');
     }
     var tiles = b.tiles.map(function (ch, i) {
       return '<button type="button" class="cb-tile' + (b.used[i] ? ' used' : '') + '" data-act="cb-tile" data-i="' + i + '"' +
         (b.used[i] ? ' disabled' : '') + ' aria-label="' + esc(ch) + '글자">' + esc(ch) + '</button>';
     }).join('');
     return '<div class="cb-wrap' + (z.phase === 'retry' ? ' retry' : '') + '" id="clozeBox">' +
-      '<div class="cb-hint">' + esc(head) +
-      '<span class="cb-sub">' + esc(sub) + '</span></div>' +
+      '<div class="cb-hint">' + esc(head) + '</div>' +
       '<div class="cb-tiles">' + tiles + '</div></div>';
   }
   /* 검사·화면 확인용 — 지금 빈칸부터 차례로 바른 글자를 넣어 끝까지 통과시킨다 */
@@ -2510,9 +2504,9 @@
       '<svg class="pen" viewBox="0 0 300 100" preserveAspectRatio="none" id="penSvg"></svg></div>';
     html += '<div class="concept-nav"><span class="dot-nav">' +
       (function () { var out = ''; for (var i = 0; i < cur.count; i++) out += '<i class="' + (i <= cur.idx ? 'on' : '') + '"></i>'; return out; })() +
-      '</span><span class="small muted">' + (isLast ? '개념 카드 마지막' : '다음 카드로 이어져요') + '</span></div>';
+      '</span></div>';
     html += '</div>';
-    if (penMode) html += '<p class="small" style="margin-top:8px;color:var(--warn);font-weight:800">🖍️ 본문에서 문장을 길게 끌어(드래그) 선택하면 아래 형광펜 노트에 저장돼요.</p>';
+    if (penMode) html += '';
     if (highlights.length) {
       html += '<div class="card pad" style="margin-top:10px"><b>🖍️ 내 형광펜 노트</b>' +
         highlights.map(function (h) { return '<div class="hl-item">' + esc(h) + '</div>'; }).join('') + '</div>';
@@ -2526,7 +2520,6 @@
     var bank = U.wordBank(unit, it, answerOverride);
     if (!bank.length) return '';
     return '<div class="wordbank-wrap' + (disabled ? ' lock' : '') + '">' +
-      '<p class="wb-hint">' + (disabled ? '방금 고른 답과 견줘 보세요' : '개념어 보기에서 고르거나 직접 입력하세요') + '</p>' +
       '<div class="wordbank">' + bank.map(function (c) {
         return '<button class="wb-chip" data-act="' + act + '" data-v="' + esc(c) + '"' + (disabled ? ' disabled' : '') + '>' + esc(c) + '</button>';
       }).join('') + '</div></div>';
@@ -2555,14 +2548,13 @@
         '</div>';
     }
     if (!last) {
-      html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답을 입력하거나 아래 보기를 눌러요">' +
+      html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답">' +
         '<button class="btn primary" data-act="blank-submit">확인</button></div>' +
         wordBankHtml(it, 'blank-pick');
     } else {
       html += wordBankHtml(it, 'blank-pick', null, true);   /* 채점 뒤에도 보기는 아래에 그대로 — 정답과 견줘 보게 */
     }
     html += '</div>';
-    if (last && last.ok) html += '<p class="small muted center" style="margin-top:10px">🗣️ 이 원리를 20초 동안 말로 설명해 보세요(BT).</p>';
     void cur;
     return html;
   }
@@ -2573,7 +2565,7 @@
     var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span>' +
       '<span class="chip ' + (cur.phase === 'fix' ? 'warn' : 'acc') + '">' +
-      (cur.phase === 'fix' ? 'X → 바른 답 확인' : '문장이 맞으면 O, 틀리면 X') + '</span>' + qTimerChip() + '</div>' +
+      (cur.phase === 'fix' ? 'X → 바른 답 확인' : '') + '</span>' + qTimerChip() + '</div>' +
       '<div class="card pad"><div class="qtext">' + esc(it.text) + '</div>';
     if (cur.phase === 'ask' && !last) {
       html += '<div class="oxrow"><button class="oxbtn o" data-act="ox" data-v="1">O</button>' +
@@ -2624,14 +2616,12 @@
     if (hold.id) { try { hold.id(); } catch (e) {} hold.id = null; }
     hold.key = ''; hold.tkey = ''; hold.until = 0;
   }
-  function holdHtml(note) {
+  function holdHtml() {
     var left = holdActive() ? Math.ceil((hold.until - Date.now()) / 1000) : Math.ceil(HOLD_MS / 1000);
     return '<div class="hold-box" id="holdBox">' +
-      '<div class="hold-eye">👀 문제를 먼저 읽어 보세요</div>' +
-      '<div class="hold-count"><b id="holdSec">' + Math.max(1, left) + '</b>초 뒤에 보기가 나타나요</div>' +
+      '<div class="hold-count"><b id="holdSec">' + Math.max(1, left) + '</b>초</div>' +
       '<div class="hold-bar"><i id="holdBar"></i></div>' +
       '<div class="hold-ghost"><i></i><i></i><i></i><i></i></div>' +
-      (note ? '<p class="hold-note">' + esc(note) + '</p>' : '') +
       '</div>';
   }
 
@@ -2720,10 +2710,10 @@
       (ph === 'recall' ? '<span class="chip acc">1줄 인출</span>' : '') + qTimerChip() + '</div>';
 
     if (ph === 'twin' && it.twin) {
-      html += '<div class="card pad"><p class="small muted" style="margin-bottom:8px">쌍둥이 문제 — 조건만 바꿔 다시 확인해요.</p>' +
+      html += '<div class="card pad">' +
         '<div class="qtext">' + esc(it.twin.stem) + '</div>' +
         (holdGate(holdKeyOf('twin', it), unit ? unit.id + '|' + it.id + '|twin' : '') ?
-          holdHtml('쌍둥이 문제도 조건부터 먼저 읽어요.') : mcChoices(it.twin, 'twin')) + '</div>';
+          holdHtml() : mcChoices(it.twin, 'twin')) + '</div>';
       if (last) html += fbHtml(last.feedback);
       return html;
     }
@@ -2738,7 +2728,7 @@
       return html;
     }
     if (ph === 'recall' && it.recall) {
-      html += '<div class="card pad"><p class="small muted">방금 풀이의 출발점(핵심 근거) 1줄만 다시 골라 봐요.</p>' +
+      html += '<div class="card pad">' +
         '<div class="qtext">' + esc(it.recall.q) + '</div>' + mcChoices(it.recall, 'recall') + '</div>';
       if (last) html += fbHtml(last.feedback);
       return html;
@@ -2763,9 +2753,6 @@
     if (ph === 'split') {
       var S = engine.S();
       var neg = engine.splitNegative ? engine.splitNegative(it) : false;
-      var guide = neg
-        ? '이 문제는 <b>틀린 설명</b>을 고르는 문제예요. 설명이 <b>옳으면 O</b>, 틀린 내용이면 <b>X</b>로 판정해요.'
-        : '본문제의 질문에 <b>맞는 선지는 O</b>, 질문과 맞지 않는 선지는 <b>X</b>로 판정해요.';
       /* ①번부터 선지 하나씩 — 맞히면 그 선지의 해설을 잠깐 보여 주고 다음 선지로 넘어간다. */
       var list = it.choices || [];
       var at = splitShownIndex(cur, list.length);
@@ -2782,7 +2769,6 @@
         (neg ? '<span class="chip neg">부정형 · 틀린 것 고르기</span>' : '') +
         '<span class="split-step">선지 <b>' + (at + 1) + '</b> / ' + list.length + '</span></div>' +
         '<div class="qtext">' + esc(it.stem) + '</div></div>' +
-        '<p class="small split-guide">' + guide + ' ①번부터 하나씩 판정하면 다음 선지로 넘어가요.</p>' +
         '<div class="split-one"><div class="grow"><div class="txt">' + (at + 1) + '. ' + esc(list[at] || '') + '</div>' +
         (why ? '<div class="why">' + esc(why) + '</div>' : '') + redo + going + '</div>' +
         '<div class="btns"><button class="' + oCls + '" data-act="split" data-i="' + at + '" data-v="1"' + (st.ok ? ' disabled' : '') + '>O</button>' +
@@ -2827,7 +2813,7 @@
       '<div class="card pad"><div class="qtext">' + esc(it.prompt) + '</div>' +
       '<div class="essay-cond"><b>조건</b><br>' + (it.conditions || []).map(function (c) { return '· ' + esc(c); }).join('<br>') +
       '<div class="kwlist">' + (it.keywords || []).map(function (k) { return '<span class="kw">' + esc(k.k) + '</span>'; }).join('') + '</div></div>' +
-      '<textarea class="input" id="essayInput" placeholder="배운 개념어를 넣어 두세 문장으로 써 보세요.">' + esc(essayDraft) + '</textarea>' +
+      '<textarea class="input" id="essayInput" placeholder="답 쓰기">' + esc(essayDraft) + '</textarea>' +
       '<div class="row" style="margin-top:10px"><button class="btn primary grow" data-act="essay-submit">채점하기</button></div>';
     if (last) html += fbHtml(last.feedback);
     html += '</div>';
@@ -2862,7 +2848,7 @@
         btns.push('<span class="keyhint">📖 구멍 ' + bokN + ' / ' + bzn + ' 완료' +
           (bbadN ? ' · 틀린 ' + bbadN + '개는 다시 풀어요' : '') + '</span>');
       } else if (clozeSeen[cardKeyOf(cur)] && evc.n && evc.seen < evc.n) {
-        btns.push('<span class="keyhint">🎯 근거 문장 ' + (evc.n - evc.seen) + '개를 더 눌러 봐요</span>' +
+        btns.push('<span class="keyhint">🎯 근거 문장 ' + (evc.n - evc.seen) + '개 남음</span>' +
           '<button class="btn" data-act="concept-next" disabled>' + nxt + '</button>');
       } else {
         btns.push('<button class="btn primary" data-act="concept-next">' + nxt + '</button>');
@@ -3193,14 +3179,12 @@
                              finalTest.skipped ? '' : '오늘 틀린 문항 다시 확인') : '') +
       '</div>';
     html += '<div class="card pad" style="margin-top:14px"><b>🎮 게임으로 오늘 배운 것 굳히기</b>' +
-      '<p class="small muted" style="margin-top:4px">한 판씩 짧게 — 개념어가 손에 붙어요.</p>' +
-      '<div class="gm-grid compact-grid" style="margin-top:10px">' +
+      '<div class="gm-grid compact-grid" style="margin-top:10px">' + +
       gameList(unit).map(function (t) { return gameCardHtml(t, unit, true); }).join('') +
       '</div>' + finaleCardHtml(unit) + '</div>';
     /* 🔒 잠금 중 — 배정 순서의 마지막 단계(게임/끝판왕)로 안내 */
     if (lockedMode() && assign && isCurrentUnit(unit.id)) {
       html += '<div class="card pad" style="margin-top:12px"><b>🔒 선생님 진도 — 다음은 🎮 게임 단계</b>' +
-        '<p class="small muted" style="margin-top:4px">게임과 👑 끝판왕으로 오늘 단원을 마무리해요.</p>' +
         '<button class="btn primary block" data-next="game" style="margin-top:10px">🎮 게임·끝판왕 열기</button></div>';
     }
     html += '<div class="row" style="margin-top:16px;gap:8px;flex-wrap:wrap">' +
@@ -3967,8 +3951,7 @@
       badge + '<span class="tiny">' + st.boards + '판 클리어 · <b class="mz-dots">' + dots + '</b>' + st.boardMatched + '/' + left + '쌍' +
       (st.boardExtra ? ' · 📖 ' + st.boardChars + '자 +' + st.boardExtra + '초' : '') + '</span></div>' +
       '<div class="mz-board" id="mzBoard"><svg class="mz-lines" aria-hidden="true"></svg>' +
-      '<div class="mz-col">' + col('a') + '</div><div class="mz-col">' + col('b') + '</div></div>' +
-      '<p class="mz-hint">왼쪽 문제 → 오른쪽 답을 차례로 눌러 선을 이어요 · 틀리면 −' + (window.KorGames.MATCH ? window.KorGames.MATCH.penalty : 50) + '</p>';
+      '<div class="mz-col">' + col('a') + '</div><div class="mz-col">' + col('b') + '</div></div>';
     if (!matchLock) {
       body.querySelectorAll('[data-mm]').forEach(function (n) {
         n.addEventListener('click', function () { pickMatch(n.getAttribute('data-mm'), Number(n.getAttribute('data-mi'))); });
@@ -4093,7 +4076,6 @@
       '<h2 style="margin:8px 0">' + st.score + '점!</h2><p class="muted">' + head +
       ' · 판 클리어 <b>' + st.boards + '판</b> · 맞힌 쌍 ' + st.matched + ' · 최대 콤보 🔥 ' + st.maxCombo + ' (×' + matchMult(st.maxCombo) + ')' +
       (st.misses ? ' · 틀린 짝 ' + st.misses + '번' : '') + '</p>' +
-      '<p class="small muted">' + (game.limit || 90) + '초 안에 ' + (st.perBoard || 6) + '쌍을 다 이으면 판 클리어 — 빨리 이을수록 보너스가 커요</p>' +
       '<p class="small muted">최고 기록 ' + bestNow + '점</p>' +
       (st.score >= bestNow && st.score > 0 ? '<p class="small" style="color:var(--ok);font-weight:900">🎉 개인 최고 기록!</p>' : '') +
       '<div class="row" style="justify-content:center;margin-top:16px;gap:8px">' +
@@ -4590,9 +4572,8 @@
     var setN = (st.sets && st.sets.length) || 2;
     var prevBanner = preview
       ? '<div class="mem-prev"><div class="mp-line"><b>외우기</b>' + clockChip('mp-num', 'memPrev') + '<b>초</b>' +
-        (setNo > 1 ? '<span class="mp-set">' + setNo + '세트</span>' : '') + '</div>' +
-        '<p class="mp-sub">' + (setNo > 1 ? setNo + '세트 카드도 외워 두세요!' : '지금 외워 두세요!') + '</p>' +
-        '<button type="button" class="btn primary sm" data-memgo="1">바로 시작 ▶</button></div>'
+        (setNo > 1 ? '<span class="mp-set">' + setNo + '세트</span>' : '') +
+        '<button type="button" class="btn primary sm" data-memgo="1">바로 시작 ▶</button></div></div>'
       : '';
     body.innerHTML = '<div class="game-top"><div><b>🃏 카드 뒤집기</b> <span class="best">최고 ' + game.best + '점</span></div>' +
       '<div class="gt-right">' + (preview ? '' : clockChip('gt-clock', 'memClock')) +
@@ -4605,9 +4586,7 @@
       '<div class="mem-board">' + st.cards.map(function (c, i) {
         return '<button type="button" class="' + cls(i) + '" data-mem="' + i + '"' +
           (lock || c.matched ? ' disabled' : '') + '>' + (shown(i) ? esc(c.text) : '?') + '</button>';
-      }).join('') + '</div>' +
-      gameFoot(preview ? (setNo > 1 ? '코카: 2세트 카드도 8초만 외우자!' : '코카: 20초만 외우면 돼! 화이팅!')
-                       : '코카: 두 장씩 뒤집어 짝을 찾아 봐!');
+      }).join('') + '</div>';
     body.querySelectorAll('[data-mem]').forEach(function (n) {
       n.addEventListener('click', function () { pickMemory(Number(n.getAttribute('data-mem'))); });
     });
@@ -4752,7 +4731,7 @@
         var cls = 'hang-chip' + (c.used ? ' used' : '') + (hangShake === c.i ? ' bad' : '');
         return '<button type="button" class="' + cls + '" data-hc="' + c.i + '"' + (lock || c.used ? ' disabled' : '') + '>' + esc(c.ch) + '</button>';
       }).join('') + '</div>' + fb +
-      '</div>' + gameFoot('코카: 간식은 내가 지킨다냥!');
+      '</div>';
     body.querySelectorAll('[data-hc]').forEach(function (n) {
       n.addEventListener('click', function () { tapHangmanChip(Number(n.getAttribute('data-hc'))); });
     });
@@ -5808,6 +5787,11 @@
     if ((b = $('listBtn'))) b.addEventListener('click', tryList);
     if ((b = $('askBtn'))) b.addEventListener('click', function () { openModal('askModal'); });
     if ((b = $('reportBtn'))) b.addEventListener('click', function () { openModal('errModal'); });
+    /* ? 도움말 — 화면마다 같은 모달 하나 (2026-12-09 원장님 지시) */
+    ['helpBtn', 'helpBtn2', 'helpBtn3'].forEach(function (id) {
+      var h = $(id);
+      if (h) h.addEventListener('click', function () { openModal('helpModal'); });
+    });
     if ((b = $('fsBtn'))) b.addEventListener('click', toggleFs);
     if ((b = $('gameFs'))) b.addEventListener('click', toggleFs);
     if ((b = $('outBtn'))) b.addEventListener('click', function () {
