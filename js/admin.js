@@ -14,6 +14,7 @@
   var settingsRows = [];
   var rankRows = [];
   var reviewRows = [];        /* 학생별 누적오답 큐(kor:review) — 🔁 누적오답 탭 */
+  var explainRows = [];       /* 학생별 오답 풀이 읽기 시간(kor:explain) — 2026-12-09 */
   var limitsDraft = null;
   var assignDraft = null;
   var gameDraft = null;
@@ -104,6 +105,9 @@
       return Store.staffStateAll('review', 90);
     }).then(function (list) {
       reviewRows = list || [];
+      return Store.staffStateAll('explain', 90);
+    }).then(function (list) {
+      explainRows = list || [];
       if (sync) sync.textContent = '과사역 기록 ' + attempts.length + '건 · 알림 ' + alerts.filter(function (a) { return !a.ack_at; }).length + '건';
       renderAll();
     }).catch(function () {
@@ -115,6 +119,21 @@
     var day = today();
     for (var i = 0; i < attend.length; i++) {
       if (attend[i].student_id === studentId && String(attend[i].key || '') === 'attendance:' + day) return attend[i].value;
+    }
+    return null;
+  }
+
+  /* 오답 풀이 읽기 시간 — 기기에서 올린 kor:explain 집계 */
+  function explainOf(id) {
+    for (var i = 0; i < explainRows.length; i++) {
+      if (explainRows[i].student_id !== id) continue;
+      var v = explainRows[i].value || {};
+      var days = v.days || {}, items = v.items || {}, sum = 0, n = 0;
+      for (var k in items) { sum += Number(items[k].sec || 0); n += Number(items[k].n || 0); }
+      var keys = Object.keys(days).sort();
+      var todayKey = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+      return { n: n, avg: n ? Math.round(sum / n * 10) / 10 : 0, sec: Math.round(sum),
+               today: Number(days[todayKey] || (keys.length ? days[keys[keys.length - 1]] : 0)) };
     }
     return null;
   }
@@ -689,9 +708,12 @@
     var st = studentStats(id);
     var att = attendOf(id);
     var list = attempts.filter(function (a) { return a.student_id === id; }).slice(-40).reverse();
+    var ex = explainOf(id);
     var html = '<h3>' + esc(s.name) + ' <span class="tiny muted">' + esc([s.grade, s.class_name].filter(Boolean).join(' · ')) + '</span></h3>' +
       '<p class="small muted">오늘 ' + st.today + '문제 · 전체 ' + st.total + '문제 · 정답률 ' + st.accuracy + '%' +
       (att && att.in ? ' · 등원 ' + hm(att.in) + (att.out ? ' / 하원 ' + hm(att.out) : '') : ' · 오늘 미등원') + '</p>' +
+      (ex && ex.n ? '<p class="small muted">🧠 오답 풀이 읽기 — 평균 ' + ex.avg + '초 · ' + ex.n + '번 · 최근 ' + Math.round(ex.today) + '초</p>'
+        : '<p class="small muted">🧠 오답 풀이 읽기 — 기록 없음</p>') +
       '<div class="detail-list">' + (list.map(function (a) {
         var sub = unitSubject(a.course_id);
         return '<div class="drow"><span>' + sub.mark + '</span><span class="grow">' + esc(unitTitle(a.course_id)) +
