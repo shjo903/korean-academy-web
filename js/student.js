@@ -89,6 +89,20 @@
   var AUTO_NEXT_MS = 900;
   /* 해설·오답 풀이를 읽는 시간 — 글을 읽을 여유를 주고 넘어간다 (2026-12-06 사용자 지시) */
   var EXPLAIN_MS = 8000;
+  /* ------------------------------------------------------------------
+     2026-12-09 사용자 지시 — 프라이빗노트처럼 '찍기 방지'.
+     4지·5지선다 문제가 화면에 뜨면 5초 동안 보기를 가리고,
+     그동안 문제를 먼저 읽게 한다. 5초가 지나면 보기가 나타난다.
+     OX·쪼개기·해설·결과 화면처럼 보기 고르기가 아닌 화면에는 쓰지 않는다.
+     ------------------------------------------------------------------ */
+  var HOLD_MS = 5000;
+  var hold = { key: '', tkey: '', until: 0, id: null, done: {} };
+  /* 2026-12-09 사용자 지시 — "풀이 읽기 시간 측정도 좋네"
+     틀려서 해설·풀이가 열려 있던 시간(초)을 재서 학습 기록에 남긴다. */
+  var explain = { at: 0, key: '' };
+  var exLog = [];                 /* 이번 수업에서 해설을 읽은 시간들 */
+  var EX_STORE = 'kor.explain.v1.';
+  var exSyncTimer = null, exSyncValue = null;
   var highlights = [];
   var penMode = false;
   var myAttempts = [];
@@ -109,7 +123,7 @@
   var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1209-k1';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1209-k2';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -174,6 +188,7 @@
   }
 
   function setView(v) {
+    if (view === 'lesson' && v !== 'lesson') { explainClose(); holdClear(); }
     view = v;
     if (v !== 'game') setGamePlaying(false);
     show('loginView', v === 'login');
@@ -732,7 +747,8 @@
     if (document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
         if (view !== 'lesson') return;
-        if (document.hidden) { awayAt = Date.now(); sendAway('hidden'); }
+        /* 화면을 벗어나면 "보던 시간"은 끝난 것으로 보고 풀이 읽기 시간을 기록한다 */
+        if (document.hidden) { explainClose(); awayAt = Date.now(); sendAway('hidden'); }
         else if (awayAt) {
           var secs = Math.round((Date.now() - awayAt) / 1000);
           awayAt = 0;
@@ -747,7 +763,7 @@
       });
     }
     if (window.addEventListener) {
-      window.addEventListener('pagehide', function () { sendAway('pagehide'); });
+      window.addEventListener('pagehide', function () { explainClose(); sendAway('pagehide'); });
       window.addEventListener('popstate', function () {
         if (view === 'lesson' && listLocked) {
           armNavGuard();
@@ -1233,6 +1249,8 @@
        남은 시간이 30초 이하이거나 35% 이하면 파스텔 핑크로 반짝이며 두근거린다. */
   function qTimerLeft() {
     if (!qTimer.active) return 0;
+    /* 보기를 가려 둔 5초는 문제를 읽는 시간 — 그 문항의 제한시간은 흐르지 않는다 */
+    if (holdPausesTimer()) return qTimer.left;
     var passed = qTimer.startAt ? (Date.now() - qTimer.startAt) / 1000 : 0;
     passed = Math.max(0, Math.min(0.999, passed));      /* 다음 1초 칸이 오기 전까지만 */
     return Math.max(0, qTimer.left - passed);
@@ -1312,6 +1330,7 @@
   }
   function tickQTimer(by) {
     if (!qTimer.active) return 0;
+    if (holdPausesTimer()) { qTimer.startAt = Date.now(); return qTimer.left; }   /* 보기를 가리는 5초는 멈춤 */
     qTimer.left = Math.max(0, qTimer.left - (Number(by) || 1));
     qTimer.startAt = Date.now();          /* 0.01초 표시의 기준점을 새로 잡는다 */
     qRecSave();
@@ -1430,6 +1449,7 @@
   }
   function goNext() {
     if (!engine) return false;
+    explainClose();                       /* 해설을 닫고 넘어가면 읽은 시간 기록 */
     cancelAutoNext();
     cancelSplitAuto();
     var r = engine.next();
@@ -2571,6 +2591,110 @@
     return html;
   }
 
+  /* ---------------- 찍기 방지 — 5초 뒤 보기 표시 (2026-12-09) ---------------- */
+  function holdKeyOf(phase, item) {
+    if (!unit || !item || !item.id) return '';
+    return unit.id + '|' + item.id + '|' + phase;
+  }
+  /* 지금 이 문제의 보기를 가려 둘 차례인가? 처음 여는 문제만 5초 가린다. */
+  function holdGate(key, tkey) {
+    if (!key) return false;
+    if (hold.key === key) return holdActive() ? (holdStart(), true) : false;
+    if (hold.done[key]) return false;
+    hold.key = key; hold.tkey = tkey || ''; hold.until = Date.now() + HOLD_MS; hold.done[key] = 1;
+    holdStart();
+    return true;
+  }
+  /* 지금 가리고 있는 문제의 제한시간인가 — 다른 문항·단계의 시계는 멈추지 않는다 */
+  function holdPausesTimer() { return holdActive() && !!hold.tkey && hold.tkey === qTimer.key; }
+  /* 보기를 가리고 있는 동안만 참 — 화면에 가림 상자가 떠 있을 때만 제한시간을 멈춘다 */
+  function holdActive() { return !!hold.key && Date.now() < hold.until && !!$('holdSec'); }
+  function holdStart() {
+    if (hold.id || !window.setInterval) return;
+    hold.id = repeat(function () {
+      var secEl = $('holdSec'), barEl = $('holdBar');
+      if (!secEl) { holdClear(); return; }              /* 다른 화면으로 넘어갔으면 그만 */
+      var left = hold.until - Date.now();
+      if (left <= 0) { holdClear(); render(); return; } /* 5초가 지나면 보기를 보여 준다 */
+      secEl.textContent = String(Math.max(1, Math.ceil(left / 1000)));
+      if (barEl) barEl.style.width = Math.min(100, Math.round((1 - left / HOLD_MS) * 100)) + '%';
+    }, 100);
+  }
+  function holdClear() {
+    if (hold.id) { try { hold.id(); } catch (e) {} hold.id = null; }
+    hold.key = ''; hold.tkey = ''; hold.until = 0;
+  }
+  function holdHtml(note) {
+    var left = holdActive() ? Math.ceil((hold.until - Date.now()) / 1000) : Math.ceil(HOLD_MS / 1000);
+    return '<div class="hold-box" id="holdBox">' +
+      '<div class="hold-eye">👀 문제를 먼저 읽어 보세요</div>' +
+      '<div class="hold-count"><b id="holdSec">' + Math.max(1, left) + '</b>초 뒤에 보기가 나타나요</div>' +
+      '<div class="hold-bar"><i id="holdBar"></i></div>' +
+      '<div class="hold-ghost"><i></i><i></i><i></i><i></i></div>' +
+      (note ? '<p class="hold-note">' + esc(note) + '</p>' : '') +
+      '</div>';
+  }
+
+  /* ---------------- 풀이 읽기 시간 (2026-12-09 사용자 지시) --------------
+     틀려서 해설·풀이 화면이 열린 순간부터 닫힐 때까지(다음 문제·단계·나가기)를
+     초 단위로 재서 학습 기록에 남긴다. 단원 리포트와 선생님 화면에서 볼 수 있다. */
+  function exStoreKey() { return EX_STORE + ((sessionStudent() && sessionStudent().id) || 'anon'); }
+  function exRead() { try { return JSON.parse(window.localStorage.getItem(exStoreKey()) || '{}') || {}; } catch (e) { return {}; } }
+  function exWrite(d) {
+    /* 기록은 최근 항목 400개·날짜 60일만 남긴다(저장소가 계속 커지지 않게) */
+    try {
+      var ks = Object.keys(d.items || {});
+      if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(function (k) { delete d.items[k]; });
+      var ds = Object.keys(d.days || {}).sort();
+      if (ds.length > 60) ds.slice(0, ds.length - 60).forEach(function (k) { delete d.days[k]; });
+      window.localStorage.setItem(exStoreKey(), JSON.stringify(d));
+    } catch (e) {}
+  }
+  function exPush(d) {
+    /* 선생님 화면(관리자·통합 허브)이 읽을 수 있게 app_state 'explain' 에도 남긴다 — 1.5초 모아서 한 번 */
+    exSyncValue = d;
+    if (exSyncTimer || !window.setTimeout || !Store.statePut) return;
+    exSyncTimer = window.setTimeout(function () {
+      exSyncTimer = null;
+      var v = exSyncValue; exSyncValue = null;
+      if (!v) return;
+      try {
+        Store.statePut('student', 'explain', { items: v.items || {}, days: v.days || {}, updatedAt: v.updatedAt || '' });
+      } catch (e) {}
+    }, 1500);
+  }
+  function explainOpen(cur) {
+    if (preview || explain.at) return;
+    explain.at = Date.now();
+    explain.key = (unit ? unit.id : '') + '|' + ((cur && cur.item && cur.item.id) || '');
+  }
+  function explainClose() {
+    if (!explain.at) return 0;
+    var sec = Math.round((Date.now() - explain.at) / 100) / 10;
+    var key = explain.key;
+    explain.at = 0; explain.key = '';
+    /* 0.5초 미만(스쳐 지나감)·30분 초과(자리를 비움)는 기록하지 않는다 */
+    if (!key || !(sec >= 0.5) || sec > 1800) return 0;
+    exLog.push({ key: key, sec: sec });
+    var d = exRead();
+    d.items = d.items || {}; d.days = d.days || {};
+    var rec = d.items[key] || { sec: 0, n: 0 };
+    rec.sec = Math.round((Number(rec.sec || 0) + sec) * 10) / 10;
+    rec.n = Number(rec.n || 0) + 1;
+    d.items[key] = rec;
+    var day = U.dayKey(new Date().toISOString());
+    d.days[day] = Math.round((Number(d.days[day] || 0) + sec) * 10) / 10;
+    d.updatedAt = new Date().toISOString();
+    exWrite(d);
+    exPush(d);
+    return sec;
+  }
+  function exSession() {
+    var sum = 0;
+    for (var i = 0; i < exLog.length; i++) sum += exLog[i].sec;
+    return { n: exLog.length, sec: Math.round(sum * 10) / 10, avg: exLog.length ? Math.round((sum / exLog.length) * 10) / 10 : 0 };
+  }
+
   function mcChoices(it, act, disabled) {
     /* 본문제·쌍둥이는 choices, 1줄 인출(recall)은 options 를 쓴다 */
     var list = (it && it.choices) || (it && it.options) || [];
@@ -2597,7 +2721,9 @@
 
     if (ph === 'twin' && it.twin) {
       html += '<div class="card pad"><p class="small muted" style="margin-bottom:8px">쌍둥이 문제 — 조건만 바꿔 다시 확인해요.</p>' +
-        '<div class="qtext">' + esc(it.twin.stem) + '</div>' + mcChoices(it.twin, 'twin') + '</div>';
+        '<div class="qtext">' + esc(it.twin.stem) + '</div>' +
+        (holdGate(holdKeyOf('twin', it), unit ? unit.id + '|' + it.id + '|twin' : '') ?
+          holdHtml('쌍둥이 문제도 조건부터 먼저 읽어요.') : mcChoices(it.twin, 'twin')) + '</div>';
       if (last) html += fbHtml(last.feedback);
       return html;
     }
@@ -2686,7 +2812,9 @@
       return html;
     }
     /* ask / retry */
-    html += '<div class="card pad"><div class="qtext">' + esc(it.stem) + '</div>' + mcChoices(it, 'mc') + '</div>';
+    var holding = (ph === 'ask' && !last) ? holdGate(holdKeyOf('ask', it), unit ? unit.id + '|' + it.id + '|mc' : '') : false;
+    html += '<div class="card pad"><div class="qtext">' + esc(it.stem) + '</div>' +
+      (holding ? holdHtml() : mcChoices(it, 'mc')) + '</div>';
     if (last) html += fbHtml(last.feedback);
     return html;
   }
@@ -2835,6 +2963,7 @@
   }
   function after(res, act) {
     if (!res) return;
+    explainClose();                       /* 앞선 해설을 닫은 시간을 먼저 기록 */
     cancelAutoNext();
     sendEvent(res);
     if (res.feedback) res.feedback.okFlag = res.ok;
@@ -2859,6 +2988,9 @@
     else if (explain) armAutoNext(EXPLAIN_MS);
     saveSnapshot();
     render();
+    /* 틀려서 핵심 해설·시간 초과 해설이 열렸으면 그 화면을 읽기 시작한 시각을 잡는다 */
+    if (res.ok === false && last && last.feedback &&
+        (last.feedback.solution || last.feedback.timeout || last.feedback.timedOut)) explainOpen(cur);
     if (last && res.ok && stampable(act, cur)) showStamp(!auto);
   }
 
@@ -3019,6 +3151,7 @@
      ===================================================================== */
   function finish() {
     if (finished || finalTesting) return;
+    explainClose();
     /* 🎯 마칠 때 마무리 오답 테스트 — 오늘 이 단원에서 틀린 문항을 한 번 더 확인한 뒤 결과 화면 */
     if (!finalTestDone && RV && !preview && wrongToday.length) { startFinalTest(); return; }
     finished = true;
@@ -3054,6 +3187,8 @@
       rowReport('3차 OX', rep.ox.passed + ' / ' + rep.ox.total, rep.ox.wrong ? '오답 ' + rep.ox.wrong : '') +
       rowReport('4차 5지선다', rep.mc.solved + ' / ' + rep.mc.total, rep.mainWrong ? '오답 ' + rep.mainWrong : '') +
       rowReport('5차 서술형', rep.essay.passed + ' / ' + rep.essay.total, rep.essay.wrong ? '다시 쓴 횟수 ' + rep.essay.wrong : '') +
+      (exSession().n ? rowReport('🧠 오답 풀이 읽기', '평균 ' + exSession().avg + '초',
+        exSession().n + '번 · 모두 ' + exSession().sec + '초') : '') +
       (finalTest ? rowReport('🎯 마무리 오답 테스트', finalTest.skipped ? '건너뜀' : (finalTest.correct + ' / ' + finalTest.total),
                              finalTest.skipped ? '' : '오늘 틀린 문항 다시 확인') : '') +
       '</div>';
@@ -5844,6 +5979,9 @@
     reviewArchived: function (stage, keepPrev) { return RV && reviewState ? RV.archived(reviewState, { studentStage: stage || '', keepPrev: !!keepPrev }) : 0; },
     reviewTerms: function (stage, keepPrev) { return RV && reviewState ? RV.byTerm(reviewState, stage || '', !!keepPrev) : []; },
     finish: finish, wrongToday: function () { return wrongToday.slice(); },
+    /* 2026-12-09 — 풀이 읽기 시간 확인용 */
+    after: function (res, act) { return after(res, act); }, goNext: goNext,
+    explainLog: function () { return exLog.slice(); }, hold: function () { return { key: hold.key, active: holdActive() }; },
     finalTest: function () { return finalTest; },
     /* 📖 지그재그 구멍 — 화면·전수 확인용 (2026-12-06) */
     cloze: function () {

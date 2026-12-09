@@ -284,6 +284,16 @@ textarea.input{min-height:110px;resize:vertical;line-height:1.6}
 .choice.ok{border-color:var(--ok);background:var(--ok-soft)}
 .choice.no{border-color:var(--no);background:var(--no-soft)}
 .choice:disabled{opacity:1}
+/* 찍기 방지 — 문제를 먼저 읽는 5초 동안 보기를 가려 둔다 (2026-12-09 원장님 지시) */
+.hold-box{margin-top:16px;padding:18px 14px 14px;border-radius:16px;background:var(--acc-tint);border:1.5px dashed var(--acc-soft2);text-align:center}
+.hold-eye{font-size:15.5px;font-weight:900;color:var(--acc-deep);letter-spacing:-.3px}
+.hold-count{margin-top:7px;font-size:13.5px;font-weight:800;color:var(--ink2)}
+.hold-count b{display:inline-grid;place-items:center;min-width:28px;height:28px;margin:0 3px;padding:0 7px;border-radius:99px;background:var(--acc);color:#fff;font-size:15px;vertical-align:-3px}
+.hold-bar{margin:12px auto 0;width:min(240px,72%);height:7px;border-radius:99px;background:#fff;overflow:hidden}
+.hold-bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .12s linear}
+.hold-ghost{display:grid;gap:7px;margin-top:14px;opacity:.5}
+.hold-ghost i{display:block;height:16px;border-radius:8px;background:#fff;border:1.5px dashed var(--line)}
+.hold-note{margin:10px 0 0;font-size:12.5px;font-weight:700;color:var(--muted)}
 /* 개념어 단어 상자(2차 빈칸·3차 X 바른 답) — 번호 없는 칩 그리드 */
 .wordbank-wrap{margin-top:14px;padding:12px;border-radius:16px;background:var(--acc-tint);border:1.5px dashed var(--acc-soft2)}
 .wb-hint{margin:0 0 9px;font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:-.2px}
