@@ -1,4 +1,4 @@
-/* 선생님 화면 — 과사역 학습 현황 · 알림 · 학생별 기록
+/* 선생님 화면 — 국어 학습 현황 · 알림 · 학생별 기록
    수학 앱과 같은 Supabase 프로젝트의 staff 계정/표를 쓰되, course id 접두어(sci-/soc-/his-)와
    알림 payload.app='kor' 로 이 앱의 기록만 골라 보여 준다. */
 (function () {
@@ -108,7 +108,7 @@
       return Store.staffStateAll('explain', 90);
     }).then(function (list) {
       explainRows = list || [];
-      if (sync) sync.textContent = '과사역 기록 ' + attempts.length + '건 · 알림 ' + alerts.filter(function (a) { return !a.ack_at; }).length + '건';
+      if (sync) sync.textContent = '국어 기록 ' + attempts.length + '건 · 알림 ' + alerts.filter(function (a) { return !a.ack_at; }).length + '건';
       renderAll();
     }).catch(function () {
       if (sync) sync.textContent = '불러오지 못했습니다';
@@ -282,7 +282,7 @@
         '<div><b>' + esc(s.name) + '</b> <span class="tiny muted">' + esc([s.grade, s.class_name].filter(Boolean).join(' · ')) + '</span></div>' +
         '<span class="chip">' + (st.total ? '정답률 ' + st.accuracy + '%' : '기록 없음') + '</span></div>' +
         '<div class="tiny muted" style="margin:4px 0 8px">' + (st.last ? '최근 ' + esc(String(st.last).slice(5, 16).replace('T', ' ')) : '아직 학습 기록이 없습니다') + '</div>' +
-        (unitRows || '<p class="tiny muted">과사역 학습 기록이 없습니다.</p>') +
+        (unitRows || '<p class="tiny muted">국어 학습 기록이 없습니다.</p>') +
         '</div>';
     }).join('') || '<p class="muted small">조건에 맞는 학생이 없습니다.</p>';
   }

@@ -83,3 +83,8 @@ body { background: var(--bg); }
 .btn[disabled], .btn.primary[disabled] {
   background: #E2EBFA; color: #55627A; border-color: #C9D6EA; opacity: 1;
 }
+
+/* 로그인·관리자 화면의 주 버튼은 과목/학년 색과 무관하게 학원 남색 */
+.login-card .btn.primary, .login-wrap .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.login-card .btn.primary[disabled] { background: #E2EBFA; border-color: #C9D6EA; color: #55627A; }
+#adminView .top, #adminLogin + #adminView .top { background: var(--brand); box-shadow: none; }
