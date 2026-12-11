@@ -395,7 +395,7 @@ window.KorReview = (function () {
       return '<div class="rv-foot">' +
         '<button type="button" class="skip" data-rvskip="1">' + (mode === 'final' ? '그만 보기' : '건너뛰기') + '</button>' +
         '<button type="button" class="next" data-rvnext="1" disabled>' +
-        (st.idx + 1 >= items.length ? '결과 보기' : '다음 문항 →') + '</button></div>';
+        (st.idx + 1 >= items.length ? '결과 보기' : '다음 문항') + '</button></div>';
     }
     function render() {
       host.innerHTML = head() + '<div class="rv-body">' + body() + '</div>' + foot();

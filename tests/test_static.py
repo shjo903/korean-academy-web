@@ -28,7 +28,7 @@ man = read("manifest.webmanifest")
 
 ok("1 index 제목이 국어끝판왕", "<title>국어끝판왕" in idx)
 ok("2 로그인 제목", "<h1>국어끝판왕</h1>" in idx)
-ok("3 테마 색 = 코랄", 'name="theme-color" content="#E07A5F"' in idx)
+ok("3 테마 색 = 학원 공식 남색(#F0F4FB)", 'name="theme-color" content="#F0F4FB"' in idx)
 ok("4 매니페스트 이름", '"short_name": "국어끝판왕"' in man)
 ok("5 앱 설정 이름", "APP_NAME: '국어끝판왕'" in cfg)
 ok("6 상태 접두어 kor:", "STATE_PREFIX: 'kor:'" in cfg)

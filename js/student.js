@@ -794,7 +794,7 @@
     if (b) {
       b.title = on ? '학습 중에는 학습 목록이 잠겨 있어요' : '학습 목록으로';
       b.style.opacity = on ? '.55' : '1';
-      b.innerHTML = '<span class="ico">' + (on ? '🔒' : '←') + '</span><span class="fsl"> 목록</span>';
+      b.innerHTML = '<span class="ico">' + (on ? '🔒' : '') + '</span><span class="fsl"> 목록</span>';
     }
   }
   function tryList() {
@@ -2965,9 +2965,9 @@
     var btns = [];
     if (cur.stage === 'hook') {
       /* 2026-12-07 사용자 지시 — "하나를 골라 주세요" 같은 안내 줄은 지운다(선지가 이미 보인다) */
-      if (last || engine.S().hook.answered) btns.push('<button class="btn primary" data-act="next">개념 카드로 →</button>');
+      if (last || engine.S().hook.answered) btns.push('<button class="btn primary" data-act="next">개념 카드로</button>');
     } else if (cur.stage === 'concept') {
-      var nxt = (cur.idx + 1 >= cur.count) ? '2차 빈칸으로 →' : '다음 카드 →';
+      var nxt = (cur.idx + 1 >= cur.count) ? '2차 빈칸으로' : '다음 카드';
       var cbz = (cloze && cloze.key === cardKeyOf(cur)) ? cloze : null;
       var evc = evSeenCount(cur);
       if (cbz && !cbz.done && cbz.phase === 'review') {
@@ -2980,7 +2980,7 @@
           if (cbz.blanks[bi].state === 'ok') bokN += 1;
           else if (cbz.blanks[bi].state === 'bad') bbadN += 1;
         }
-        btns.push('<button class="btn primary" data-act="concept-next">구멍 건너뛰고 계속 →</button>');
+        btns.push('<button class="btn primary" data-act="concept-next">구멍 건너뛰고 계속</button>');
         btns.push('<span class="keyhint">📖 구멍 ' + bokN + ' / ' + bzn + ' 완료' +
           (bbadN ? ' · 틀린 ' + bbadN + '개는 다시 풀어요' : '') + '</span>');
       } else if (clozeSeen[cardKeyOf(cur)] && evc.n && evc.seen < evc.n) {
@@ -2991,26 +2991,26 @@
       }
     } else if (cur.stage === 'blank') {
       if (blankPeekOn) btns.push('<button class="btn primary" data-act="blank-back">빈칸 다시 풀기</button>');
-      else if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸 →' : '넘어가기 →') + '</button>');
+      else if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸' : '넘어가기') + '</button>');
     } else if (cur.stage === 'ox') {
       if (cur.phase === 'ask' && last && last.feedback && last.feedback.retry) btns.push('<button class="btn primary" data-act="retry">한 번 더 풀기</button>');
-      else if (cur.phase === 'fail' || cur.phase === 'done' || (last && !last.ok && !last.feedback.retry)) btns.push('<button class="btn primary" data-act="next">다음 선지 →</button>');
+      else if (cur.phase === 'fail' || cur.phase === 'done' || (last && !last.ok && !last.feedback.retry)) btns.push('<button class="btn primary" data-act="next">다음 선지</button>');
     } else if (cur.stage === 'mc') {
       var ph = cur.phase;
       if (ph === 'ask' && last && last.feedback && last.feedback.retry) btns.push('<button class="btn primary" data-act="retry">다시 풀기</button>');
-      else if (ph === 'solution') btns.push('<button class="btn primary" data-act="next">' + (cur.item && cur.item.recall ? '한 줄 인출 →' : '다음 문제 →') + '</button>');
-      else if (ph === 'done' || ph === 'fail') btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
+      else if (ph === 'solution') btns.push('<button class="btn primary" data-act="next">' + (cur.item && cur.item.recall ? '한 줄 인출' : '다음 문제') + '</button>');
+      else if (ph === 'done' || ph === 'fail') btns.push('<button class="btn primary" data-act="next">다음 문제</button>');
       else if (ph === 'split') {
         var sSplit = engine.S().mc.split || {};
         var nCh = (cur.item && cur.item.choices || []).length;
         var atS = splitShownIndex(cur, nCh);
         if (sSplit[atS] && sSplit[atS].ok) {
-          btns.push('<button class="btn primary" data-act="split-next">' + (atS + 1 < nCh ? '다음 선지 →' : '다음 단계 →') + '</button>');
+          btns.push('<button class="btn primary" data-act="split-next">' + (atS + 1 < nCh ? '다음 선지' : '다음 단계') + '</button>');
         }
       }
-      else if (ph === 'recall' && last) btns.push('<button class="btn primary" data-act="next">다음 문제 →</button>');
+      else if (ph === 'recall' && last) btns.push('<button class="btn primary" data-act="next">다음 문제</button>');
     } else if (cur.stage === 'essay') {
-      if (last && last.ok) btns.push('<button class="btn primary" data-act="next">다음 서술형 →</button>');
+      if (last && last.ok) btns.push('<button class="btn primary" data-act="next">다음 서술형</button>');
     }
     n.innerHTML = btns.join('');
     /* 2026-12-07 — 버튼이 하나도 없는 빈 액션바는 화면을 차지하지 않게 숨긴다 */
@@ -3422,7 +3422,7 @@
     var list = gameList(u);
     setView('game');
     setGamePlaying(false);
-    if ($('gameBack')) $('gameBack').textContent = '← 나가기';
+    if ($('gameBack')) $('gameBack').textContent = '나가기';
     $('gameTitle').textContent = u.title + ' · 게임';
     $('gameSub').textContent = '오늘 배운 내용으로 ' + list.length + '가지 중 골라요';
     $('gameMark').textContent = '🎮';
@@ -3968,7 +3968,7 @@
     setGamePlaying(true);
     /* 슬림 1줄 헤더 — [← 게임목록] 게임 이름 점수 [⛶] 만 남긴다(2026-12-03 사용자 지시) */
     var gname = gameMeta(type).name || '게임';
-    if ($('gameBack')) $('gameBack').textContent = '← 게임목록';
+    if ($('gameBack')) $('gameBack').textContent = '게임목록';
     if ($('gameTitle')) $('gameTitle').textContent = gname;
     if ($('gameSub')) $('gameSub').textContent = u.title;   /* 좁은 화면에서는 숨김 */
     if ($('gameMark')) $('gameMark').textContent = '🎮';

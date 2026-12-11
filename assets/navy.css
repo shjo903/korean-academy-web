@@ -1,0 +1,85 @@
+/* 국어끝판왕 · 학원 공식 색·미니앱 스타일 (2026-12-12 원장님 지시)
+   기준: `공부끝판왕 원장실` 미니앱 · `공부끝판왕 허브`
+   — 연한 남색 바탕(#F0F4FB) + 흰 카드 + 진한 남색 테두리(#2C4478) + 포인트(#1E3A8A)
+   — 학년군 색(초등 피치·중등 코랄·고등 딥코랄)은 2026-12-03 원장님이 정하신 "학년 구분" 기능이라 그대로 살리고,
+     로그인·머리글·카드 테두리·맨 아래 안내 줄만 남색 기준으로 맞춘다.
+   base.css/student.css 뒤에 덮어쓰는 방식이라 되돌리기 쉽다. */
+
+:root {
+  --ink: #131B2E;
+  --ink2: #33415C;
+  --muted: #55627A;
+  --bg: #F0F4FB;
+  --card: #FFFFFF;
+  --line: #C9D6EA;
+  --navy-border: #2C4478;
+  --brand: #1E3A8A;
+  --brand-soft: #E2EBFA;
+  --shadow: 0 2px 10px rgba(30, 58, 138, .06);
+  --shadow-sm: 0 1px 6px rgba(30, 58, 138, .05);
+}
+
+/* 과목을 고르기 전 화면(로그인)은 남색 1색 */
+body { background: var(--bg); }
+#loginView {
+  --acc: #1E3A8A; --acc-deep: #1E3A8A; --acc-deep2: #2C4478; --acc-ink: #1E3A8A;
+  --acc-soft: #E2EBFA; --acc-soft2: #C9D6EA; --acc-mid: #3B5695;
+  --acc-tint: #F0F4FB; --acc-glow: #F0F4FB;
+  --sage-50: #E2EBFA; --sage-100: #E2EBFA; --sage-200: #C9D6EA; --sage-300: #C9D6EA;
+  --sage-500: #3B5695; --sage-700: #1E3A8A; --sage-900: #1E3A8A;
+  --navy: #1E3A8A; --navy2: #2C4478;
+}
+
+/* ---------- 머리글·공통 ---------- */
+.mark { background: var(--acc); }
+.login-card {
+  background: var(--card); border: 1px solid var(--navy-border); border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.login-brand p { display: none; }              /* 부제(군더더기 안내) — 제목 한 줄만 */
+.login-brand h1 { font-size: 21px; letter-spacing: -.02em; }
+.btn.primary { box-shadow: none; }
+.input, .field .input { border: 1px solid var(--navy-border); }
+.trialbox { border: 1px dashed var(--navy-border); background: #F7F9FD; }
+.staff-entry .linkbtn { color: var(--brand); }
+.home-foot { display: none; }                  /* 맨 아래 중복 안내·링크 줄 없음 */
+
+/* ---------- 홈(단원 목록) ---------- */
+.home-h h2 { font-size: 20px; letter-spacing: -.02em; }
+.unit-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--sc, var(--acc)); border-radius: 15px;
+  box-shadow: var(--shadow);
+}
+.unit-hero { border: 1px solid var(--line); }
+.procbar .pchip, .procbar button { border-color: var(--navy-border); }
+
+/* ---------- 학습 본창 — 흰 화이트보드 유지 ---------- */
+.card { border-color: var(--line); }
+.top .chip { border-color: transparent; }
+
+/* ---------- 선생님 화면(admin) ---------- */
+.admin-side .mark, .side .mark { background: var(--brand); }
+.tabs .tab, .tab { border: 1px solid var(--navy-border); background: var(--card); color: var(--ink2); }
+.tab.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.panel, .acard { border: 1px solid var(--navy-border); }
+
+/* ---------- 로그인 카드 — 태블릿 한 화면에 들어오게 ---------- */
+.login-wrap { padding: 16px 0; }
+.login-card { padding: 22px 22px 18px; border-radius: 18px; }
+.login-brand { margin-bottom: 2px; }
+.pin-dots { margin: 4px 0 10px; }
+.pin-dots span { width: 13px; height: 13px; }
+.keypad { gap: 7px; }
+.key { height: 46px; border-radius: 11px; font-size: 19px; background: #fff; border-color: var(--line); }
+.login-card .field { margin-bottom: 10px; }
+.login-card .input { padding: 11px 13px; }
+.trialbox { margin-top: 12px; padding: 11px 12px 12px; }
+.trialbox .input { padding: 10px 12px; }
+.trialbox .btn { padding: 10px 14px; font-size: 15px; }
+.staff-entry { margin-top: 10px; }
+
+/* 누를 수 없는 버튼도 또렷하게 — 흐린 회색 글씨 금지 */
+.btn[disabled], .btn.primary[disabled] {
+  background: #E2EBFA; color: #55627A; border-color: #C9D6EA; opacity: 1;
+}
