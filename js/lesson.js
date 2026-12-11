@@ -177,6 +177,19 @@ window.KorLesson = function (unit) {
     if (S.blank.pos >= S.blank.queue.length) { moveStage(); return { advance: 'stage', stage: S.stage }; }
     return { advance: 'next' };
   }
+  /* 2026-12-11 원장님 지시 — "국과사도 그렇게 가도 되겠네" · "오답이 여러번이면 자동으로 본문 다시보기".
+     빈칸을 0번으로 되돌린다 — [본문 보기]를 열거나, 오답이 3회 쌓였을 때 부른다. */
+  function resetBlank() {
+    if (S.stage !== 'blank') return { advance: 'stay' };
+    S.blank.queue = ids(unit.blanks);
+    S.blank.pos = 0;
+    S.blank.tries = {};
+    S.blank.requeued = {};
+    S.blank.passed = 0;
+    S.blank.wrong = 0;
+    S.clean.blank = false;          /* 본문을 다시 봤으니 이 단계 만점은 아니다 */
+    return { advance: 'stay', reset: true };
+  }
 
   /* ---------------- 3차 선지 쪼개기 OX ---------------- */
   function oxItem() { return (unit.ox || [])[S.ox.idx] || null; }
@@ -731,7 +744,7 @@ window.KorLesson = function (unit) {
     current: current, progress: progress, report: report,
     answerHook: answerHook,
     markConceptSeen: markConceptSeen, nextConcept: nextConcept,
-    answerBlank: answerBlank, nextBlank: nextBlank,
+    answerBlank: answerBlank, nextBlank: nextBlank, resetBlank: resetBlank,
     answerOx: answerOx, answerFix: answerFix, nextOx: nextOx,
     answerMc: answerMc, answerHint: answerHint, answerSplit: answerSplit, answerCause: answerCause,
     splitNegative: splitNegative, splitTruth: splitTruth, splitChoices: splitChoices,

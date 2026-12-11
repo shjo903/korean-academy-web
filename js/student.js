@@ -995,7 +995,7 @@
     }
     unit = u;
     engine = window.KorLesson(u);
-    cloze = null; clozeSeen = {}; clearClozeStart();   /* 단원을 새로 열면 지그재그 구멍도 처음부터 */
+    cloze = null; clozeSeen = {}; clozePeekKey = ''; blankPeekOn = false; clearClozeStart();   /* 단원을 새로 열면 지그재그 구멍도 처음부터 */
     renderedKey = '';
     wrongToday = [];               /* 이 단원에서 틀린 문항 — 마칠 때 마무리 오답 테스트 */
     finalTest = null;
@@ -1486,6 +1486,8 @@
   function render() {
     if (!engine || !unit) return;
     var cur = engine.current();
+    if (blankPeekOn && cur.stage !== 'blank') blankPeekOn = false;   /* 단계를 벗어나면 본문 보기는 접는다 */
+    if (clozePeekKey && cur.stage !== 'concept') clozePeekKey = '';
     if (termPopAt) closeTermPop();
     renderRail(cur);
     renderProgress();
@@ -1709,6 +1711,8 @@
      · 틀린 자리는 정답을 붙여 두고, 한 바퀴 뒤 [틀린 칸만 다시 풀기]로 한 번 더 푼다.
      · 다 채우면 같은 카드의 🎯 근거 문장 터치로 이어진다(구멍 → 근거 확인 → 다음 카드). */
   var cloze = null, clozeSeen = {}, clozeStartId = 0;
+  var clozePeekKey = '';        /* 2026-12-11 — '본문 보기'를 눌러 원문을 페쳐 둔 카드 키 */
+  var blankPeekOn = false;      /* 2026-12-11 — 2차 빈칸에서 [본문 보기]를 열어 둔 상태 */
   function clozeWord(raw, minLen) {
     var t = String(raw == null ? '' : raw).replace(/<[^>]*>/g, '').replace(/^[\s\u00a0]+|[\s\u00a0]+$/g, '');
     var l = t.replace(/\s+/g, '');
@@ -1819,6 +1823,35 @@
     out.sort(function (a, b) { return a < b ? -1 : (a > b ? 1 : 0); });   /* 가나다순 */
     return out;
   }
+  /* 2026-12-11 원장님 지시 — "빈칸넣기 보기가 하나씩 빠지던데 그러니까 나중에는 읽어보지도 않고
+     선택하네 선택하면 다른 보기가 추가되어 전체수가 유지되면 어떨까요?"
+     → 글자를 하나 놓을 때마다 그 보기 자리를 '예비 보기' 글자로 갈아 끼워 보기 수를 처음 그대로 둔다.
+     예비 글자는 같은 단원의 개념어·빈칸 정답 글자에서 가져오고, 모자라면 기본 글자로 채운다. */
+  var CLOZE_FILL = '가나다라마바사아자차카타파하거너더러머버서어저처커터퍼허고노도로모보소오조초코토포호구누두루무부수우주추쿠투푸후기니디리미비시이지치키티피히';
+  function clozeReserve(letters, seed) {
+    var have = {}, extra = [], i, out = [];
+    for (i = 0; i < String(letters || '').length; i++) have[letters.charAt(i)] = 1;
+    function addText(s) {
+      var t = String(s === null || s === undefined ? '' : s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, '');
+      for (var k = 0; k < t.length; k++) {
+        var ch = t.charAt(k);
+        if (!/[가-힣0-9A-Za-z]/.test(ch) || have[ch] || extra.indexOf(ch) >= 0) continue;
+        extra.push(ch);
+      }
+    }
+    ((unit && unit.concepts) || []).forEach(function (c) {
+      (c.terms || []).forEach(function (t) { addText(t && t.t); });
+    });
+    ((unit && unit.blanks) || []).forEach(function (b) { addText(b.answer); });
+    var start = ((seed || 0) * 7) % Math.max(1, CLOZE_FILL.length);
+    for (i = 0; i < CLOZE_FILL.length && out.length < 24; i++) {
+      var ch2 = CLOZE_FILL.charAt((i + start) % CLOZE_FILL.length);
+      if (have[ch2] || extra.indexOf(ch2) >= 0) continue;
+      extra.push(ch2);
+    }
+    for (i = 0; i < extra.length && out.length < 24; i++) out.push(extra[(i + start) % extra.length]);
+    return out;
+  }
   /* 빈칸 출제 순서 (2026-12-07 사용자 지시)
      "지문 전체를 위아래로 멀리 건너뛰지 말고 한 문단 안에서 앞→뒤→중간→앞… 로,
       문단별로 묶어 그 문단을 여러 번 자연스럽게 다시 읽게"
@@ -1853,10 +1886,11 @@
       var t = targets[i];
       t.no = i;
       t.base = z.letters.length;
-      t.chars = []; t.tileIdx = []; t.tiles = clozeTiles(t.letters, i); t.used = [];
+      t.chars = []; t.srcTile = []; t.tiles = clozeTiles(t.letters, i); t.used = [];
+      t.want = t.tiles.length;
+      t.reserve = clozeReserve(t.letters, i);      /* 쓴 보기 자리를 채울 예비 글자 */
       t.state = 'todo'; t.attempts = 0;
-      for (var k = 0; k < t.letters.length; k++) { t.chars.push(''); t.tileIdx.push(-1); }
-      for (var j = 0; j < t.tiles.length; j++) t.used.push(false);
+      for (var k = 0; k < t.letters.length; k++) { t.chars.push(''); t.srcTile.push(-1); }
       z.letters += t.letters;
     }
     z.queue = clozeZigzag(z.blanks);
@@ -1990,7 +2024,24 @@
       b.state = 'bad'; z.wrong += 1;
       toast('정답은 「' + b.term + '」 — 칸 옆에 보여 줬어요.', 'no');
     }
+    /* 2026-12-11 원장님 지시 — "빈칸넣기 오답이 여러번이면 그때는 자동으로 본문 다시보기"
+       → 오답이 3회 쌓이면(3·6·9…) 본문 전체를 페치고 구멍은 처음부터 다시 시작한다. */
+    if (b.state === 'bad' && autoPeekAfterWrong()) return;
     advanceCloze();
+  }
+  function autoPeekAfterWrong() {
+    var z = cloze;
+    if (!z || z.done || !z.wrong || z.wrong % 3 !== 0) return false;
+    var cur = engine && engine.current();
+    if (!cur || cur.stage !== 'concept') return false;
+    var key = cardKeyOf(cur);
+    delete clozeSeen[key];
+    if (!startCloze(cur)) return false;      /* 구멍이 처음(0번)부터 다시 시작된다 */
+    clozePeekKey = key;
+    last = null; lastAct = '';
+    toast('틀린 횟수가 많아 본문을 다시 읽고 처음부터 시작해요!', 'no');
+    render();
+    return true;
   }
   function advanceCloze() {
     var z = cloze, i;
@@ -2022,8 +2073,10 @@
       var b = z.blanks[i];
       if (b.state !== 'bad') continue;
       n += 1; b.state = 'todo';
-      for (var k = 0; k < b.chars.length; k++) { b.chars[k] = ''; b.tileIdx[k] = -1; }
-      for (var j = 0; j < b.used.length; j++) b.used[j] = false;
+      for (var k = 0; k < b.chars.length; k++) { b.chars[k] = ''; b.srcTile[k] = -1; }
+      b.tiles = clozeTiles(b.letters, b.no);      /* 보기도 처음 그대로 */
+      b.want = b.tiles.length;
+      b.reserve = clozeReserve(b.letters, b.no);
     }
     var todo = [];
     for (i = 0; i < z.blanks.length; i++) if (z.blanks[i].state === 'todo') todo.push(z.blanks[i]);
@@ -2032,12 +2085,33 @@
     cbScrollNext = true;
     toast('틀린 구멍 ' + n + '개만 □로 비웠어요 — 한 번 더 풀어 볼까요?', 'no');
   }
+  /* 2026-12-11 — 보기 글자 하나를 쓰면 그 자리를 예비 글자로 갈아 끼워 보기 수를 유지한다 */
+  function refillTile(b, slot) {
+    var empty = false, i;
+    for (i = 0; i < b.chars.length; i++) if (!b.chars[i]) { empty = true; break; }
+    if (!empty) return false;                       /* 이 빈칸을 다 채웠으면 그대로 채점 */
+    if (!b.reserve || !b.reserve.length) b.reserve = clozeReserve(b.letters, b.no);
+    if (!b.reserve || !b.reserve.length) return false;
+    b.tiles[slot] = b.reserve.shift();
+    return true;
+  }
+  /* 채운 칸의 글자를 보기로 되돌린다 — 그 칸을 채울 때 썼던 보기 자리에 그대로 돌려놓고,
+     그 자리에 있던 예비 글자는 다시 예비로 돌린다(보기 수는 그대로). */
+  function returnTileLetter(b, k) {
+    var ch = b.chars[k], slot = (b.srcTile && b.srcTile[k] >= 0) ? b.srcTile[k] : -1;
+    b.chars[k] = '';
+    if (b.srcTile) b.srcTile[k] = -1;
+    if (!ch || slot < 0) return;
+    if (!b.reserve) b.reserve = [];
+    b.reserve.unshift(b.tiles[slot]);
+    b.tiles[slot] = ch;
+  }
   function placeClozeTile(tileIdx, cellIdx) {
     var z = cloze;
     if (!z || z.done) return;
     var b = z.blanks[z.active];
     if (!b) return;
-    if (tileIdx < 0 || tileIdx >= b.tiles.length || b.used[tileIdx]) return;
+    if (tileIdx < 0 || tileIdx >= b.tiles.length || !b.tiles[tileIdx]) return;
     var at = -1;
     if (cellIdx == null || cellIdx < 0) at = b.chars.indexOf('');
     else {
@@ -2046,10 +2120,10 @@
       at = loc.k;
     }
     if (at < 0 || at >= b.chars.length) return;
-    if (b.chars[at]) b.used[b.tileIdx[at]] = false;   /* 있던 글자는 타일로 돌아간다 */
+    if (b.chars[at]) returnTileLetter(b, at);   /* 있던 글자는 타일로 돌아간다 */
     b.chars[at] = b.tiles[tileIdx];
-    b.tileIdx[at] = tileIdx;
-    b.used[tileIdx] = true;
+    b.srcTile[at] = tileIdx;
+    refillTile(b, tileIdx);                     /* 보기 수 유지 */
     if (b.chars.indexOf('') < 0) checkActiveBlank();
     render();
     if (cbScrollNext) { cbScrollNext = false; scrollActiveBlank(); }
@@ -2062,8 +2136,7 @@
     var b = loc.b, k = loc.k;
     if (b.state !== 'todo') return;
     if (!b.chars[k]) return;
-    b.used[b.tileIdx[k]] = false;
-    b.chars[k] = ''; b.tileIdx[k] = -1;
+    returnTileLetter(b, k);
     if (z.blanks[z.active] !== b) z.active = b.no;
     render();
   }
@@ -2104,12 +2177,36 @@
         (badN ? ' · 틀린 칸 ' + badN + '개' : '');
     }
     var tiles = b.tiles.map(function (ch, i) {
-      return '<button type="button" class="cb-tile' + (b.used[i] ? ' used' : '') + '" data-act="cb-tile" data-i="' + i + '"' +
-        (b.used[i] ? ' disabled' : '') + ' aria-label="' + esc(ch) + '글자">' + esc(ch) + '</button>';
+      return '<button type="button" class="cb-tile" data-act="cb-tile" data-i="' + i + '"' +
+        ' aria-label="' + esc(ch) + '글자">' + esc(ch) + '</button>';
     }).join('');
     return '<div class="cb-wrap' + (z.phase === 'retry' ? ' retry' : '') + '" id="clozeBox">' +
       '<div class="cb-hint">' + esc(head) + '</div>' +
-      '<div class="cb-tiles">' + tiles + '</div></div>';
+      '<div class="cb-tiles">' + tiles + '</div>' +
+      '<div class="cb-peekrow"><button class="cb-peek" type="button" data-act="cloze-peek">👀 본문 보기</button></div></div>';
+  }
+  /* 2026-12-11 원장님 지시 — "국과사도 그렇게 가도 되겠네 단 단원이 너무 짧으면 안됨".
+     구멍을 채우다 모르면 [본문 보기]로 지문을 통째로 다시 보고, 그 대신 구멍은 0번부터 다시 시작한다. */
+  function clozePeekHtml() {
+    return '<div class="cb-wrap peek" id="clozeBox">' +
+      '<div class="cb-hint">👀 본문 전체 — 구멍은 처음부터 다시 시작해요</div>' +
+      '<div class="cb-peekrow"><button class="cb-peek on" type="button" data-act="cloze-back">구멍 다시 풀기</button></div></div>';
+  }
+  function openClozePeek() {
+    var cur = engine && engine.current();
+    if (!cur || cur.stage !== 'concept') return;
+    var key = cardKeyOf(cur);
+    delete clozeSeen[key];
+    if (!startCloze(cur)) { toast('이 카드에는 구멍이 없어요.', 'no'); return; }
+    clozePeekKey = key;
+    last = null; lastAct = '';
+    toast('지문 전체를 보여 줄게요. 본문을 보면 구멍은 처음부터 다시 시작해요.', 'ok');
+    render();
+  }
+  function closeClozePeek() {
+    clozePeekKey = '';
+    render();
+    scrollActiveBlank();
   }
   /* 검사·화면 확인용 — 지금 빈칸부터 차례로 바른 글자를 넣어 끝까지 통과시킨다 */
   function clozeSolve() {
@@ -2122,10 +2219,11 @@
         if (b.chars[i]) continue;
         var want = b.letters.charAt(i), pick = -1;
         for (var k = 0; k < b.tiles.length; k++) {
-          if (!b.used[k] && b.tiles[k] === want) { pick = k; break; }
+          if (b.tiles[k] === want) { pick = k; break; }
         }
         if (pick < 0) return false;
-        b.chars[i] = want; b.tileIdx[i] = pick; b.used[pick] = true;
+        b.chars[i] = want; b.srcTile[i] = pick;
+        if (!refillTile(b, pick)) b.tiles[pick] = want;   /* 예비가 없으면 그대로 */
       }
       checkActiveBlank();
     }
@@ -2467,7 +2565,10 @@
     var isLast = (cur.idx + 1) >= cur.count;
     var ck = cardKeyOf(cur);
     if (cloze && cloze.key !== ck) cloze = null;
+    if (clozePeekKey && clozePeekKey !== ck) clozePeekKey = '';
     var cactive = (cloze && cloze.key === ck && !cloze.done) ? cloze : null;
+    /* 2026-12-11 — [본문 보기]를 눌러 지문을 페쳐 둔 카드면, 구멍 없이 지문을 그대로 보여 준다 */
+    var peekOn = !!(cactive && clozePeekKey === ck);
     var html = '';   /* 2026-12-06 꽉 찬 화면 — 단계 배지는 진행선과 겹쳐 지운다 */
     /* 2026-12-06 사용자 지시 — "본문에 단어 클릭하면 뜻이 나오게 하면 더좋고 그럼 두줄 확보"
        단어 칩 줄(독서 상황 | 독서 수준 | 난이도)과 '단어를 누르면…' 안내 줄을 지우고,
@@ -2478,10 +2579,10 @@
       '<span class="row" style="gap:6px;flex:0 0 auto;align-items:center">' +
       (termPool.length ? '<button class="term-btn" type="button" data-act="term-list" title="이 카드의 단어 · 한자 풀이" aria-label="단어 뜻 보기">漢</button>' : '') +
       '<span class="qno">' + (cur.idx + 1) + ' / ' + cur.count + '</span></span></div>' +
-      '<div class="body">' + (cactive ? decorateConceptBody(c.b, termPool, cactive.targets)
+      '<div class="body">' + (cactive ? decorateConceptBody(c.b, termPool, peekOn ? null : cactive.targets)
         : (revealDone[ck] ? decorateTerms(c.b, termPool) : wordWrapHtml(decorateTerms(c.b, termPool)))) + '</div>';
     /* 📖 지그재그 구멍 — 지문은 그대로 두고 지금 한 자리만 □ */
-    if (cactive) html += clozeAreaHtml();
+    if (cactive) html += peekOn ? clozePeekHtml() : clozeAreaHtml();
     if (c.tip) html += '<div class="tipcard">💡 1초 암기 팁 · ' + esc(c.tip) + '</div>';
     /* 🎯 근거 문장 터치 — 지문 속 정답 근거 문장을 손가락으로 직접 고른다.
        틀리면 고른 문장과 근거 문장을 1:1로 나란히 놓고 달라진 말만 빨갛게 보여 준다.
@@ -2528,6 +2629,8 @@
   function renderBlank(cur) {
     var it = cur.item;
     if (!it) return '';
+    /* 2026-12-11 — [본문 보기]를 열었으면 빈칸 대신 단원 본문(개념카드 원문)을 보여 준다 */
+    if (blankPeekOn) return blankPeekHtml();
     var text = esc(it.text).replace('@@', '<span class="blank-slot' + (last && last.ok ? ' filled' : '') + '">' +
       (last && last.ok ? esc(it.answer) : '　　　') + '</span>');
     var html = '' +
@@ -2550,13 +2653,46 @@
     if (!last) {
       html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답">' +
         '<button class="btn primary" data-act="blank-submit">확인</button></div>' +
-        wordBankHtml(it, 'blank-pick');
+        wordBankHtml(it, 'blank-pick') +
+        /* 2026-12-11 원장님 지시 — 모르는 게 있으면 [본문 보기]: 원문을 보고, 빈칸은 처음부터 다시 */
+        '<div class="cb-peekrow"><button class="cb-peek" type="button" data-act="blank-peek">👀 본문 보기</button></div>';
     } else {
       html += wordBankHtml(it, 'blank-pick', null, true);   /* 채점 뒤에도 보기는 아래에 그대로 — 정답과 견줘 보게 */
     }
     html += '</div>';
     void cur;
     return html;
+  }
+  /* 2차 빈칸의 본문 보기 — 이 단원 개념카드 원문을 그대로 펼쳐 보여 준다 */
+  function blankPeekHtml() {
+    var cards = (unit.concepts || []).map(function (c) {
+      return '<div class="peek-card"><div class="peek-h">' + esc(c.h || '') + '</div>' +
+        '<div class="peek-b">' + String(c.b || '') + '</div></div>';
+    }).join('');
+    return '<div class="cb-wrap peek" id="clozeBox">' +
+      '<div class="cb-hint">👀 본문 전체 — 빈칸은 처음부터 다시 시작해요</div>' +
+      '<div class="cb-peekrow"><button class="cb-peek on" type="button" data-act="blank-back">빈칸 다시 풀기</button></div></div>' +
+      '<div class="peek-body">' + cards + '</div>';
+  }
+  /* 본문 보기를 열고 빈칸을 0번으로 되돌린다 — 손으로 눌렀을 때(auto=false)·오답 3회로 자동으로(auto=true) */
+  function openBlankPeek(auto) {
+    var cur = engine && engine.current();
+    if (!cur || cur.stage !== 'blank') return;
+    cancelAutoNext();
+    blankPeekOn = true;
+    last = null; lastAct = '';
+    if (engine.resetBlank) engine.resetBlank();     /* 빈칸은 처음(0번)부터 */
+    saveSnapshot();
+    toast(auto ? '틀린 횟수가 많아 본문을 다시 읽고 처음부터 시작해요!'
+               : '본문 전체를 보여 줄게요. 빈칸은 처음부터 다시 시작해요.', auto ? 'no' : 'ok');
+    render();
+  }
+  function maybeAutoBlankPeek() {
+    var st = engine && engine.S();
+    if (!st || st.stage !== 'blank') return false;
+    if (!st.blank || !st.blank.wrong || st.blank.wrong % 3 !== 0) return false;
+    openBlankPeek(true);
+    return true;
   }
 
   function renderOx(cur) {
@@ -2854,7 +2990,8 @@
         btns.push('<button class="btn primary" data-act="concept-next">' + nxt + '</button>');
       }
     } else if (cur.stage === 'blank') {
-      if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸 →' : '넘어가기 →') + '</button>');
+      if (blankPeekOn) btns.push('<button class="btn primary" data-act="blank-back">빈칸 다시 풀기</button>');
+      else if (last) btns.push('<button class="btn primary" data-act="next">' + (last.ok ? '다음 빈칸 →' : '넘어가기 →') + '</button>');
     } else if (cur.stage === 'ox') {
       if (cur.phase === 'ask' && last && last.feedback && last.feedback.retry) btns.push('<button class="btn primary" data-act="retry">한 번 더 풀기</button>');
       else if (cur.phase === 'fail' || cur.phase === 'done' || (last && !last.ok && !last.feedback.retry)) btns.push('<button class="btn primary" data-act="next">다음 선지 →</button>');
@@ -2962,6 +3099,8 @@
     /* 다음 단계 문항으로 넘어가면 직전 피드백은 지운다 — 1줄 인출에 옛 '정확해요' 카드가 남지 않게 */
     if (cur && cur.stage === 'mc' && cur.phase === 'recall' && act === 'related') { last = null; lastAct = ''; }
     var auto = !!(last && res.ok && canAutoNext(act, cur));
+    /* 2026-12-11 — 2차 빈칸에서 오답이 3회 쌓이면 스스로 본문 보기로 넘어가고 빈칸은 처음부터 다시 */
+    if (act === 'blank' && res.ok === false && maybeAutoBlankPeek()) return;
     /* 2026-12-06 사용자 지시 — "자동넘김 안되는것도 있고 해설볼때도 자동 넘김되어야됨"
        해설을 보는 화면(오답 풀이·정답 풀이)도 충분히 읽을 시간을 주고 자동으로 넘어간다.
        다시 풀어야 하는 화면(재시도)은 engine.canNext()가 false라 그대로 머문다. */
@@ -3052,6 +3191,8 @@
       if (cloze && cloze.phase === 'review') { startClozeRetry(); render(); scrollActiveBlank(); }
       return;
     }
+    if (act === 'cloze-peek') { openClozePeek(); return; }
+    if (act === 'cloze-back') { closeClozePeek(); return; }
     if (act === 'term') { openTermPop(n, Number(n.getAttribute('data-i'))); return; }
     if (act === 'term-list') { openTermList(); return; }
     if (act === 'term-close') { closeTermPop(); return; }
@@ -3066,6 +3207,8 @@
       after(engine.answerBlank(v), 'blank');
       return;
     }
+    if (act === 'blank-peek') { openBlankPeek(false); return; }
+    if (act === 'blank-back') { blankPeekOn = false; render(); return; }
     if (act === 'ox') { after(engine.answerOx(n.getAttribute('data-v') === '1'), 'ox'); return; }
     if (act === 'fix-submit') { submitFix(); return; }
     if (act === 'fix-pick') { after(engine.answerFix(n.getAttribute('data-v')), 'fix'); return; }
@@ -5976,11 +6119,11 @@
                targets: cloze.blanks.map(function (t) { return t.term; }),
                active: cloze.active, phase: cloze.phase, round: cloze.round, wrong: cloze.wrong,
                queue: cloze.queue.slice(), qi: cloze.qi, bad: bad,
-               tiles: b ? b.tiles.slice() : [], used: b ? b.used.slice() : [],
+               tiles: b ? b.tiles.slice() : [], used: b ? b.tiles.map(function () { return false; }) : [],
                cells: b ? b.chars.slice() : [],
                blanks: cloze.blanks.map(function (x) {
                  return { no: x.no, term: x.term, letters: x.letters, base: x.base, chars: x.chars.slice(),
-                          tiles: x.tiles.slice(), used: x.used.slice(), state: x.state, piece: x.piece,
+                          tiles: x.tiles.slice(), used: x.tiles.map(function () { return false; }), state: x.state, piece: x.piece,
                           para: (x.para == null ? x.piece : x.para), s: x.s, e: x.e };
                }) };
     },

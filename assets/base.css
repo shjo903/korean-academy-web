@@ -1085,6 +1085,20 @@ body.game-playing #demoBanner{display:none}
 }
 .cb-tile:active{border-color:var(--acc);background:var(--acc-soft);color:var(--acc-deep)}
 .cb-tile.used{opacity:.26}
+/* 2026-12-11 — 본문 보기 (구멍을 풀다가 지문을 통째로 확인 — 누르면 구멍은 처음부터) */
+.cb-peekrow{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:7px}
+.cb-peek{border:1.5px solid var(--acc-soft2);background:#fff;color:var(--acc-deep);
+  font-weight:800;font-size:12.5px;line-height:1;border-radius:999px;padding:7px 12px;
+  -webkit-tap-highlight-color:transparent}
+.cb-peek:active{background:var(--acc-soft)}
+.cb-peek.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cb-wrap.peek{border-style:solid}
+/* 본문 보기 — 펼쳐 보는 원문 카드 (2026-12-11) */
+.peek-body{margin-top:12px;padding-bottom:8px}
+.peek-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:9px}
+.peek-h{font-size:14px;font-weight:900;color:var(--ink);margin-bottom:5px}
+.peek-b{font-size:clamp(15px,1.5vw,20px);line-height:1.75;color:var(--ink);word-break:keep-all}
+.peek-b b{color:var(--acc-deep)}
 .cb-group.active .cb-cell{border-color:var(--acc);border-bottom-width:3px;box-shadow:0 0 0 2.5px var(--acc-soft)}
 .cb-group.active .cb-cell:not(.filled){animation:cbBlink 1.8s ease-in-out infinite}
 @keyframes cbBlink{0%,100%{background:#fff}50%{background:var(--acc-tint)}}
