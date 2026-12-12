@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="assets/base.css?v=20261209k3">
 <link rel="stylesheet" href="assets/student.css?v=20261209k3">
 <link rel="stylesheet" href="assets/navy.css?v=20261212a">
+<link rel="stylesheet" href="assets/miniapp.css?v=20261212a">
 </head>
 <body>
 <div class="shell">
@@ -105,51 +106,83 @@
   </div>
 
   <!-- ================= 홈(과목·단원 목록) ================= -->
+  <!-- ================= 홈(학년군·단원 목록) =================
+       2026-12-12 원장님 지시 — 수학 앱과 같은 미니앱 스타일
+       머리는 한 줄([국] 국어끝판왕 · ≡ · ⋯)만 두고, 인사·오늘의 진도·출결·저장 상태·버전·
+       계정·도움말·하원·선생님 호출은 ≡(오늘) · ⋯(내 정보) 서랍으로 접었다.
+       본문은 {이름}의 오늘의 학습 → [초등][중등][고등] 색 알약 → [− 교재 +] → 한 줄 메뉴만. -->
   <div id="homeView" hidden>
-    <header class="top">
+    <header class="top mtop">
+      <button class="mtool" id="homeMenuBtn" type="button" aria-expanded="false"
+        aria-controls="menuSheet" title="오늘 — 오늘의 진도 · 출결">≡</button>
       <div class="brand">
         <div class="mark">국</div>
         <div>
           <div class="unit" id="homeTitle">국어끝판왕</div>
         </div>
       </div>
-      <div class="tags">
-        <button class="chip preview pv-open" id="previewChip" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫 미리보기 ▾</button>
-        <span class="ver" id="verHome" title="앱 버전">v–</span>
-        <span class="sync" id="syncChip"><i></i><span id="syncText">저장 준비</span></span>
-        <div class="who">
-          <div class="avatar" id="homeAvatar">–</div>
-          <div><b id="homeName">–</b><span id="homeMeta">–</span></div>
-        </div>
-        <button class="btn ghost sm" id="outBtn">하원</button>
-        <button class="btn ghost sm teacher-btn" id="teacherBtn" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
-        <button class="btn ghost sm help-btn" id="helpBtn" type="button" title="도움말" aria-label="도움말">?</button>
-      </div>
+      <button class="mtool" id="homeMoreBtn" type="button" aria-expanded="false"
+        aria-controls="moreSheet" title="내 정보 · 암기법 · 선생님 화면 · 하원">⋯</button>
     </header>
 
-    <div class="home">
-      <div class="home-h">
-        <div>
-          <h2 id="greet">안녕하세요</h2>
-        </div>
-        <button class="btn soft sm" id="encyBtn">💡 암기법 대백과</button>
-      </div>
-
-      <!-- 🌱 [초등] [중등] [고등] — 인사·안내 줄 바로 아래에서 학년군부터 고른다 -->
-      <div class="subject-tabs" id="subjectTabs"></div>
-
+    <!-- ≡ 서랍 — 오늘 (오늘의 진도 · 출결) -->
+    <div class="msheet" id="menuSheet" hidden>
+      <div class="msheet-h"><b>오늘</b>
+        <button class="msheet-x" id="menuClose" type="button">닫기</button></div>
       <div id="planCard" class="plan" hidden></div>
       <div id="attLine" class="attline" hidden></div>
+    </div>
 
-      <!-- 🗂️ 교재·과정 칩 — 학년군 하나에 단원 카드가 길게 늘어지지 않게 교재별로 한 번에 나뉜다
-           (2026-12-07 원장님 #34307). 칩 한 번 → 단원 카드 한 번 = 두 번 터치. -->
-      <div class="procbar" id="procBar" role="tablist" aria-label="교재 고르기" hidden></div>
+    <!-- ⋯ 서랍 — 내 정보·부가 기능 -->
+    <div class="msheet" id="moreSheet" hidden>
+      <div class="msheet-h"><b>내 정보</b>
+        <button class="msheet-x" id="moreClose" type="button">닫기</button></div>
+      <div class="macc">
+        <div class="avatar" id="homeAvatar">–</div>
+        <div><b id="homeName">–</b><span id="homeMeta">–</span></div>
+      </div>
+      <div class="mchips">
+        <span class="chip preview" id="previewChip" hidden>👨‍🏫 미리보기</span>
+        <span class="ver" id="verHome" title="앱 버전">v–</span>
+        <span class="sync" id="syncChip"><i></i><span id="syncText">저장 준비</span></span>
+      </div>
+      <div class="mact">
+        <button class="mactrow" id="encyBtn" type="button">💡 암기법 대백과 <span>두문자·연상·비교표</span></button>
+        <button class="mactrow" id="teacherRow" type="button">🙋 선생님 호출 <span>비밀번호 필요</span></button>
+        <a class="mactrow" href="admin.html">선생님 화면 <span>등록·설정은 선생님만</span></a>
+        <button class="mactrow" id="outRow" type="button">하원 <span>오늘 학습 마치기</span></button>
+      </div>
+    </div>
+    <div class="mscrim" id="sheetScrim" hidden></div>
 
-      <div class="unit-list" id="unitList"></div>
+    <div class="home">
+      <!-- 🌱 환영 카드 — '{학생}의 오늘의 학습' -->
+      <div id="welcomeCard"></div>
 
-      <div class="home-foot">
-        <span>수학을풀다학원 · 국어끝판왕</span>
-        <a href="admin.html">선생님 화면</a>
+      <!-- 🌱 [초등] [중등] [고등] — 학년군 색 그대로 -->
+      <div class="subject-tabs" id="subjectTabs"></div>
+
+      <!-- [− 교재 +] 교재 스테퍼 (비상 2-1 같은 내신 교재가 기본) -->
+      <div id="termStep" hidden></div>
+
+      <!-- 한 줄 카드 — 교과서·개념·전체·영역별·누적오답 … (들어간 곳은 [나가기]로 한 단계 위) -->
+      <div id="pickBox" hidden>
+        <div class="pickbar">
+          <button class="btn ghost sm" id="pickBack" type="button" title="한 단계 위로">나가기</button>
+          <div class="pickcrumb" id="pickCrumbs"></div>
+          <span class="pickcnt" id="pickCnt"></span>
+        </div>
+      </div>
+      <div class="course-grid" id="courseGrid"></div>
+
+      <!-- 옛 화면의 자리 — 값만 채우고 화면에는 나오지 않는다(스크립트 호환) -->
+      <div hidden>
+        <span id="greet">안녕하세요</span>
+        <div class="procbar" id="procBar" hidden></div>
+        <div class="unit-list" id="unitList"></div>
+        <button id="helpBtn" type="button"></button>
+        <button class="btn ghost sm teacher-btn" id="teacherBtn" type="button"></button>
+        <button class="btn ghost sm" id="outBtn" type="button"></button>
       </div>
     </div>
   </div>

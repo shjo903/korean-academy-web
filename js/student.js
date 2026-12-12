@@ -617,7 +617,7 @@
     });
     n.querySelectorAll('[data-game]').forEach(function (b) {
       b.addEventListener('click', function () { openGameMenu(unitOf(b.getAttribute('data-game'))); });
-    });
+    });    miniRender();            /* 한 줄 카드 홈 (2026-12-12 미니앱 스타일) */
   }
 
   function renderPlan() {
@@ -6222,5 +6222,441 @@
     rankOf: function (uid) { return window.KorGames.rankTop(uid || (unit ? unit.id : ''), 5); },
     comma: comma
   };
+
+  /* ================================================================
+     🎨 미니앱 스타일 홈 — 한 줄 카드 · 계층 드릴다운 (2026-12-12 원장님 지시)
+       수학 앱(work/academy-web)과 같은 구성: ≡ · ⋯ · {이름}의 오늘의 학습 ·
+       [− 교재 +] 스테퍼 · 한 줄 메뉴 · 드릴다운 · [나가기]는 직전 카테고리로.
+     ================================================================ */
+  var mini = { lv: '', cat: '', area: '', due: -1 };
+
+  /* 영역별 — 초·중·고를 가로지르는 국어 갈래 7개 */
+  var MINI_AREAS = [
+    { key: 'word', name: '어휘·맞춤법', icon: '📝', ids: ['ele-vocab'],
+      desc: '헷갈리는 맞춤법과 기초 어휘' },
+    { key: 'gram', name: '문법', icon: '🧩', ids: ['mid-grammar', 'mid-bs-2-1'],
+      desc: '음운·품사, 피동·인용 표현' },
+    { key: 'lit', name: '문학', icon: '📚', ids: ['mid-lit', 'mid-bs-1-2'],
+      desc: '표현법·시점·갈등, 작품 감상' },
+    { key: 'read', name: '읽기·독해', icon: '📖', ids: ['ele-read', 'mid-bs-1-1', 'hig-reading'],
+      desc: '중심 문장·근거 찾기, 구조 독해' },
+    { key: 'write', name: '쓰기', icon: '✏️', ids: ['mid-bs-3-1', 'mid-bs-3-2'],
+      desc: '설명·논증 방법과 글쓰기' },
+    { key: 'talk', name: '듣기·말하기', icon: '🗣️', ids: ['mid-bs-4-1', 'mid-bs-4-2'],
+      desc: '듣기·말하기 점검, 발표' },
+    { key: 'media', name: '매체', icon: '📺', ids: ['mid-bs-2-2'],
+      desc: '매체 자료의 재현 방식' }
+  ];
+
+  function miniHasBatchim(w) {
+    var s = String(w || '').replace(/\\s+/g, '');
+    if (!s) return null;
+    var c = s.charCodeAt(s.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return null;
+    return (c - 0xAC00) % 28 !== 0;
+  }
+  function miniVocative(name) {
+    var n = String(name || '').trim();
+    if (!/^[가-힣]+$/.test(n)) return n || '친구';
+    if (n.length === 3) n = n.slice(1);
+    else if (n.length === 4 && ['남궁', '황보', '제갈', '선우', '독고', '사공'].indexOf(n.slice(0, 2)) >= 0) n = n.slice(2);
+    var b = miniHasBatchim(n);
+    return b === null ? n : n + (b ? '아' : '야');
+  }
+  function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function miniRow(o) {
+    var tag = o.tag || 'button';
+    return '<' + tag + ' class="mrow' + (o.cls ? ' ' + o.cls : '') + '" ' + (o.attr || '') +
+      (tag === 'button' ? ' type="button"' : '') + (o.style ? ' style="' + o.style + '"' : '') + '>' +
+      '<span class="ic' + (o.ic2 ? ' ' + o.ic2 : '') + '">' + (o.icon || '📘') + '</span>' +
+      '<span class="mt"><b>' + o.title + '</b>' +
+        (o.desc ? '<span class="md">' + o.desc + '</span>' : '') + '</span>' +
+      (o.extra || '') +
+    '</' + tag + '>';
+  }
+  function miniCrumb(parts) {
+    return parts.map(function (p, i) {
+      return i === parts.length - 1 ? '<span class="cur">' + esc(p) + '</span>' : esc(p);
+    }).join('<span class="sep">·</span>');
+  }
+  function miniUnitsOf(sb) {
+    var s = subjectOf(sb);
+    var ids = (s.units || []).filter(function (id) { return UNITS[id]; });
+    if (!ids.length) ids = Object.keys(UNITS).filter(function (k) { return UNITS[k].subject === sb; });
+    return ids;
+  }
+  function miniBookOf(id) {
+    var u = UNITS[id];
+    return String((u && u.book) || '공통');
+  }
+  function miniGradeRank(g) {
+    var s = String(g || '');
+    var m = s.match(/^중\\s*(\\d)/); if (m) return 10 + Number(m[1]);
+    m = s.match(/^고\\s*(\\d)/); if (m) return 20 + Number(m[1]);
+    m = s.match(/^초\\s*(\\d)/); if (m) return Number(m[1]);
+    return 5;
+  }
+  function miniOrdered(ids) {
+    return ids.slice().sort(function (a, b) {
+      var ua = UNITS[a], ub = UNITS[b];
+      if (!ua || !ub) return 0;
+      var d = miniGradeRank(ua.grade) - miniGradeRank(ub.grade);
+      if (d) return d;
+      return String(ua.no || '').localeCompare(String(ub.no || ''));
+    });
+  }
+  function miniCurProc(sb) {
+    var groups = procGroups(miniUnitsOf(sb));
+    var cur = procSel[sb];
+    if (!cur || (cur !== 'all' && !groups.some(function (x) { return x.key === cur; }))) {
+      cur = defaultProc(groups, miniUnitsOf(sb));
+      procSel[sb] = cur;
+    }
+    return cur;
+  }
+  function miniIdsForProc(sb) {
+    var groups = procGroups(miniUnitsOf(sb));
+    var cur = miniCurProc(sb);
+    if (cur === 'all') return miniUnitsOf(sb);
+    for (var i = 0; i < groups.length; i++) if (groups[i].key === cur) return groups[i].units;
+    return miniUnitsOf(sb);
+  }
+  function miniProgressOf(id) {
+    var st = unitStats(id);
+    var p = progOf(id);
+    if (p && p.lesson) return '5단계 완료';
+    if (st.attempts) return '기록 ' + st.attempts + '문제';
+    return '새 단원';
+  }
+  function miniUnitRow(id) {
+    var u = UNITS[id];
+    if (!u) return '';
+    var s = subjectOf(u.subject);
+    var badge = u.no || '·';
+    var long = String(badge).length > 2;
+    /* 줄 전체가 누르는 자리(div) — 안에 인쇄 단추를 따로 둘 수 있게 버튼 대신 div */
+    return miniRow({
+      tag: 'div',
+      attr: 'data-unit="' + esc(id) + '"',
+      icon: esc(badge), ic2: 'badge' + (long ? ' long' : ''),
+      style: '--sc:' + esc(s.color || '#2C4478'),
+      title: esc(u.title),
+      desc: esc(u.grade || '') + ' · ' + itemCount(u) + '문항 · ' + esc(miniProgressOf(id)) + (miniBookOf(id) !== '공통' ? ' · ' + esc(miniBookOf(id)) : ''),
+      extra: '<button class="mprint" type="button" data-print="' + esc(id) + '" title="이 단원 연습장 인쇄" aria-label="연습장 인쇄">🖨</button>'
+    });
+  }
+  function miniBindUnits(mode) {
+    $all('#courseGrid [data-unit]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('[data-print]')) return;
+        var id = b.getAttribute('data-unit');
+        if (mode === 'game') { if (UNITS[id]) openGameMenu(UNITS[id]); return; }
+        openUnit(id);
+      });
+    });
+    $all('#courseGrid [data-print]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        printUnit(b.getAttribute('data-print'));
+      });
+    });
+  }
+
+  /* ① 환영 카드 */
+  function miniWelcome() {
+    var el = $('welcomeCard');
+    if (!el) return;
+    var st = sessionStudent();
+    if (!st) { el.hidden = true; el.innerHTML = ''; return; }
+    var name = String(st.name || '학생');
+    var hello = preview
+      ? '안녕하세요 ' + name + '! 오늘 하루도 열심히 공부해보자~ 화이팅'
+      : '안녕 ' + miniVocative(name) + ' 오늘 하루도 열심히 공부해보자~ 화이팅';
+    var pick = miniPlanUnit();
+    if (mini.due < 0) miniDueCount();
+    function flow(label, sub, on, act) {
+      return '<button class="fb' + (on ? ' on' : '') + '" type="button" data-flow="' + act + '">' +
+        '<b>' + label + '</b><small>' + sub + '</small></button>';
+    }
+    var dueN = mini.due < 0 ? 0 : mini.due;
+    el.innerHTML = '<div class="wcard">' +
+        '<div class="wc-h"><span class="wc-ic">🌱</span><b>' + esc(name) + '의 오늘의 학습</b></div>' +
+        '<div class="wc-hello">' + esc(hello) + '</div>' +
+        '<div class="wc-flow">' +
+          flow('누적오답', mini.due < 0 ? '확인 중' : (dueN ? dueN + '문항' : '없음'), dueN > 0, 'due') +
+          '<span class="fa">→</span>' +
+          flow('본학습', pick ? '오늘의 단원' : '단원 고르기', !!pick, 'study') +
+          '<span class="fa">→</span>' +
+          flow('게임', pick ? '그 단원으로' : '단원 고르기', false, 'game') +
+        '</div>' +
+      '</div>';
+    el.hidden = (mini.lv !== '');
+    $all('#welcomeCard [data-flow]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var a = b.getAttribute('data-flow');
+        var u = miniPlanUnit();
+        if (a === 'due') { miniReviewStart(); return; }
+        if (!u) { toast('단원 목록에서 단원을 먼저 골라 주세요.', 'ok'); return; }
+        if (a === 'study') openUnit(u.id);
+        else if (a === 'game') openGameMenu(UNITS[u.id] || u);
+      });
+    });
+  }
+  function miniPlanUnit() {
+    if (lockedMode() && assign) {
+      var cur = currentAssignUnit();
+      return UNITS[cur] || null;
+    }
+    var ids = miniUnitsOf(subject).filter(function (id) { return UNITS[id]; });
+    var today = U.dayKey();
+    for (var i = 0; i < ids.length; i++) {
+      var has = myAttempts.some(function (a) { return a.course_id === ids[i] && !!a.created_at && U.dayKey(a.created_at) === today; });
+      if (!has) return UNITS[ids[i]];
+    }
+    return UNITS[ids[0]] || null;
+  }
+  function miniDueCount() {
+    if (!RV) { mini.due = 0; return; }
+    rvCtx().then(function (ctx) {
+      var list = ctx ? rvDueItems(ctx) : [];
+      var changed = (mini.due !== list.length);
+      mini.due = list.length;
+      if (changed && view === 'home') miniRender();
+    }).catch(function () { mini.due = 0; });
+  }
+  function miniReviewStart() {
+    if (!RV) { toast('복습을 불러오지 못했어요.', 'no'); return; }
+    rvCtx().then(function (ctx) {
+      var list = ctx ? rvDueItems(ctx) : [];
+      if (!list.length) { toast('지금 복습할 누적 오답이 없어요.', 'ok'); return; }
+      var s = sessionStudent() || {};
+      RV.openSession({
+        title: '🔁 오늘의 누적 오답 복습',
+        subtitle: (s.name || '') + ' · ' + list.length + '문항',
+        brand: '국어끝판왕', mode: 'review', items: list,
+        onAnswer: function (it, ok) { rvAnswer(it, ok, true); },
+        onDone: function (res) {
+          rvMarkStartDay(); mini.due = 0;
+          if (res && res.total) toast('누적 오답 복습 완료 · ' + res.correct + '/' + res.total, 'ok');
+          if (view === 'home') miniRender();
+        },
+        onSkip: function () { rvMarkStartDay(); mini.due = 0; if (view === 'home') miniRender(); }
+      });
+    }).catch(function () { toast('복습을 열지 못했어요.', 'no'); });
+  }
+
+  /* ② 교재 스테퍼 [− 공통 +] */
+  function miniTermStep() {
+    var el = $('termStep');
+    if (!el) return;
+    if (mini.lv === 'area' || mini.lv === 'areaUnits' || mini.lv === 'due') { el.hidden = true; el.innerHTML = ''; return; }
+    var groups = procGroups(miniUnitsOf(subject));
+    var list = [{ key: 'all', label: '전체', units: miniUnitsOf(subject) }].concat(groups);
+    if (list.length < 2) { el.hidden = true; el.innerHTML = ''; return; }
+    var cur = miniCurProc(subject);
+    var i = 0;
+    list.forEach(function (g, k) { if (g.key === cur) i = k; });
+    var shown = list[i] ? list[i].units.length : 0;
+    el.innerHTML = '<div class="termstep">' +
+      '<button class="tsb" id="termPrev" type="button"' + (i <= 0 ? ' disabled' : '') + ' aria-label="이전 교재">−</button>' +
+      '<div class="tsv"><b>' + esc(list[i] ? list[i].label : '전체') + '</b><small>' +
+        esc(subjectOf(subject).name + ' · ' + shown + '단원') + '</small></div>' +
+      '<button class="tsb" id="termNext" type="button"' + (i >= list.length - 1 ? ' disabled' : '') + ' aria-label="다음 교재">+</button>' +
+    '</div>';
+    el.hidden = false;
+    function go(d) {
+      var j = i + d;
+      if (j < 0 || j >= list.length) return;
+      procSel[subject] = list[j].key;
+      mini.lv = ''; mini.cat = '';
+      miniRender();
+    }
+    var pv = $('termPrev'), nx = $('termNext');
+    if (pv) pv.addEventListener('click', function () { go(-1); });
+    if (nx) nx.addEventListener('click', function () { go(1); });
+  }
+
+  /* ③ 그리기 */
+  function miniRender() {
+    var grid = $('courseGrid');
+    if (!grid) return;
+    miniWelcome();
+    miniTermStep();
+    var box = $('pickBox'), back = $('pickBack'), crumbs = $('pickCrumbs'), cnt = $('pickCnt');
+    if (box) box.hidden = (mini.lv === '');
+    if (cnt) cnt.textContent = '';
+    if (back && !back.__mini) { back.__mini = 1; back.addEventListener('click', miniBack); }
+
+    var sb = subject;
+    var ids = miniIdsForProc(sb);
+    var s = subjectOf(sb);
+    var books = {};
+    ids.forEach(function (id) { books[miniBookOf(id)] = (books[miniBookOf(id)] || 0) + 1; });
+    var nBook = ids.filter(function (id) { return miniBookOf(id) !== '공통'; }).length;
+    var nCommon = ids.filter(function (id) { return miniBookOf(id) === '공통'; }).length;
+
+    /* ---------- 홈 뿌리 ---------- */
+    if (mini.lv === '') {
+      if (crumbs) crumbs.innerHTML = '';
+      var due = mini.due < 0 ? 0 : mini.due;
+      grid.innerHTML =
+        miniRow({ attr: 'data-cat="book"', icon: '📖', title: '교과서 단원',
+          desc: nBook ? nBook + '단원 · 내신 교과서 진도(' + esc(Object.keys(books).filter(function (b) { return b !== '공통'; }).join(' · ') || '교과서') + ')'
+                      : '이 교재에는 교과서 단원이 없습니다' }) +
+        miniRow({ attr: 'data-cat="common"', icon: '🧠', title: '개념·유형 단원',
+          desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 교재에는 개념 단원이 없습니다' }) +
+        miniRow({ attr: 'data-cat="all"', icon: '🗂️', title: '전체 단원',
+          desc: ids.length + '단원 · 교과서·개념 한자리' }) +
+        miniRow({ attr: 'data-cat="area"', icon: '🧭', title: '영역별',
+          desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
+        '<div style="height:4px"></div>' +
+        miniRow({ attr: 'data-cat="due"', icon: '🔁', title: '누적오답',
+          desc: mini.due < 0 ? '확인 중…' : (due ? '오늘 복습 ' + due + '문항' : '오늘 복습할 오답이 없어요') }) +
+        miniRow({ attr: 'data-cat="ency"', icon: '💡', title: '암기법 대백과',
+          desc: '두문자 · 연상 · 비교표로 한 번에' }) +
+        miniRow({ attr: 'data-cat="game"', icon: '🎮', title: '게임',
+          desc: '단원을 골라 ' + esc(s.name) + ' 게임으로 복습' });
+      $all('#courseGrid [data-cat]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var c = b.getAttribute('data-cat');
+          if (c === 'ency') { openEncy(subject); return; }
+          mini.lv = c; mini.cat = c;
+          miniRender();
+        });
+      });
+      return;
+    }
+
+    /* ---------- 교과서 · 개념 · 전체 · 게임 ---------- */
+    if (mini.lv === 'book' || mini.lv === 'common' || mini.lv === 'all' || mini.lv === 'game') {
+      var names = { book: '교과서 단원', common: '개념·유형 단원', all: '전체 단원', game: '게임' };
+      var list = ids;
+      if (mini.lv === 'book') list = ids.filter(function (id) { return miniBookOf(id) !== '공통'; });
+      else if (mini.lv === 'common') list = ids.filter(function (id) { return miniBookOf(id) === '공통'; });
+      var cur = miniCurProc(sb);
+      if (crumbs) crumbs.innerHTML = miniCrumb([names[mini.lv], cur === 'all' ? '전체 교재' : cur]);
+      if (cnt) cnt.textContent = list.length + '단원';
+      if (!list.length) {
+        grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">' + s.mark + '</div>' +
+          '<div class="ceb-t">' + esc(names[mini.lv]) + '이 아직 없습니다</div>' +
+          '<div class="ceb-d">위 − + 로 다른 교재를 보거나, 자료가 들어오면 이 자리에 열립니다.</div></div>';
+        return;
+      }
+      grid.innerHTML = miniOrdered(list).map(miniUnitRow).join('');
+      miniBindUnits(mini.lv === 'game' ? 'game' : '');
+      return;
+    }
+
+    /* ---------- 영역별 ---------- */
+    if (mini.lv === 'area') {
+      if (crumbs) crumbs.innerHTML = miniCrumb(['영역별']);
+      if (cnt) cnt.textContent = MINI_AREAS.length + '영역';
+      grid.innerHTML = MINI_AREAS.map(function (a) {
+        var n = a.ids.filter(function (id) { return UNITS[id]; }).length;
+        var sb0 = subjectOf(UNITS[a.ids[0]] ? UNITS[a.ids[0]].subject : subject);
+        return miniRow({ attr: 'data-area="' + a.key + '"', icon: a.icon, ic2: 'dot',
+          style: '--sc:' + esc(sb0.color || '#2C4478'),
+          title: a.name, desc: esc(a.desc || '') + ' · ' + n + '단원' });
+      }).join('');
+      $all('#courseGrid [data-area]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          mini.area = b.getAttribute('data-area');
+          mini.lv = 'areaUnits';
+          miniRender();
+        });
+      });
+      return;
+    }
+    if (mini.lv === 'areaUnits') {
+      var area = null;
+      MINI_AREAS.forEach(function (a) { if (a.key === mini.area) area = a; });
+      var uids = area ? miniOrdered(area.ids.filter(function (id) { return UNITS[id]; })) : [];
+      if (crumbs) crumbs.innerHTML = miniCrumb(['영역별', area ? area.name : '']);
+      if (cnt) cnt.textContent = uids.length + '단원';
+      if (!uids.length) {
+        grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">🧭</div><div class="ceb-t">이 영역에는 아직 단원이 없습니다</div>' +
+          '<div class="ceb-d">자료가 들어오면 교육과정 순서대로 이 자리에 이어집니다.</div></div>';
+        return;
+      }
+      grid.innerHTML = uids.map(miniUnitRow).join('');
+      miniBindUnits('');
+      return;
+    }
+
+    /* ---------- 누적오답 ---------- */
+    if (mini.lv === 'due') {
+      if (crumbs) crumbs.innerHTML = miniCrumb(['누적오답']);
+      if (cnt) cnt.textContent = mini.due < 0 ? '' : mini.due + '문항';
+      grid.innerHTML =
+        miniRow({ cls: (mini.due > 0) ? '' : 'off', attr: 'data-due="start"', icon: '🔁', title: '오늘 복습 시작',
+          desc: '망각곡선 1 · 3 · 7 · 14일 — 예정 문항 전부' }) +
+        miniRow({ tag: 'div', icon: '📅', title: mini.due < 0 ? '확인 중…' : '지금 복습할 문항 ' + mini.due + '개',
+          desc: '수업을 시작할 때도 같은 복습이 먼저 나옵니다' });
+      $all('#courseGrid [data-due]').forEach(function (b) {
+        b.addEventListener('click', function () { miniReviewStart(); });
+      });
+      if (mini.due < 0) miniDueCount();
+      return;
+    }
+
+    mini.lv = '';
+    miniRender();
+  }
+
+  function miniBack() {
+    if (mini.lv === 'areaUnits') { mini.lv = 'area'; mini.area = ''; }
+    else { mini.lv = ''; mini.cat = ''; mini.area = ''; }
+    miniRender();
+    if (window.scrollTo) window.scrollTo(0, 0);
+  }
+
+  /* ≡ · ⋯ 서랍 */
+  function miniSheets() {
+    var scrim = $('sheetScrim'), menuB = $('homeMenuBtn'), moreB = $('homeMoreBtn');
+    var menuS = $('menuSheet'), moreS = $('moreSheet');
+    if (!menuB || !menuS) return;
+    function paint() {
+      if (scrim) scrim.hidden = true;
+      menuS.hidden = true; menuS.setAttribute('aria-hidden', 'true'); menuB.setAttribute('aria-expanded', 'false');
+      if (moreS) { moreS.hidden = true; moreS.setAttribute('aria-hidden', 'true'); }
+      if (moreB) moreB.setAttribute('aria-expanded', 'false');
+    }
+    function toggle(sheet, btn) {
+      var open = sheet.hidden;
+      paint();
+      if (!open) return;
+      sheet.hidden = false; sheet.setAttribute('aria-hidden', 'false'); btn.setAttribute('aria-expanded', 'true');
+      if (scrim) scrim.hidden = false;
+    }
+    menuB.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); toggle(menuS, menuB); });
+    if (moreB) moreB.addEventListener('click', function (e) { if (e && e.stopPropagation) e.stopPropagation(); toggle(moreS, moreB); });
+    if (scrim) scrim.addEventListener('click', paint);
+    var mc = $('menuClose'); if (mc) mc.addEventListener('click', paint);
+    var xc = $('moreClose'); if (xc) xc.addEventListener('click', paint);
+    [menuS, moreS].forEach(function (sheet) {
+      if (!sheet) return;
+      sheet.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('a,button')) paint();
+      });
+    });
+    var trow = $('teacherRow');
+    if (trow) trow.addEventListener('click', function () {
+      paint();
+      var tb = $('teacherBtn');
+      if (tb) tb.click(); else openTeacherModal('');
+    });
+    var orow = $('outRow');
+    if (orow) orow.addEventListener('click', function () {
+      paint();
+      var ob = $('outBtn');
+      if (ob) ob.click();
+    });
+    document.addEventListener('keydown', function (e) { if (e && e.key === 'Escape') paint(); });
+  }
+
+  try { miniSheets(); } catch (e) {}
+
   window.KorPadTarget = { finish: padFinish };   /* 📱 통합 학습 패드 다리(js/pad-bridge.js)가 부른다 */
 })();
