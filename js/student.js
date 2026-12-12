@@ -6228,7 +6228,7 @@
        수학 앱(work/academy-web)과 같은 구성: ≡ · ⋯ · {이름}의 오늘의 학습 ·
        [− 교재 +] 스테퍼 · 한 줄 메뉴 · 드릴다운 · [나가기]는 직전 카테고리로.
      ================================================================ */
-  var mini = { lv: '', cat: '', area: '', due: -1 };
+  var mini = { lv: '', cat: '', area: '', due: -1, grade: '' };
 
   /* 영역별 — 초·중·고를 가로지르는 국어 갈래 7개 */
   var MINI_AREAS = [
@@ -6304,6 +6304,52 @@
       if (d) return d;
       return String(ua.no || '').localeCompare(String(ub.no || ''));
     });
+  }
+  /* 2026-12-12 #62611 — 스테퍼는 학년 하나만 (교재 칩 대신 학년으로 거른다) */
+  function miniGradeRank(g) {
+    var x = String(g || '');
+    var m = x.match(/^초\s*(\d)/); if (m) return Number(m[1]);
+    m = x.match(/^중\s*(\d)(?:\s*-\s*(\d))?/); if (m) return 10 + Number(m[1]) + (m[2] ? Number(m[2]) / 10 : 0);
+    m = x.match(/^고\s*(\d)/); if (m) return 20 + Number(m[1]);
+    return 30;
+  }
+  function miniGradeHit(label, grade) {
+    var a = String(label || ''), b = String(grade || '');
+    if (!a || !b) return false;
+    if (a === b) return true;
+    var ra = a.match(/^([초중고])(\d)\s*~\s*(\d)?/);
+    if (ra) {
+      var base = ra[1], from = Number(ra[2]), to = Number(ra[3] || ra[2]);
+      for (var i = from; i <= to; i++) if (b === base + i) return true;
+      return false;
+    }
+    return false;
+  }
+  function miniGradeList(sb) {
+    var ids = miniUnitsOf(sb);
+    var out = [], seen = {};
+    ids.forEach(function (id) {
+      var g = String(UNITS[id] && UNITS[id].grade || '');
+      if (!g || seen[g]) return;
+      seen[g] = 1; out.push(g);
+    });
+    out.sort(function (a, b) { return miniGradeRank(a) - miniGradeRank(b); });
+    return out.length ? out : ['중1'];
+  }
+  function miniGradeDefault(sb) {
+    var st = sessionStudent() || {};
+    var g = String(st.grade || '').trim();
+    var list = miniGradeList(sb);
+    if (g) {
+      for (var i = 0; i < list.length; i++) if (miniGradeHit(list[i], g)) return list[i];
+    }
+    return list[0];
+  }
+  function miniIdsForGrade(sb) {
+    var g = mini.grade || miniGradeDefault(sb);
+    var all = miniUnitsOf(sb);
+    var hit = all.filter(function (id) { return miniGradeHit(String(UNITS[id] && UNITS[id].grade || ''), g); });
+    return hit.length ? hit : all;
   }
   function miniCurProc(sb) {
     var groups = procGroups(miniUnitsOf(sb));
@@ -6451,24 +6497,21 @@
     var el = $('termStep');
     if (!el) return;
     if (mini.lv === 'area' || mini.lv === 'areaUnits' || mini.lv === 'due') { el.hidden = true; el.innerHTML = ''; return; }
-    var groups = procGroups(miniUnitsOf(subject));
-    var list = [{ key: 'all', label: '전체', units: miniUnitsOf(subject) }].concat(groups);
-    if (list.length < 2) { el.hidden = true; el.innerHTML = ''; return; }
-    var cur = miniCurProc(subject);
-    var i = 0;
-    list.forEach(function (g, k) { if (g.key === cur) i = k; });
-    var shown = list[i] ? list[i].units.length : 0;
+    var list = miniGradeList(subject);
+    if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
+    if (!mini.grade || list.indexOf(mini.grade) < 0) mini.grade = miniGradeDefault(subject);
+    var i = list.indexOf(mini.grade);
+    if (i < 0) { mini.grade = list[0]; i = 0; }
     el.innerHTML = '<div class="termstep">' +
-      '<button class="tsb" id="termPrev" type="button"' + (i <= 0 ? ' disabled' : '') + ' aria-label="이전 교재">−</button>' +
-      '<div class="tsv"><b>' + esc(list[i] ? list[i].label : '전체') + '</b><small>' +
-        esc(subjectOf(subject).name + ' · ' + shown + '단원') + '</small></div>' +
-      '<button class="tsb" id="termNext" type="button"' + (i >= list.length - 1 ? ' disabled' : '') + ' aria-label="다음 교재">+</button>' +
+      '<button class="tsb" id="termPrev" type="button"' + (i <= 0 ? ' disabled' : '') + ' aria-label="이전 학년">−</button>' +
+      '<div class="tsv"><b>' + esc(mini.grade) + '</b></div>' +
+      '<button class="tsb" id="termNext" type="button"' + (i >= list.length - 1 ? ' disabled' : '') + ' aria-label="다음 학년">+</button>' +
     '</div>';
     el.hidden = false;
     function go(d) {
       var j = i + d;
       if (j < 0 || j >= list.length) return;
-      procSel[subject] = list[j].key;
+      mini.grade = list[j];
       mini.lv = ''; mini.cat = '';
       miniRender();
     }
@@ -6481,6 +6524,7 @@
   function miniRender() {
     var grid = $('courseGrid');
     if (!grid) return;
+    if (!mini.grade) mini.grade = miniGradeDefault(subject);
     miniWelcome();
     miniTermStep();
     var box = $('pickBox'), back = $('pickBack'), crumbs = $('pickCrumbs'), cnt = $('pickCnt');
@@ -6489,7 +6533,7 @@
     if (back && !back.__mini) { back.__mini = 1; back.addEventListener('click', miniBack); }
 
     var sb = subject;
-    var ids = miniIdsForProc(sb);
+    var ids = miniIdsForGrade(sb);
     var s = subjectOf(sb);
     var books = {};
     ids.forEach(function (id) { books[miniBookOf(id)] = (books[miniBookOf(id)] || 0) + 1; });
@@ -6534,13 +6578,12 @@
       var list = ids;
       if (mini.lv === 'book') list = ids.filter(function (id) { return miniBookOf(id) !== '공통'; });
       else if (mini.lv === 'common') list = ids.filter(function (id) { return miniBookOf(id) === '공통'; });
-      var cur = miniCurProc(sb);
-      if (crumbs) crumbs.innerHTML = miniCrumb([names[mini.lv], cur === 'all' ? '전체 교재' : cur]);
+      if (crumbs) crumbs.innerHTML = miniCrumb([names[mini.lv], mini.grade]);
       if (cnt) cnt.textContent = list.length + '단원';
       if (!list.length) {
         grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">' + s.mark + '</div>' +
           '<div class="ceb-t">' + esc(names[mini.lv]) + '이 아직 없습니다</div>' +
-          '<div class="ceb-d">위 − + 로 다른 교재를 보거나, 자료가 들어오면 이 자리에 열립니다.</div></div>';
+          '<div class="ceb-d">위 − + 로 다른 학년을 보거나, 자료가 들어오면 이 자리에 열립니다.</div></div>';
         return;
       }
       grid.innerHTML = miniOrdered(list).map(miniUnitRow).join('');
