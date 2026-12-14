@@ -50,16 +50,38 @@ class Q(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+PARENT_PORT = 8849
+PARENT_HTML = (
+    '<!doctype html><meta charset="utf-8"><title>hub</title>'
+    '<iframe id="app" src="http://%s:%d/index.html?hub=admin" style="width:390px;height:800px"></iframe>' % (HOST, PORT)
+)
+
+
+class Parent(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        body = PARENT_HTML.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 socketserver.TCPServer.allow_reuse_address = True
 threading.Thread(target=lambda: socketserver.TCPServer(("127.0.0.1", PORT), functools.partial(Q, directory=APP)).serve_forever(),
                  daemon=True).start()
-time.sleep(0.4)
+threading.Thread(target=lambda: socketserver.TCPServer(("127.0.0.1", PARENT_PORT), Parent).serve_forever(),
+                 daemon=True).start()
+time.sleep(0.5)
 
 errors = []
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=[
-        "--host-resolver-rules=MAP %s 127.0.0.1" % HOST,
+        "--host-resolver-rules=MAP %s 127.0.0.1, MAP evil.test 127.0.0.1" % HOST,
         "--no-proxy-server",
     ])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
@@ -134,7 +156,32 @@ with sync_playwright() as p:
     ok("18 5초 보기 가림 상자 없음(체험모드)", pg.query_selector("#holdSec") is None)
 
     ok("19 콘솔 오류 없음", not errors, errors[:2])
+
+    # ---------- 6. 원장 통합 허브 iframe 안에서는 ?hub= 미리보기가 열리고, 새 기기(외부인)는 막힌다 ----------
+    ctx2 = b.new_context(viewport={"width": 420, "height": 860})
+    pg2 = ctx2.new_page()
+    pg2.goto("http://localhost:%d/" % PARENT_PORT, wait_until="load")
+    pg2.wait_for_timeout(2400)
+    child = [f for f in pg2.frames if "index.html" in (f.url or "")]
+    ok("20 허브 iframe 안 ?hub=admin 미리보기", bool(child) and child[0].evaluate("window.KorApp.state().view") == "home",
+       child[0].evaluate("window.KorApp.state().view") if child else "no frame")
+    ok("21 허브 iframe 은 체험모드(미리보기)", bool(child) and child[0].evaluate("window.KorApp.previewOn()") is True)
+
+    ctx3 = b.new_context(viewport={"width": 420, "height": 860})
+    pg3 = ctx3.new_page()
+    pg3.goto("%s?demo=1" % BASE, wait_until="load")
+    pg3.wait_for_timeout(900)
+    ok("22 새 기기(외부인) ?demo=1 은 로그인 화면", pg3.evaluate("window.KorApp.state().view") == "login",
+       pg3.evaluate("window.KorApp.state().view"))
+
+    ctx4 = b.new_context(viewport={"width": 420, "height": 860})
+    pg4 = ctx4.new_page()
+    pg4.goto("http://evil.test:%d/" % PARENT_PORT, wait_until="load")
+    pg4.wait_for_timeout(2000)
+    bad = [f for f in pg4.frames if "index.html" in (f.url or "")]
+    ok("23 남의 사이트 iframe ?hub=admin 은 막힌다", bool(bad) and bad[0].evaluate("window.KorApp.state().view") == "login",
+       bad[0].evaluate("window.KorApp.state().view") if bad else "no frame")
     b.close()
 
-print("\n=== 원장님 기기 · 체험 차단 : %d/%d 통과 ===" % (19 - len(fails), 19))
+print("\n=== 원장님 기기 · 체험 차단 : %d/%d 통과 ===" % (23 - len(fails), 23))
 raise SystemExit(1 if fails else 0)
