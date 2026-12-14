@@ -83,6 +83,40 @@ def call(method, url, data=None, headers=None, raw=False):
         return e.code, body
 
 
+def upload_one(rel):
+    """파일 하나를 Vercel 에 올린다(429·5xx 는 세 번까지 다시)."""
+    p = os.path.join(ROOT, rel)
+    with open(p, "rb") as fh:
+        data = fh.read()
+    sha1 = hashlib.sha1(data).hexdigest()
+    last = None
+    for attempt in range(3):
+        code, body = call("POST", API + "/v2/files", data=data,
+                          headers={"Content-Length": str(len(data)), "x-vercel-digest": sha1}, raw=True)
+        if code < 300:
+            sha = body.get("sha") if isinstance(body, dict) else None
+            return {"file": rel, "sha": sha or sha1, "size": len(data)}
+        last = (code, body)
+        if code in (429, 500, 502, 503, 504):
+            time.sleep(1.5 * (attempt + 1))
+            continue
+        break
+    raise SystemExit("[upload 실패] %s http %s %s" % (rel, last[0], last[1]))
+
+
+def upload_all(files, workers=16):
+    """여러 파일을 동시에 올린다 — 파일이 수천 개인 앱도 한 번에 끝나게."""
+    from concurrent.futures import ThreadPoolExecutor
+    out, done = [], 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for res in ex.map(upload_one, files):
+            out.append(res)
+            done += 1
+            if done % 200 == 0 or done == len(files):
+                print("[upload] %d/%d" % (done, len(files)), flush=True)
+    return out
+
+
 def main():
     if not TOKEN and not DRY:
         sys.exit("VERCEL_TOKEN 환경변수가 없습니다.")
@@ -93,18 +127,11 @@ def main():
     if DRY:
         return 0
 
-    uploaded = []
-    for rel in files:
-        p = os.path.join(ROOT, rel)
-        data = open(p, "rb").read()
-        sha1 = hashlib.sha1(data).hexdigest()
-        code, body = call("POST", API + "/v2/files", data=data,
-                          headers={"Content-Length": str(len(data)), "x-vercel-digest": sha1}, raw=True)
-        if code >= 300:
-            sys.exit("[upload 실패] %s http %s %s" % (rel, code, body))
-        sha = body.get("sha") if isinstance(body, dict) else None
-        uploaded.append({"file": rel, "sha": sha or sha1, "size": len(data)})
-        print("[upload] %s %dB" % (rel, len(data)))
+    t0 = time.time()
+    uploaded = upload_all(files)
+    print("[upload] %d개 · %.1f초" % (len(uploaded), time.time() - t0), flush=True)
+    if "--upload-only" in sys.argv:
+        return 0
 
     payload = {
         "name": PROJECT,
