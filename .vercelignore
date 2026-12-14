@@ -5,3 +5,7 @@ README.md
 UPGRADE_SPEC.md
 .vercelignore
 tmp/
+org.chromium.*
+playwright_chromiumdev_profile-*
+playwright-artifacts-*
+screens/

@@ -15,6 +15,7 @@
  4) READY 가 될 때까지 폴링하고 URL·별칭 출력
 """
 import base64  # noqa: F401  (Vercel 응답 호환용)
+import fnmatch
 import hashlib
 import json
 import os
@@ -48,12 +49,14 @@ def collect():
         rel_dir = os.path.relpath(dirpath, ROOT)
         if rel_dir == ".":
             rel_dir = ""
-        dirnames[:] = [d for d in sorted(dirnames) if d not in (".git", ".vercel", "__pycache__")]
+        dirnames[:] = [d for d in sorted(dirnames)
+                       if d not in (".git", ".vercel", "__pycache__")
+                       and not any(fnmatch.fnmatch(d, p) or fnmatch.fnmatch(rel_dir + "/" + d, p) for p in pats)]
         for fn in sorted(filenames):
             rel = os.path.join(rel_dir, fn).replace(os.sep, "/")
             if rel == ".vercelignore":
                 continue
-            if any(rel == p or rel.startswith(p + "/") for p in pats):
+            if any(rel == p or rel.startswith(p + "/") or fnmatch.fnmatch(rel, p) for p in pats):
                 continue
             files.append(rel)
     return files
