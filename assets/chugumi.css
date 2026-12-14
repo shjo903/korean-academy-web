@@ -94,8 +94,9 @@
   background: var(--cg-passage);
   box-shadow: none;
 }
-/* 지문에 구멍(빈칸)이 뚫리거나 색 요소가 들어오면 흰 바탕 + 아주 연한 테두리 */
+/* 지문에 구멍(빈칸)이 뚫리거나 색 요소(근거 문장 상자 등)가 들어오면 흰 바탕 + 아주 연한 테두리 */
 #lessonView .concept-card:has(.cb-cell),
+#lessonView .concept-card:has(.ev-box),
 #lessonView .concept-card.cb-run {
   background: #fff;
   border: 1px solid var(--cg-edge) !important;
