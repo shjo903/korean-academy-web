@@ -112,6 +112,23 @@
   var finished = false;
   var preview = false;          /* 원장님·선생님 계정으로 연 미리보기 — 기록·알림·출석 저장 안 함 */
   var previewStudent = { id: 'preview-admin', name: '원장님', login_id: 'admin', grade: '', class_name: '' };
+  /* =====================================================================
+     🧪 원장님 기기 (2026-12-14 원장님 #73770)
+     · 로그인 없이 누구나 들어가던 ?demo=1 체험은 '원장님 기기'에서만 열린다.
+     · 원장님이 로그인 화면 [원장님·선생님 계정으로 열기]에 원장님 번호(010-8157-2002)를
+       한 번 넣으면 이 기기에 표시(localStorage kor.dir.v1)가 남고, 그 세션이 저장되어
+       폰에서 앱을 다시 열어도 로그인 없이 체험모드(미리보기)로 바로 들어온다.
+     · 홈 위 [🧪 체험모드] 한 줄로 켜고 끈다. */
+  var DIR_KEY = 'kor.dir.v1';
+  var DIR_CODE = '01081572002';                 /* 원장님 번호 — 하이픈·공백은 빼고 비교 */
+  function dirDevice(){ try { return window.localStorage.getItem(DIR_KEY) === '1'; } catch (e) { return false; } }
+  function setDirDevice(on){
+    try { if (on) window.localStorage.setItem(DIR_KEY, '1'); else window.localStorage.removeItem(DIR_KEY); } catch (e) {}
+  }
+  function dirCodeOk(v){ return String(v || '').replace(/\D/g, '') === DIR_CODE; }
+  function localDev(){
+    try { return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(String((window.location && window.location.hostname) || '')); } catch (e) { return false; }
+  }
   /* 🔁 누적오답 (2026-12-07 #33624·#33660·#34055) — 수업 시작 복습 · 마칠 때 마무리 오답 테스트 */
   var RV = window.KorReview || null;
   var reviewState = null;       /* 서버(kor:review)에 저장하는 누적오답 큐 */
@@ -201,6 +218,7 @@
     /* 홈으로 돌아올 때는 탭·단원 카드를 지금 과목으로 다시 그린다.
        (학습·게임에서 나온 과목과 홈 탭이 어긋나면 색과 탭이 서로 다른 과목을 가리킨다 — 2026-12-03) */
     if (v === 'home') { renderSubjectTabs(); renderUnits(); renderPlan(); }
+    if (v === 'login' || v === 'home') renderTrialPill();   /* 🧪 원장님 기기 — 체험모드 한 줄 (2026-12-14) */
     if (v !== 'game') stopGameTimer();      /* 게임을 떠나면 스피드 타이머가 남아 다른 화면을 건드리지 않게 */
     if (v !== 'lesson' && v !== 'game' && window.KorTTS) window.KorTTS.stop();
     if (window.scrollTo) window.scrollTo(0, 0);
@@ -1179,6 +1197,7 @@
   }
   function timerSpec(cur) {
     if (!cur || !engine || !unit) return null;
+    if (preview) return null;        /* 🧪 체험·미리보기 — 제한시간 타이머는 돌리지 않는다 (2026-12-14 #73770) */
     var S = engine.S(), L = limits(), id = unit.id;
     if (cur.stage === 'hook') {
       if (S.hook.answered || last) return null;
@@ -2727,6 +2746,7 @@
   /* 지금 이 문제의 보기를 가려 둘 차례인가? 처음 여는 문제만 5초 가린다. */
   function holdGate(key, tkey) {
     if (!key) return false;
+    if (preview) return false;       /* 🧪 체험·미리보기 — 5초 보기 대기도 없이 바로 보기를 연다 (2026-12-14 #73770) */
     if (hold.key === key) return holdActive() ? (holdStart(), true) : false;
     if (hold.done[key]) return false;
     hold.key = key; hold.tkey = tkey || ''; hold.until = Date.now() + HOLD_MS; hold.done[key] = 1;
@@ -5609,6 +5629,25 @@
     var chip = $('previewChip');
     if (chip) chip.textContent = open ? '👨‍🏫 미리보기 ▴' : '👨‍🏫 미리보기 ▾';
   }
+  function renderTrialPill() {
+    var el = $('trialPill');
+    var login = $('dirTrialBtn');
+    if (login) login.hidden = !dirDevice();
+    if (!el) return;
+    if (!dirDevice()) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    el.innerHTML = '<button class="trial-pill' + (preview ? ' on' : '') + '" id="trialPillBtn" type="button" ' +
+      'title="원장님 기기 — 누르면 체험모드를 켜고 골니다">🧪 체험모드 ' + (preview ? '켜짐' : '꺼짐') +
+      ' <small>' + (preview ? '누르면 끄고 로그인 화면으로' : '누르면 바로 켜기') + '</small></button>';
+    var b = $('trialPillBtn');
+    if (b) b.addEventListener('click', toggleTrial);
+  }
+  function toggleTrial() {
+    if (preview) { endPreview(); return; }        /* 끄기 — 로그인 화면으로(학생에게 건네기) */
+    setDirDevice(true);
+    Store.saveDirectorSession({ login_id: 'admin', name: '원장님', role: 'owner' });
+    startPreview({ login_id: 'admin', name: '원장님' });
+  }
   function applyPreviewChrome() {
     var pv = pvMode();
     ['previewChip', 'previewChip2'].forEach(function (id) { var n = $(id); if (n) n.hidden = !pv; });
@@ -5630,9 +5669,22 @@
     var btn = $('staffOpen');
     if (btn) btn.disabled = true;
     loginError('');
+    /* 🧪 원장님 번호(010-8157-2002)면 서버 계정 없이 이 기기를 '원장님 기기'로 열고
+       체험모드 세션을 남긴다 — 폰에서 다시 로그인하지 않는다 (2026-12-14 #73770) */
+    if (dirCodeOk(pw)) {
+      setDirDevice(true);
+      Store.saveDirectorSession({ login_id: 'admin', name: '원장님', role: 'owner' });
+      if (btn) btn.disabled = false;
+      var box0 = $('staffLogin'); if (box0) box0.hidden = true;
+      if ($('staffPw')) $('staffPw').value = '';
+      startPreview({ login_id: 'admin', name: '원장님' });
+      toast('🧪 원장님 기기로 열었어요. 이제 로그인 없이 체험모드로 바로 들어옵니다.', 'ok');
+      return;
+    }
     Store.loginStaff(idv, pw).then(function (r) {
       if (!r.ok) { loginError(r.message || '선생님 계정으로 로그인하지 못했습니다.'); if (btn) btn.disabled = false; return; }
       if (btn) btn.disabled = false;
+      setDirDevice(true);          /* 선생님 계정으로 연 기기는 원장님 기기로 둔다(?demo=1·한 번에 체험 허용) */
       var box = $('staffLogin'); if (box) box.hidden = true;
       startPreview(r.staff);
     });
@@ -5923,6 +5975,15 @@
     if (so) so.addEventListener('click', doStaffLogin);
     var sp = $('staffPw');
     if (sp) sp.addEventListener('keydown', function (e) { if (e.key === 'Enter') doStaffLogin(); });
+    /* 🧪 원장님 기기 — 로그인 없이 한 번에 체험모드 (2026-12-14 #73770) */
+    var dt = $('dirTrialBtn');
+    if (dt) dt.addEventListener('click', function () {
+      if (dt.hidden) return;
+      setDirDevice(true);
+      Store.saveDirectorSession({ login_id: 'admin', name: '원장님', role: 'owner' });
+      startPreview({ login_id: 'admin', name: '원장님' });
+    });
+    renderTrialPill();
   }
 
   function bindChrome() {
@@ -6011,12 +6072,22 @@
       mm.addEventListener('click', function (e) { if (e.target === mm) mm.hidden = true; });
     });
     /* 👑 원장 통합 허브 미리보기 — 허브가 ?hub=admin / ?hub=vice 로 이 앱을 열면
-       비밀번호 없이 그 자리에서 미리보기로 연다(기록·알림·출석은 저장하지 않는다). */
+       비밀번호 없이 그 자리에서 미리보기로 연다(기록·알림·출석은 저장하지 않는다).
+       2026-12-14 #73770 — 허브(koka-parent) 안에서 열렸거나 원장님 기기일 때만 받는다.
+       허브 밖에서 주소만 바꿔 넣은 외부인은 로그인 화면으로 간다. */
     var hubRole = '';
     try {
       var hm = String((window.location && window.location.search) || '').match(/[?&]hub=(admin|vice)/);
       if (hm) hubRole = hm[1];
     } catch (e) {}
+    function fromHubFrame() {
+      try {
+        if (window.self === window.top) return false;
+        var rf = String((window.document && window.document.referrer) || '');
+        return /koka-parent\.vercel\.app|gongbu-hub\.vercel\.app|localhost|127\.0\.0\.1/.test(rf);
+      } catch (e) { return false; }
+    }
+    if (hubRole && !(dirDevice() || localDev() || fromHubFrame())) hubRole = '';
     if (hubRole) {
       startPreview({ login_id: hubRole, name: hubRole === 'vice' ? '부원장님' : '원장님' });
       var wantU0 = '';
@@ -6028,8 +6099,20 @@
       updateSync();
       return;
     }
+    /* 🧪 ?demo=1 — 원장님 기기면 원장님 이름으로 바로 체험모드,
+       이 기기 데모(개발·시연)면 예전처럼 데모 학생 minjun 으로 연다. */
     if (window.KOR_DEMO_PREVIEW) {
-      applyPreviewChrome();   /* ?demo=1 — 띠는 접힌 채, 👨‍🏫 칩으로만 연다 */
+      if (dirDevice()) {
+        var ds0 = Store.session();
+        startPreview((ds0 && ds0.staff) || { login_id: 'admin', name: '원장님' });
+        try {
+          var md0 = String((window.location && window.location.search) || '').match(/unit=([a-z0-9-]+)/);
+          if (md0 && UNITS[md0[1]]) openUnit(md0[1]);
+        } catch (e) {}
+        updateSync();
+        return;
+      }
+      applyPreviewChrome();   /* 띠는 접힌 채, 👨‍🏫 칩으로만 연다 */
       if (!Store.session()) {
         Store.loginStudent('minjun', '1234').then(function (r) {
           if (r && r.ok) {

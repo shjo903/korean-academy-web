@@ -184,13 +184,18 @@
 
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
 <!-- ?demo=1 로 열면 이 기기 데모 모드 — 실제 학생 설정·기록을 건드리지 않고 시험해 볼 수 있다 -->
-<script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
+<script>
+/* 2026-12-14 원장님(#73770) — 관리자 화면의 ?demo=1 데모도 '원장님 기기'에서만 열린다. */
+window.KOR_DIRECTOR_DEVICE = (function () { try { return localStorage.getItem("kor.dir.v1") === "1"; } catch (e) { return false; } })();
+window.KOR_LOCAL_DEV = (function () { try { return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(String(location.hostname || "")); } catch (e) { return false; } })();
+window.KOR_DEMO_PREVIEW = (window.KOR_DIRECTOR_DEVICE || window.KOR_LOCAL_DEV) && /[?&]demo=1/.test(String((window.location && window.location.search) || ""));
+</script>
 <script src="config.js"></script>
 <script src="data/subjects.js?v=20261207k7"></script>
 <script src="data/content_kor.js?v=20261207k7"></script>
 <script src="js/util.js?v=20261207k7"></script>
 <script src="js/games.js?v=20261207k7"></script>
-<script src="js/store.js?v=20261207k7"></script>
+<script src="js/store.js?v=20261214a"></script>
 <script src="js/review.js?v=20261207k7"></script>
 <script src="js/admin.js?v=20261209k2"></script>
 <script src="js/hub-bridge.js?v=20261207k7"></script>

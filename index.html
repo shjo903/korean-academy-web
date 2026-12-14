@@ -17,6 +17,16 @@
 <link rel="stylesheet" href="assets/student.css?v=20261209k3">
 <link rel="stylesheet" href="assets/navy.css?v=20261212a">
 <link rel="stylesheet" href="assets/miniapp.css?v=20261212a">
+<style>
+  /* 2026-12-14 — 원장님 기기 전용 '🧪 체험모드' 한 줄 (원장님 기기에서만 보인다) */
+  .trial-pill { display:flex; align-items:center; justify-content:center; gap:6px; width:100%;
+    margin:2px 0 8px; padding:9px 12px; border:1px solid #cfd9ee; border-radius:12px;
+    background:#f2f6ff; color:#1f3b73; font-size:13.5px; font-weight:700; cursor:pointer; }
+  .trial-pill.on { background:#eaf1ff; border-color:#9fb6e6; color:#12315f; }
+  .trial-pill small { font-weight:500; color:#5a6b8c; font-size:11.5px; }
+  #dirTrialBtn { margin-top:6px; }
+  button.chip { font: inherit; cursor: pointer; }
+</style>
 </head>
 <body>
 <div class="shell">
@@ -84,6 +94,9 @@
         <button class="btn block" id="trialGo" type="button" disabled>체험으로 들어가기</button>
       </div>
 
+      <!-- 원장님 기기 — 한 번 원장님 번호로 열어 둔 폰·태블릿에서는 로그인 없이 한 번에 체험모드 (2026-12-14) -->
+      <button class="linkbtn" id="dirTrialBtn" type="button" hidden>🧪 원장님 체험모드로 바로 열기</button>
+
       <div class="staff-entry">
         <button class="linkbtn" id="staffToggle" type="button">원장님·선생님 계정으로 열기(미리보기)</button>
         <div id="staffLogin" hidden>
@@ -142,7 +155,7 @@
         <div><b id="homeName">–</b><span id="homeMeta">–</span></div>
       </div>
       <div class="mchips">
-        <span class="chip preview" id="previewChip" hidden>👨‍🏫 미리보기</span>
+        <button class="chip preview pv-open" id="previewChip" type="button" hidden title="미리보기 띠 열기/닫기">👨‍🏫 미리보기</button>
         <span class="ver" id="verHome" title="앱 버전">v–</span>
         <span class="sync" id="syncChip"><i></i><span id="syncText">저장 준비</span></span>
       </div>
@@ -156,6 +169,8 @@
     <div class="mscrim" id="sheetScrim" hidden></div>
 
     <div class="home">
+      <!-- 🧪 원장님 기기 — 체험모드 켜고 끄기 (원장님 기기에서만 보인다) -->
+      <div id="trialPill" hidden></div>
       <!-- 🌱 환영 카드 — '{학생}의 오늘의 학습' -->
       <div id="welcomeCard"></div>
 
@@ -390,7 +405,14 @@
 </div>
 
 <script src="vendor/supabase-js-2.119.2.min.js"></script>
-<script>window.KOR_DEMO_PREVIEW = /[?&]demo=1/.test(String((window.location && window.location.search) || ""));</script>
+<script>
+/* 2026-12-14 원장님(#73770) — ?demo=1 체험은 '원장님 기기'에서만 열린다.
+   외부인이 주소 끝에 demo=1을 붙여도 로그인 화면 그대로이고, 원장님이 원장님 번호(010-8157-2002)로
+   한 번 열면 이 기기(localStorage kor.dir.v1)에 남아 다음부터 로그인 없이 체험모드로 들어온다. */
+window.KOR_DIRECTOR_DEVICE = (function () { try { return localStorage.getItem("kor.dir.v1") === "1"; } catch (e) { return false; } })();
+window.KOR_LOCAL_DEV = (function () { try { return /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/.test(String(location.hostname || "")); } catch (e) { return false; } })();
+window.KOR_DEMO_PREVIEW = (window.KOR_DIRECTOR_DEVICE || window.KOR_LOCAL_DEV) && /[?&]demo=1/.test(String((window.location && window.location.search) || ""));
+</script>
 <script src="config.js"></script>
 <script src="data/subjects.js?v=20261209k3"></script>
 <script src="data/content_kor.js?v=20261209k3"></script>
@@ -398,13 +420,13 @@
 <script src="data/glossary.js?v=20261209k3"></script>
 <script src="data/videos.js?v=20261209k3"></script>
 <script src="js/util.js?v=20261209k3"></script>
-<script src="js/store.js?v=20261209k3"></script>
+<script src="js/store.js?v=20261214a"></script>
 <script src="js/kokacards.js?v=20261209k3"></script>
 <script src="js/lesson.js?v=20261209k3"></script>
 <script src="js/tts.js?v=20261209k3"></script>
 <script src="js/games.js?v=20261209k3"></script>
 <script src="js/review.js?v=20261209k3"></script>
-<script src="js/student.js?v=20261209k3"></script>
+<script src="js/student.js?v=20261214a"></script>
 <script src="js/pad-bridge.js?v=20261209k3"></script>
 </body>
 </html>

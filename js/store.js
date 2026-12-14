@@ -344,6 +344,14 @@ window.KorStore = (function(){
       return {ok: false, error: 'network', message: '서버에 연결하지 못했습니다. (' + e.message + ')'};
     });
   }
+  /* 2026-12-14 원장님(#73770) — 원장님 번호(010-8157-2002)로 연 '원장님 기기' 세션.
+     서버 계정이 아니라 이 기기에만 남는 표시다. 부트에서 role:staff 를 보면
+     로그인 없이 바로 미리보기(체험모드)로 들어간다 — 폰에서 다시 로그인하지 않는다. */
+  function saveDirectorSession(staff){
+    var s = staff || {id: 'dir-owner', name: '원장님', login_id: 'admin', role: 'owner'};
+    saveSession({role: 'staff', token: 'dir-local', staff: s, director: true, at: new Date().toISOString()});
+    return s;
+  }
   function logout(){
     var t = token(), m = mode;
     saveSession(null);
@@ -940,6 +948,7 @@ window.KorStore = (function(){
     init: init, mode: modeName, session: currentSession, restoreSession: restoreSession,
     setPreview: setPreview, inPreview: inPreview,
     loginStudent: loginStudent, loginStaff: loginStaff, trialLogin: trialLogin, isTrial: isTrial, logout: logout,
+    saveDirectorSession: saveDirectorSession,
     startRun: startRun, finishRun: finishRun, submitAttempt: submitAttempt,
     flush: flush, queuedCount: queuedCount,
     myAttempts: myAttempts, myRuns: myRuns,
