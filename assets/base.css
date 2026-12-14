@@ -1117,6 +1117,25 @@ body.game-playing #demoBanner{display:none}
   background:#FDECEC;border:1px solid #F0AFAF;color:#C62828;font-size:12.5px;font-weight:900;letter-spacing:-.2px;
 }
 .cb-wrap.retry{background:#FFF6E5;border-color:#F0C77A}
+/* 2026-12-14 원장님 #74928 — 보기 타일은 지금 뚫린 빈칸 '바로 아래' 말풍선으로
+   긴 지문에서 구멍을 채울 때 타일 찾느라 위아래로 오르내리지 않게 한다.
+   · position:fixed 로 흐름에서 빼 두고 JS(placeClozePop)가 빈칸 좌표에 앉힌다.
+   · 아래가 모자라면 위로 뒤집고(data-arrow="down"), 좌우는 화면 안쪽으로 당긴다. */
+.cb-wrap.pop{
+  position:fixed;left:0;top:0;right:auto;bottom:auto;z-index:46;margin:0;padding:9px 10px 8px;
+  width:auto;max-width:calc(100vw - 20px);border-radius:14px;
+  background:#fff;border:1.5px solid var(--acc-soft2);
+  box-shadow:0 14px 30px rgba(40,25,55,.22);animation:cbPop .13s ease;
+}
+@keyframes cbPop{from{opacity:.5;transform:scale(.97)}to{opacity:1;transform:none}}
+.cb-wrap.pop:after{
+  content:"";position:absolute;left:var(--pop-x,24px);width:0;height:0;
+  border:8px solid transparent;border-top:0;border-bottom-color:#fff;margin-left:-8px;
+}
+.cb-wrap.pop[data-arrow="up"]:after{top:-8px}
+.cb-wrap.pop[data-arrow="down"]:after{top:auto;bottom:-8px;border-top:8px solid #fff;border-bottom:0}
+.cb-wrap.pop .cb-tiles{margin-top:7px}
+.cb-wrap.pop .cb-tile{min-height:42px;font-size:16px}
 
 /* ---------- 🎯 근거 문장 터치 (국어끝판왕 · 2026-12-03) ----------
    지문 속 문장을 직접 눌러 ‘정답의 근거’를 고른다. 틀리면 고른 문장과 근거 문장을

@@ -140,7 +140,7 @@
   var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1214-a';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1214-b';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -1533,6 +1533,8 @@
       renderedKey = key;
       scrollLessonTop();
     }
+    /* 보기 타일 말풍선은 다 그린 뒤 빈칸 자리에 맞춰 앉힌다 */
+    placeClozePop();
   }
 
   function renderRail(cur) {
@@ -2169,6 +2171,62 @@
     } catch (e) { }
   }
   var cbScrollNext = false;
+  /* 2026-12-14 원장님 #74928 — "개념이 길 때는 개념에 넣을 단어 찾느라 올렸다 내렸다 하는데
+     이것도 빈칸 바로 아래에 말풍선이 오면 안 되나?"
+     → 보기 타일 상자를 화면 아래에 붙여 두지 않고, 지금 뚫린 빈칸(.cb-group.active) 바로 아래에
+       뜨는 말풍선(#clozeBox.pop)으로 붙인다. 화면 밖으로 넘치면 위로 뒤집고 좌우는 안쪽으로 당긴다. */
+  var clozePopRaf = 0;
+  function activeClozeGroup() {
+    var body = $('lessonBody');
+    if (!body || !body.querySelector) return null;
+    return body.querySelector('.cb-group.active');
+  }
+  function clearClozePop(box) {
+    box.classList.remove('pop');
+    box.style.width = ''; box.style.left = ''; box.style.top = '';
+    box.removeAttribute('data-arrow');
+  }
+  function placeClozePop() {
+    var box = $('clozeBox'), g = activeClozeGroup();
+    if (!box || !box.className) return;
+    if (!g) { clearClozePop(box); return; }
+    var r = g.getBoundingClientRect ? g.getBoundingClientRect() : null;
+    if (!r) return;
+    var vw = window.innerWidth || 390, vh = window.innerHeight || 844, pad = 10;
+    var w = Math.min(380, vw - pad * 2);
+    var h = (box.offsetHeight || 150) + 12;
+    /* ① 지문이 한 화면에 다 들어오는 카드 — 타일 상자는 카드 안 본문 '바로 아래' 제자리에 둔다.
+       (가리지 않고, 빈칸과도 한눈에 이어진다. 카드가 짧으면 이게 곧 '빈칸 아래'다.) */
+    var block = g.closest ? (g.closest('.concept-card .body') || g.closest('.concept-card')) : null;
+    var br2 = block && block.getBoundingClientRect ? block.getBoundingClientRect() : null;
+    if (br2 && br2.top < vh - pad && br2.bottom + 8 + h <= vh - pad) { clearClozePop(box); return; }
+    /* ② 지문이 길어 본문이 화면을 넘어가면, 지금 뚫린 빈칸 바로 아래 말풍선으로 붙인다 */
+    box.classList.add('pop');
+    box.style.width = w + 'px';
+    h = box.offsetHeight || 150;                 /* 말풍선 크기로 다시 잰다 */
+    var left = r.left + (r.width || 0) / 2 - w / 2;
+    if (left < pad) left = pad;
+    if (left + w > vw - pad) left = vw - pad - w;
+    var top = r.bottom + 8, arrow = 'up';
+    if (top + h > vh - pad) { top = r.top - h - 8; arrow = 'down'; }        /* 아래가 모자라면 위로 */
+    if (top < pad) { top = Math.max(pad, Math.min(vh - pad - h, r.bottom + 8)); arrow = top >= r.bottom ? 'up' : 'down'; }
+    box.style.left = Math.round(left) + 'px';
+    box.style.top = Math.round(top) + 'px';
+    box.setAttribute('data-arrow', arrow);
+    var ax = Math.round(Math.min(Math.max(18, r.left + (r.width || 0) / 2 - left), w - 18));
+    box.style.setProperty('--pop-x', ax + 'px');
+  }
+
+  /* 스크롤·화면 크기가 바뀌어도 말풍선이 빈칸을 계속 따라간다 */
+  function followClozePop() {
+    var box = $('clozeBox');
+    if (!box || !box.className || box.className.indexOf('pop') < 0) return;
+    if (clozePopRaf) return;
+    if (!window.requestAnimationFrame) { placeClozePop(); return; }
+    clozePopRaf = window.requestAnimationFrame(function () { clozePopRaf = 0; placeClozePop(); });
+  }
+  document.addEventListener('scroll', followClozePop, true);
+  window.addEventListener('resize', followClozePop);
   function clozeAreaHtml() {
     var z = cloze;
     if (!z || z.done) return '';
