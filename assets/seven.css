@@ -421,6 +421,9 @@ body.np-open .shell { padding-bottom: 268px; }
   .lsheet { top: 52px; }
 }
 
+/* 본문은 늘 화면 맨 위에서 시작한다(원장님 대원칙) — 예전 '가운데 정렬' 초기화 */
+#lessonView .lesson-body.focus { display: block !important; min-height: 0 !important; padding-top: 6px; }
+
 .steprail .bar { background: var(--tone-soft2); height: 5px; border-radius: 999px; }
 .steprail .bar i { background: var(--tone); }
 .steprail .s.done .bar i { background: var(--p8); }
