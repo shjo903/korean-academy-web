@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#F0F4FB">
+<meta name="theme-color" content="#FAF8F5">
 <title>국어끝판왕 · 국어 학습</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="assets/navy.css?v=20261212a">
 <link rel="stylesheet" href="assets/miniapp.css?v=20261212a">
 <link rel="stylesheet" href="assets/chugumi.css?v=20261214a">
+<link rel="stylesheet" href="assets/seven.css?v=20261216a">
 <style>
   /* 2026-12-14 — 원장님 기기 전용 '🧪 체험모드' 한 줄 (원장님 기기에서만 보인다) */
   .trial-pill { display:flex; align-items:center; justify-content:center; gap:6px; width:100%;
@@ -42,8 +43,14 @@
   <!-- ================= 로그인 ================= -->
   <div id="loginView" class="login-wrap">
     <div class="login-card">
+      <!-- 2026-12-15 세븐 파스텔 — 첫 화면부터 인트로처럼: 코카 마스코트 + 큼직한 인사 -->
+      <div class="sev-hero">
+        <span class="sev-paws">🐾</span>
+        <img class="sev-coka" src="assets/mascot-coka-cut.png" alt="학원 마스코트 고양이 코카">
+        <div class="sev-hello">오늘도 국어 한 걸음</div>
+        <div class="sev-sub">맞춤법 · 문해력 · 내신</div>
+      </div>
       <div class="login-brand">
-        <img class="mascot" src="assets/mascot-coka.png" alt="학원 마스코트 고양이 코카" width="56" height="56">
         <div>
           <h1>국어끝판왕</h1>
           <p>맞춤법 · 문해력 · 내신 국어</p>
@@ -58,7 +65,9 @@
 
       <div class="field" style="margin-bottom:4px">
         <label>PIN 4자리</label>
-        <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+        <!-- 2026-12-15 세븐 파스텔 — 숫자 칸을 누를 때만 키패드가 올라온다(평소 숨김) -->
+        <div class="pin-dots" id="pinDots" role="button" tabindex="0" aria-label="PIN 4자리 입력칸 — 누르면 숫자판이 열립니다"><span></span><span></span><span></span><span></span></div>
+        <div class="pin-hint" id="pinHint">숫자 칸을 누르면 숫자판이 열려요</div>
         <div class="keypad" id="pinPad">
           <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
           <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
@@ -90,7 +99,8 @@
           <span class="tp-fix">010</span>
           <span class="tp-dash">-</span>
           <input class="input tp8" id="tpNum" inputmode="numeric" maxlength="8" autocomplete="off"
-                 placeholder="본인 번호 뒤 8자리" aria-label="휴대폰 번호 뒤 8자리">
+                 placeholder="본인 번호 뒤 8자리" aria-label="휴대폰 번호 뒤 8자리"
+                 data-np-title="휴대폰 번호 뒤 8자리" data-np-max="8">
         </div>
         <button class="btn block" id="trialGo" type="button" disabled>체험으로 들어가기</button>
       </div>
@@ -203,11 +213,13 @@
     </div>
   </div>
 
-  <!-- ================= 학습(5단계) ================= -->
+  <!-- ================= 학습(5단계) =================
+       2026-12-15 세븐 파스텔 — 머리는 [← 목록] + 제목, 오른쪽은 문제 타이머와 [⋯] 하나만.
+       질문·신고·선생님 호출·도움말·전체화면·홈·저장 상태는 ⋯ 서랍으로 접었다(id·기능 그대로). -->
   <div id="lessonView" hidden>
-    <header class="top">
+    <header class="top slim">
       <div class="brand">
-        <button class="btn ghost sm" id="listBtn" title="학습 중에는 잠겨 있어요">목록</button>
+        <button class="btn ghost sm back" id="listBtn" title="학습 목록으로" aria-label="학습 목록으로"><span class="ico">←</span><span class="fsl"> 목록</span></button>
         <div class="mark" id="lessonMark">🔬</div>
         <div style="min-width:0">
           <div class="unit" id="lessonTitle">–</div>
@@ -216,17 +228,30 @@
       </div>
       <div class="tags">
         <span class="qtimer-top" id="qTimerTop" hidden title="문제당 남은 시간">⏱ 0:00</span>
-        <span class="chip preview" id="previewChip2" hidden>👨‍🏫 원장님 미리보기</span>
-        <span class="sync" id="syncChip2"><i></i><span id="syncText2">저장 준비</span></span>
         <span class="chip" id="lessonTimer">⏱ 00:00</span>
-        <button class="btn ghost sm" id="askBtn" type="button" title="선생님께 질문">✋<span class="fsl"> 질문</span></button>
-        <button class="btn ghost sm" id="reportBtn" type="button" title="문제 오류 신고">🚨<span class="fsl"> 신고</span></button>
-        <button class="btn ghost sm teacher-btn" id="teacherBtn2" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
-        <button class="btn ghost sm help-btn" id="helpBtn2" type="button" title="도움말" aria-label="도움말">?</button>
-        <button class="btn ghost sm" id="fsBtn" type="button" title="전체화면">⛶<span class="fsl"> 전체화면</span></button>
-        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+        <button class="btn ghost sm morebtn" id="lessonMoreBtn" type="button" aria-expanded="false"
+          aria-controls="lessonMoreSheet" title="더 보기 — 질문 · 신고 · 선생님 · 도움말 · 전체화면 · 홈" aria-label="더 보기">⋯</button>
       </div>
     </header>
+
+    <!-- ⋯ 서랍 — 학습 중 부가 기능 (2026-12-15 세븐 파스텔: 자리만 접고 기능은 그대로) -->
+    <div class="msheet lsheet" id="lessonMoreSheet" hidden>
+      <div class="msheet-h"><b>더 보기</b>
+        <button class="msheet-x" id="lessonMoreClose" type="button">닫기</button></div>
+      <div class="mchips">
+        <span class="chip preview" id="previewChip2" hidden>👨‍🏫 원장님 미리보기</span>
+        <span class="sync" id="syncChip2"><i></i><span id="syncText2">저장 준비</span></span>
+      </div>
+      <div class="mact">
+        <button class="mactrow" id="askBtn" type="button">✋ 선생님께 질문 <span>모르는 부분을 적어 두면 선생님이 봅니다</span></button>
+        <button class="mactrow" id="reportBtn" type="button">🚨 문제 오류 신고 <span>문제·답이 이상하면 알려 주세요</span></button>
+        <button class="mactrow teacher-btn" id="teacherBtn2" data-row="1" type="button">🙋 선생님 호출 <span>비밀번호 필요</span></button>
+        <button class="mactrow help-btn" id="helpBtn2" type="button" aria-label="도움말">? 도움말 <span>이 화면 쓰는 법</span></button>
+        <button class="mactrow" id="fsBtn" type="button">⛶ 전체화면 <span>화면을 꽉 채웁니다</span></button>
+        <button class="mactrow hm" data-home="1" type="button" title="홈으로">🏠 홈으로 <span>학습을 마치고 홈으로</span></button>
+      </div>
+    </div>
+    <div class="mscrim" id="lessonScrim" hidden></div>
 
     <!-- 2026-12-06 꽉 찬 화면 — 5단계 글자를 지우고 3px 진행선 한 줄만 남긴다.
          왼쪽 👨‍🏫 는 미리보기 단계 바로가기(미리보기 때만), 오른쪽 1/5 은 지금 몇 단계인지. -->
@@ -241,29 +266,40 @@
     <div class="actionbar" id="actionBar"><div class="inner" id="actionInner"></div></div>
   </div>
 
-  <!-- ================= 리포트 ================= -->
+  <!-- ================= 리포트 =================
+       2026-12-15 세븐 파스텔 — 머리는 [←] 제목 + ⋯ 하나 -->
   <div id="reportView" hidden>
-    <header class="top">
+    <header class="top slim">
       <div class="brand">
+        <button class="btn ghost sm sev-back" id="reportHomeTop" type="button" title="학습 목록으로" aria-label="학습 목록으로"><span class="ico">←</span><span class="fsl"> 학습 목록</span></button>
         <div class="mark">✓</div>
-        <div>
+        <div style="min-width:0">
           <div class="unit" id="reportTitle">학습 리포트</div>
           <div class="sub">오늘의 학습 결과</div>
         </div>
       </div>
       <div class="tags">
-        <button class="btn ghost sm" id="reportHomeTop">학습 목록</button>
-        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+        <button class="btn ghost sm morebtn" id="reportMoreBtn" type="button" aria-expanded="false"
+          aria-controls="reportMoreSheet" title="더 보기 — 홈으로" aria-label="더 보기">⋯</button>
       </div>
     </header>
+    <div class="msheet lsheet" id="reportMoreSheet" hidden>
+      <div class="msheet-h"><b>더 보기</b>
+        <button class="msheet-x" id="reportMoreClose" type="button">닫기</button></div>
+      <div class="mact">
+        <button class="mactrow hm" data-home="1" type="button" title="홈으로">🏠 홈으로 <span>학습 목록으로 나갑니다</span></button>
+      </div>
+    </div>
+    <div class="mscrim" id="reportScrim" hidden></div>
     <main class="lesson-body" id="reportBody" style="padding-top:16px"></main>
   </div>
 
-  <!-- ================= 게임 ================= -->
+  <!-- ================= 게임 =================
+       2026-12-15 세븐 파스텔 — 머리는 [←] 제목 ····· 점수 · ⋯  (나머지는 ⋯ 서랍) -->
   <div id="gameView" hidden>
-    <header class="top">
+    <header class="top slim">
       <div class="brand">
-        <button class="btn ghost sm" id="gameBack">나가기</button>
+        <button class="btn ghost sm sev-back" id="gameBack" title="학습 목록으로" aria-label="나가기"><span class="ico">←</span><span class="fsl"> 나가기</span></button>
         <div class="mark" id="gameMark">🎮</div>
         <div style="min-width:0">
           <div class="unit" id="gameTitle">게임 학습</div>
@@ -271,15 +307,26 @@
         </div>
       </div>
       <div class="tags">
-        <span class="ver" id="verGame" title="앱 버전">v–</span>
         <span class="chip acc" id="gameScore">0점</span>
-        <button class="btn ghost sm pv-open" id="gamePrevBtn" type="button" hidden title="원장님 미리보기 · 단계 바로가기">👨‍🏫</button>
-        <button class="btn ghost sm teacher-btn" id="teacherBtn3" type="button" title="선생님 호출(비밀번호 필요)">🙋<span class="fsl"> 선생님</span></button>
-        <button class="btn ghost sm help-btn" id="helpBtn3" type="button" title="도움말" aria-label="도움말">?</button>
-        <button class="btn ghost sm" id="gameFs">⛶<span class="fsl"> 전체화면</span></button>
-        <button class="btn ghost sm hm" data-home="1" type="button" title="홈으로">🏠<span class="fsl"> 홈</span></button>
+        <button class="btn ghost sm morebtn" id="gameMoreBtn" type="button" aria-expanded="false"
+          aria-controls="gameMoreSheet" title="더 보기 — 선생님 · 도움말 · 전체화면 · 홈" aria-label="더 보기">⋯</button>
       </div>
     </header>
+
+    <!-- ⋯ 서랍 — 게임 화면 부가 기능 -->
+    <div class="msheet lsheet" id="gameMoreSheet" hidden>
+      <div class="msheet-h"><b>더 보기</b>
+        <button class="msheet-x" id="gameMoreClose" type="button">닫기</button></div>
+      <div class="mchips"><span class="ver" id="verGame" title="앱 버전">v–</span></div>
+      <div class="mact">
+        <button class="mactrow pv-open" id="gamePrevBtn" type="button" hidden>👨‍🏫 원장님 미리보기 <span>단계 바로가기</span></button>
+        <button class="mactrow teacher-btn" id="teacherBtn3" data-row="1" type="button">🙋 선생님 호출 <span>비밀번호 필요</span></button>
+        <button class="mactrow help-btn" id="helpBtn3" type="button" aria-label="도움말">? 도움말 <span>이 화면 쓰는 법</span></button>
+        <button class="mactrow" id="gameFs" type="button">⛶ 전체화면 <span>화면을 꽉 채웁니다</span></button>
+        <button class="mactrow hm" data-home="1" type="button" title="홈으로">🏠 홈으로 <span>게임을 마치고 홈으로</span></button>
+      </div>
+    </div>
+    <div class="mscrim" id="gameScrim" hidden></div>
     <main class="lesson-body" id="gameBody" style="padding-bottom:12px"></main>
   </div>
 
@@ -287,7 +334,7 @@
   <div id="encyView" hidden>
     <header class="top">
       <div class="brand">
-        <button class="btn ghost sm" id="encyBack">학습 목록</button>
+        <button class="btn ghost sm sev-back" id="encyBack" title="학습 목록으로" aria-label="학습 목록으로"><span class="ico">←</span><span class="fsl"> 학습 목록</span></button>
         <div class="mark">💡</div>
         <div style="min-width:0">
           <div class="unit">암기법 대백과</div>
@@ -425,9 +472,10 @@ window.KOR_DEMO_PREVIEW = (window.KOR_DIRECTOR_DEVICE || window.KOR_LOCAL_DEV) &
 <script src="js/kokacards.js?v=20261209k3"></script>
 <script src="js/lesson.js?v=20261209k3"></script>
 <script src="js/tts.js?v=20261209k3"></script>
+<script src="js/seven.js?v=20261216a"></script>
 <script src="js/games.js?v=20261209k3"></script>
 <script src="js/review.js?v=20261209k3"></script>
-<script src="js/student.js?v=20261214c"></script>
+<script src="js/student.js?v=20261216a"></script>
 <script src="js/pad-bridge.js?v=20261209k3"></script>
 </body>
 </html>

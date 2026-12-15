@@ -140,7 +140,7 @@
   var finalTesting = false;     /* 마무리 오답 테스트 화면이 떠 있는 동안 결과 화면으로 넘어가지 않게 */
 
   var ACTIVE_KEY = 'kor.active.v1';
-  var BUILD = 'v1214-b';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
+  var BUILD = 'v1216-a';         /* 배포 버전 — 로그인·홈 화면에 표시해 최신 반영 여부를 눈으로 확인 */
   function snapKey(uid_) { return 'kor.snap.v1.' + (Store.session() && Store.session().student ? Store.session().student.id : 'anon') + '.' + uid_; }
 
   function $(id) { return document.getElementById(id); }
@@ -168,6 +168,78 @@
     } catch (e) {}
   }
   function show(id, on) { var n = $(id); if (n) n.hidden = !on; }
+
+  /* =====================================================================
+     2026-12-15 세븐 파스텔 — 화면마다 연한 파스텔 한 톤 (한 화면은 한 색)
+     data-tone 이 seven.css 의 --tone/--tone-bg/--tone-ink 를 바꾸고, 화면 안의
+     --acc 계열(버튼·칩·카드)도 같은 톤으로 따라온다.
+     ===================================================================== */
+  /* 학습 머리의 ⋯ 서랍 — 화면을 옮기면 저절로 접힌다 */
+  function sevSheetPaint(btnId, sheetId, scrimId) {
+    var s = $(sheetId), b = $(btnId), sc = $(scrimId);
+    if (s) { s.hidden = true; s.setAttribute('aria-hidden', 'true'); }
+    if (b) b.setAttribute('aria-expanded', 'false');
+    if (sc) sc.hidden = true;
+  }
+  function lessonSheetPaint() {
+    sevSheetPaint('lessonMoreBtn', 'lessonMoreSheet', 'lessonScrim');
+    sevSheetPaint('gameMoreBtn', 'gameMoreSheet', 'gameScrim');
+    sevSheetPaint('reportMoreBtn', 'reportMoreSheet', 'reportScrim');
+  }
+
+  var SEV_STAGE_TONE = { hook: 'lavender', concept: 'sky', blank: 'sage', ox: 'orange',
+                         mc: 'blueberry', essay: 'rose', done: 'blueberry' };
+  var SEV_VIEW_TONE = { loginView: 'lavender', homeView: 'blueberry', lessonView: 'blueberry',
+                        reportView: 'sky', gameView: 'yellow', encyView: 'pink' };
+  function sevTone(el, name) {
+    if (!window.Seven || !el) return;
+    Seven.setTone(el, name);
+  }
+  function sevPaintViews() {
+    if (!window.Seven) return;
+    Object.keys(SEV_VIEW_TONE).forEach(function (id) { sevTone($(id), SEV_VIEW_TONE[id]); });
+  }
+  function sevPaintLesson(cur) {
+    if (!window.Seven || !cur) return;
+    var v = $('lessonView');
+    if (cur.stage === 'concept') { Seven.setTone(v, Seven.toneAt((cur.idx || 0) + 1)); return; }   /* 카드마다 9색 순환 */
+    Seven.setTone(v, SEV_STAGE_TONE[cur.stage] || 'blueberry');
+  }
+
+  /* 지문은 마침표 뒤에서 줄을 바꿔 읽기 쉽게 (원칙 3).
+     단원을 처음 열 때 한 번만 바꿈으로써 화면과 지그재그 구멍의 자리 계산이
+     같은 글자를 쓰게 한다(buildCloze 는 인라인 <br>을 문단 경계로 본다). */
+  function sevSentenceBreak(html) {
+    var src = String(html == null ? '' : html);
+    if (src.length < 24 || src.indexOf('<br') >= 0) return src;
+    var out = '', i = 0, n = src.length, inTag = false;
+    while (i < n) {
+      var ch = src.charAt(i);
+      if (ch === '<') { inTag = true; out += ch; i += 1; continue; }
+      if (ch === '>') { inTag = false; out += ch; i += 1; continue; }
+      if (!inTag && (ch === '.' || ch === '!' || ch === '?')) {
+        var j = i + 1;
+        while (j < n && '”’」』)'.indexOf(src.charAt(j)) >= 0) j += 1;
+        var k = j;
+        while (k < n && src.charAt(k) === ' ') k += 1;
+        var nx = src.charAt(k), prev = src.charAt(i - 1);
+        /* 숫자 뒤(1. 2.)·숫자 앞은 줄을 바꾸지 않는다 */
+        if (k > j && nx && !/[0-9]/.test(nx) && !/[0-9]/.test(prev)) {
+          out += src.slice(i, j) + '<br>';
+          i = k;
+          continue;
+        }
+      }
+      out += ch; i += 1;
+    }
+    return out;
+  }
+  function sevFormatUnit(u) {
+    if (!u || u.__sevFmt) return u;
+    u.__sevFmt = 1;
+    (u.concepts || []).forEach(function (c) { if (c && typeof c.b === 'string') c.b = sevSentenceBreak(c.b); });
+    return u;
+  }
   function esc(v) { return U.esc(v); }
   function toast(msg, kind) {
     var t = $('toast');
@@ -207,6 +279,8 @@
   function setView(v) {
     if (view === 'lesson' && v !== 'lesson') { explainClose(); holdClear(); }
     view = v;
+    sevPaintViews();      /* 세븐 파스텔 — 화면마다 한 톤 */
+    try { lessonSheetPaint(); } catch (e) {}   /* ⋯ 서랍은 화면을 옮기면 접힌다 */
     if (v !== 'game') setGamePlaying(false);
     show('loginView', v === 'login');
     show('homeView', v === 'home');
@@ -812,7 +886,8 @@
     if (b) {
       b.title = on ? '학습 중에는 학습 목록이 잠겨 있어요' : '학습 목록으로';
       b.style.opacity = on ? '.55' : '1';
-      b.innerHTML = '<span class="ico">' + (on ? '🔒' : '') + '</span><span class="fsl"> 목록</span>';
+      /* 세븐 파스텔 — 머리는 '←' 하나 (잠겨 있으면 자물쇠) */
+      b.innerHTML = '<span class="ico">' + (on ? '🔒' : '←') + '</span><span class="fsl"> 목록</span>';
     }
   }
   function tryList() {
@@ -1011,8 +1086,8 @@
       openTeacherModal('지금은 배정된 진도 순서대로 진행해요. 선생님 비밀번호를 넣으면 다른 단원도 열 수 있어요.');
       return;
     }
-    unit = u;
-    engine = window.KorLesson(u);
+    unit = sevFormatUnit(u);
+    engine = window.KorLesson(unit);
     cloze = null; clozeSeen = {}; clozePeekKey = ''; blankPeekOn = false; clearClozeStart();   /* 단원을 새로 열면 지그재그 구멍도 처음부터 */
     renderedKey = '';
     wrongToday = [];               /* 이 단원에서 틀린 문항 — 마칠 때 마무리 오답 테스트 */
@@ -1436,6 +1511,24 @@
     if (act === 'ox' && cur && cur.phase === 'fix') return false;  /* X 판단만 맞음 — 바른 답까지 채워야 */
     return true;
   }
+  /* 2026-12-15 세븐 파스텔 — 채점 표시.
+     5지선다·쌍둥이·1줄 인출·관련 OX 는 문제 카드 위에 크라우드픽 색연필
+     동그라미(정답)/별표(오답)를 그리고 화면을 맨 위로 올린다.
+     그 밖의 단계(훅·빈칸·OX·서술형)는 지금까지의 큰 빨간 동그라미를 그대로 둔다. */
+  var SEV_MARK_ACTS = { mc: 1, retry: 1, twin: 1, recall: 1, related: 1, hint: 1, whatif: 1 };
+  function sevMarkChoice(act, cur, ok, hold) {
+    if (window.Seven && SEV_MARK_ACTS[act] && cur && cur.stage === 'mc') {
+      var body = $('lessonBody');
+      var host = (body && body.querySelector) ? body.querySelector('.card.pad') : null;
+      if (host) {
+        /* 정답이면 정답 선지 안, 오답이면 내가 고른 선지 위에 색연필 표시를 그린다 */
+        var target = host.querySelector(ok ? '.choice.ok' : '.choice.no');
+        Seven.pencilAt(host, !!ok, target);
+        return;
+      }
+    }
+    if (ok) showStamp(hold);
+  }
   function canAutoNext(act, cur) {
     if (!stampable(act, cur) || !cur) return false;
     if (cur.stage === 'essay' && cur.pos >= cur.count) return false;  /* 단원 마지막은 리포트를 보여 준다 */
@@ -1505,6 +1598,7 @@
   function render() {
     if (!engine || !unit) return;
     var cur = engine.current();
+    sevPaintLesson(cur);      /* 세븐 파스텔 — 단계(카드)마다 한 톤 */
     if (blankPeekOn && cur.stage !== 'blank') blankPeekOn = false;   /* 단계를 벗어나면 본문 보기는 접는다 */
     if (clozePeekKey && cur.stage !== 'concept') clozePeekKey = '';
     if (termPopAt) closeTermPop();
@@ -1622,7 +1716,7 @@
         return '<button data-act="hook" data-v="' + (i === 0 ? '1' : '0') + '"' + (ox ? ' class="oxpick"' : '') + '>' +
           pre + esc(ox ? String(o).trim().toUpperCase() : o) + '</button>';
       }).join('') + '</div>';
-      if (!h.options || h.options[0] === 'O') html += '<p class="small" style="margin-top:10px;opacity:.7">맞는 것 같으면 O, 틀린 것 같으면 X를 눌러요.</p>';
+      /* 2026-12-15 세븐 파스텔 — O/X 설명 줄은 오늘도 보는 화면이라 뺐다(버튼만 크게) */
     }
     html += '</div>';
     return html;
@@ -2712,7 +2806,8 @@
       (last && last.ok ? esc(it.answer) : '　　　') + '</span>');
     var html = '' +
       '<div class="qhead">' + missStarHtml() + '<span class="qno">' + Math.min(cur.pos, (unit.blanks || []).length) + ' / ' + (unit.blanks || []).length + '</span>' +
-      '<span class="row" style="gap:6px;align-items:center"><span class="chip">' + esc(unit.title) + '</span>' + qTimerChip() + '</span></div>' +
+      /* 2026-12-15 세븐 파스텔 — 단원 제목·타이머는 머리에 있으니 문제 위에서는 빼고 번호만 */
+      '</div>' +
       '<div class="card pad"><div class="blank-sentence">' + text + '</div>';
     /* 2026-12-06 사용자 지시 — "설명이 밑에있으니 잘 안읽게되고 ... 단어들을 밀어내고
        문제 아래서 설명". 정답·설명을 틀린 순간 문제 문장 바로 아래에 크게 놓고,
@@ -2899,11 +2994,29 @@
     return { n: exLog.length, sec: Math.round(sum * 10) / 10, avg: exLog.length ? Math.round((sum / exLog.length) * 10) / 10 : 0 };
   }
 
-  function mcChoices(it, act, disabled) {
+  /* 2026-12-15 세븐 파스텔 — 마지막으로 누른 선지와 채점 결과.
+     채점 뒤에만 선지 번호 뱃지가 보이고, 정답은 초록·오답은 로즈로 남는다. */
+  var lastPick = null;
+  function sevGradeFor(it, act) {
+    if (!last || !lastAct || String(lastAct) !== String(act)) return null;
+    var pick = (lastPick && lastPick.act === act) ? lastPick.i : -1;
+    var raw = (it && it.answerIndex !== undefined) ? it.answerIndex : (it && it.answer);
+    var ans = Number(raw);
+    if (isNaN(ans)) ans = -1;
+    return { ok: !!last.ok, pick: pick, answer: ans };
+  }
+
+  function mcChoices(it, act, disabled, grade) {
     /* 본문제·쌍둥이는 choices, 1줄 인출(recall)은 options 를 쓴다 */
     var list = (it && it.choices) || (it && it.options) || [];
-    return '<div class="choice-grid">' + list.map(function (c, i) {
-      return '<button class="choice' + (disabled ? '' : '') + '" data-act="' + act + '" data-i="' + i + '"' + (disabled ? ' disabled' : '') + '>' +
+    return '<div class="choice-grid' + (grade ? ' graded' : '') + '">' + list.map(function (c, i) {
+      var cls = 'choice';
+      if (grade) {
+        if (i === grade.answer) cls += ' ok';
+        else if (i === grade.pick) cls += ' no';
+        else cls += ' dim';
+      }
+      return '<button class="' + cls + '" data-act="' + act + '" data-i="' + i + '"' + (disabled ? ' disabled' : '') + '>' +
         '<span class="num">' + (i + 1) + '</span>' + esc(c) + '</button>';
     }).join('') + '</div>';
   }
@@ -2927,7 +3040,7 @@
       html += '<div class="card pad">' +
         '<div class="qtext">' + esc(it.twin.stem) + '</div>' +
         (holdGate(holdKeyOf('twin', it), unit ? unit.id + '|' + it.id + '|twin' : '') ?
-          holdHtml() : mcChoices(it.twin, 'twin')) + '</div>';
+          holdHtml() : mcChoices(it.twin, 'twin', false, sevGradeFor(it.twin, 'twin'))) + '</div>';
       if (last) html += fbHtml(last.feedback);
       return html;
     }
@@ -2943,7 +3056,7 @@
     }
     if (ph === 'recall' && it.recall) {
       html += '<div class="card pad">' +
-        '<div class="qtext">' + esc(it.recall.q) + '</div>' + mcChoices(it.recall, 'recall') + '</div>';
+        '<div class="qtext">' + esc(it.recall.q) + '</div>' + mcChoices(it.recall, 'recall', false, sevGradeFor(it.recall, 'recall')) + '</div>';
       if (last) html += fbHtml(last.feedback);
       return html;
     }
@@ -3014,7 +3127,7 @@
     /* ask / retry */
     var holding = (ph === 'ask' && !last) ? holdGate(holdKeyOf('ask', it), unit ? unit.id + '|' + it.id + '|mc' : '') : false;
     html += '<div class="card pad"><div class="qtext">' + esc(it.stem) + '</div>' +
-      (holding ? holdHtml() : mcChoices(it, 'mc')) + '</div>';
+      (holding ? holdHtml() : mcChoices(it, 'mc', false, sevGradeFor(it, 'mc'))) + '</div>';
     if (last) html += fbHtml(last.feedback);
     return html;
   }
@@ -3023,7 +3136,7 @@
     var it = cur.item;
     if (!it) return '';
     var html = '' +
-      '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span><span class="chip">키워드 자동 채점 · 0원</span>' + qTimerChip() + '</div>' +
+      '<div class="qhead">' + missStarHtml() + '<span class="qno">' + cur.pos + ' / ' + cur.count + '</span>' + qTimerChip() + '</div>' +
       '<div class="card pad"><div class="qtext">' + esc(it.prompt) + '</div>' +
       '<div class="essay-cond"><b>조건</b><br>' + (it.conditions || []).map(function (c) { return '· ' + esc(c); }).join('<br>') +
       '<div class="kwlist">' + (it.keywords || []).map(function (k) { return '<span class="kw">' + esc(k.k) + '</span>'; }).join('') + '</div></div>' +
@@ -3194,7 +3307,7 @@
     /* 틀려서 핵심 해설·시간 초과 해설이 열렸으면 그 화면을 읽기 시작한 시각을 잡는다 */
     if (res.ok === false && last && last.feedback &&
         (last.feedback.solution || last.feedback.timeout || last.feedback.timedOut)) explainOpen(cur);
-    if (last && res.ok && stampable(act, cur)) showStamp(!auto);
+    if (last && stampable(act, cur)) sevMarkChoice(act, cur, !!res.ok, !auto);
   }
 
   function submitBlank() {
@@ -3294,8 +3407,8 @@
     if (act === 'mc') {
       var mi = Number(n.getAttribute('data-i'));
       /* 3차 다시 풀기 단계는 쌍둥이 전용 채점(answerStep3)을 거쳐야 한다 */
-      if (engine.S().mc.phase === 'retry') after(engine.answerStep3(mi), 'retry');
-      else after(engine.answerMc(mi), 'mc');
+      if (engine.S().mc.phase === 'retry') { lastPick = { act: 'retry', i: mi }; after(engine.answerStep3(mi), 'retry'); }
+      else { lastPick = { act: 'mc', i: mi }; after(engine.answerMc(mi), 'mc'); }
       return;
     }
     if (act === 'hint') { after(engine.answerHint(Number(n.getAttribute('data-i'))), 'hint'); return; }
@@ -3320,9 +3433,9 @@
     if (act === 'split-next') { cancelSplitAuto(); advanceSplitAfter(splitAt); return; }
     if (act === 'cause') { after(engine.answerCause(n.getAttribute('data-c')), 'cause'); return; }
     if (act === 'whatif') { after(engine.answerWhatIf(Number(n.getAttribute('data-i'))), 'whatif'); return; }
-    if (act === 'twin') { after(engine.answerTwin(Number(n.getAttribute('data-i'))), 'twin'); return; }
+    if (act === 'twin') { lastPick = { act: 'twin', i: Number(n.getAttribute('data-i')) }; after(engine.answerTwin(Number(n.getAttribute('data-i'))), 'twin'); return; }
     if (act === 'related') { after(engine.answerRelated(n.getAttribute('data-v') === '1'), 'related'); return; }
-    if (act === 'recall') { after(engine.answerRecall(Number(n.getAttribute('data-i'))), 'recall'); return; }
+    if (act === 'recall') { lastPick = { act: 'recall', i: Number(n.getAttribute('data-i')) }; after(engine.answerRecall(Number(n.getAttribute('data-i'))), 'recall'); return; }
     if (act === 'essay-submit') {
       var ta = $('essayInput');
       if (!ta) return;
@@ -3400,7 +3513,7 @@
                              finalTest.skipped ? '' : '오늘 틀린 문항 다시 확인') : '') +
       '</div>';
     html += '<div class="card pad" style="margin-top:14px"><b>🎮 게임으로 오늘 배운 것 굳히기</b>' +
-      '<div class="gm-grid compact-grid" style="margin-top:10px">' + +
+      '<div class="gm-grid compact-grid" style="margin-top:10px">' +
       gameList(unit).map(function (t) { return gameCardHtml(t, unit, true); }).join('') +
       '</div>' + finaleCardHtml(unit) + '</div>';
     /* 🔒 잠금 중 — 배정 순서의 마지막 단계(게임/끝판왕)로 안내 */
@@ -3500,7 +3613,7 @@
     var list = gameList(u);
     setView('game');
     setGamePlaying(false);
-    if ($('gameBack')) $('gameBack').textContent = '나가기';
+    if ($('gameBack')) $('gameBack').innerHTML = '<span class="ico">←</span><span class="fsl"> 나가기</span>';
     $('gameTitle').textContent = u.title + ' · 게임';
     $('gameSub').textContent = '오늘 배운 내용으로 ' + list.length + '가지 중 골라요';
     $('gameMark').textContent = '🎮';
@@ -4046,7 +4159,7 @@
     setGamePlaying(true);
     /* 슬림 1줄 헤더 — [← 게임목록] 게임 이름 점수 [⛶] 만 남긴다(2026-12-03 사용자 지시) */
     var gname = gameMeta(type).name || '게임';
-    if ($('gameBack')) $('gameBack').textContent = '게임목록';
+    if ($('gameBack')) $('gameBack').innerHTML = '<span class="ico">←</span><span class="fsl"> 게임목록</span>';
     if ($('gameTitle')) $('gameTitle').textContent = gname;
     if ($('gameSub')) $('gameSub').textContent = u.title;   /* 좁은 화면에서는 숨김 */
     if ($('gameMark')) $('gameMark').textContent = '🎮';
@@ -5419,8 +5532,12 @@
       var n = $(id);
       if (!n) return;
       n.hidden = preview;            /* 원장님 미리보기는 잠금이 없어 호출 버튼도 숨긴다 */
-      n.className = 'btn ghost sm teacher-btn' + (open ? ' open' : '');
-      n.innerHTML = open ? '🔓<span class="fsl"> 잠그기</span>' : '🙋<span class="fsl"> 선생님</span>';
+      /* 세븐 파스텔 — ⋯ 서랍 안의 줄(data-row)은 mactrow 모양을 지킨다 */
+      var row = n.hasAttribute && n.hasAttribute('data-row');
+      n.className = (row ? 'mactrow teacher-btn' : 'btn ghost sm teacher-btn') + (open ? ' open' : '');
+      n.innerHTML = row
+        ? (open ? '🔓 선생님 허가 중 <span>누르면 다시 잠가요</span>' : '🙋 선생님 호출 <span>비밀번호 필요</span>')
+        : (open ? '🔓<span class="fsl"> 잠그기</span>' : '🙋<span class="fsl"> 선생님</span>');
       n.title = open ? '선생님 허가 중 — 누르면 다시 잠가요' : '선생님 호출(비밀번호 필요)';
     });
   }  function ensureTeacherTimer() {
@@ -6005,6 +6122,20 @@
 
   function bindLogin() {
     var pad = $('pinPad');
+    /* 2026-12-15 세븐 파스텔 — PIN 숫자 칸을 눌렀을 때만 숫자판이 올라온다(평소 숨김) */
+    var dotsBox = $('pinDots'), loginV = $('loginView');
+    function padShow(on) {
+      if (pad) pad.classList.toggle('on', !!on);
+      if (loginV) loginV.classList.toggle('pin-open', !!on);
+    }
+    if (dotsBox) {
+      dotsBox.addEventListener('click', function () { padShow(true); });
+      dotsBox.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); padShow(true); }
+      });
+    }
+    /* 처음 온 학생 — 휴대폰 번호 뒤 8자리도 누를 때만 숫자판이 뜨게 */
+    if (window.Seven) { var tpEl = $('tpNum'); if (tpEl) Seven.attachNumPad(tpEl); }
     if (pad) pad.querySelectorAll('.key').forEach(function (k) {
       k.addEventListener('click', function () {
         var v = k.getAttribute('data-k');
@@ -6840,7 +6971,36 @@
     document.addEventListener('keydown', function (e) { if (e && e.key === 'Escape') paint(); });
   }
 
+  /* ⋯ 서랍 — 질문·신고·선생님·도움말·전체화면·홈·저장 상태가 여기 모인다 */
+  function viewSheet(btnId, sheetId, scrimId, closeId) {
+    var btn = $(btnId), sheet = $(sheetId), scrim = $(scrimId), x = $(closeId);
+    if (!btn || !sheet) return;
+    function paint() { sevSheetPaint(btnId, sheetId, scrimId); }
+    btn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      var open = sheet.hidden;
+      paint();
+      if (!open) return;
+      sheet.hidden = false; sheet.setAttribute('aria-hidden', 'false');
+      btn.setAttribute('aria-expanded', 'true');
+      if (scrim) scrim.hidden = false;
+    });
+    if (scrim) scrim.addEventListener('click', paint);
+    if (x) x.addEventListener('click', paint);
+    sheet.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && t.closest && t.closest('a,button')) paint();   /* 한 가지를 누르면 서랍을 접는다 */
+    });
+    document.addEventListener('keydown', function (e) { if (e && e.key === 'Escape') paint(); });
+  }
+  function lessonSheet() {
+    viewSheet('lessonMoreBtn', 'lessonMoreSheet', 'lessonScrim', 'lessonMoreClose');
+    viewSheet('gameMoreBtn', 'gameMoreSheet', 'gameScrim', 'gameMoreClose');
+    viewSheet('reportMoreBtn', 'reportMoreSheet', 'reportScrim', 'reportMoreClose');
+  }
+
   try { miniSheets(); } catch (e) {}
+  try { lessonSheet(); } catch (e) {}
 
   window.KorPadTarget = { finish: padFinish };   /* 📱 통합 학습 패드 다리(js/pad-bridge.js)가 부른다 */
 })();

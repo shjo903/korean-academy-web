@@ -1,0 +1,720 @@
+/* ==========================================================================
+   국어끝판왕 · '세븐 파스텔 스타일' 표준 (2026-12-15 원장님 확정)
+   기준 시범 화면: work/demo-seven-english/index.html · 영어끝판왕 assets/seven.css
+   근거: work/backlog_daily.md 상단 ⭐ [최우선] 전과목 '세븐 파스텔 스타일' UI 표준 개편
+
+   원칙 5가지
+   1) 좌우 끝까지 꽉 찬 레이아웃 — 가운데 액자(max-width 1080px)·카드 테두리를 없앤다.
+   2) 연한 파스텔 9색 팔레트 — 한 화면은 연한 단일 톤(data-tone), 강조할 때만 다른 색.
+   3) 지문 왼쪽 세로 강조선(border-left 6px) + 큼직한 글씨(본문 21px·모바일 18px+, 선지 19px+)
+      + 마침표 뒤 줄바꿈(js/student.js 문장 나눔).
+   4) 로그인·인트로는 파스텔 카드 + 코카 마스코트 + 큼직한 입력칸·둥근 버튼.
+      숫자 키패드(PIN)는 평소 감춰 두고 숫자 칸을 눌렀을 때만 올라온다.
+   5) 선지 번호는 풀 때 숨기고(빈 동그라미) 채점 뒤에만 1~5 번호 뱃지,
+      동시에 문제 카드 위에 색연필 동그라미(정답) / 색연필 별표(오답), 채점하면 화면 맨 위로.
+
+   base/student/navy/miniapp/chugumi.css 뒤에 덮어쓰는 방식이라 되돌리기 쉽다.
+   ========================================================================== */
+
+:root {
+  /* 파스텔 9색 공식 팔레트 */
+  --p1-bg: #F3EEFF; --p1: #845EF7; --p1-ink: #5B3CC4; --p1-soft2: #E3D8FF;   /* 연보라 */
+  --p2-bg: #ECF7FF; --p2: #339AF0; --p2-ink: #1864AB; --p2-soft2: #D3EBFF;   /* 연하늘 */
+  --p3-bg: #EFF8EC; --p3: #40C057; --p3-ink: #2B7A3D; --p3-soft2: #D9F0D2;   /* 연그린(연두) */
+  --p4-bg: #FFF3EB; --p4: #FF922B; --p4-ink: #B45309; --p4-soft2: #FFE1C9;   /* 연오렌지 */
+  --p5-bg: #FFF9DB; --p5: #FAB005; --p5-ink: #8A5A00; --p5-soft2: #FFF1B8;   /* 연노랑 */
+  --p6-bg: #FFF0F5; --p6: #F06595; --p6-ink: #A61E4D; --p6-soft2: #FFDCE8;   /* 연핑크 */
+  --p7-bg: #ECEFFF; --p7: #4C6EF5; --p7-ink: #3450C8; --p7-soft2: #DDE3FF;   /* 블루베리 밀크 */
+  --p8-bg: #EEF5ED; --p8: #40916C; --p8-ink: #2D6A4F; --p8-soft2: #D9EBD7;   /* 세이지 리프 */
+  --p9-bg: #FCECF2; --p9: #E64980; --p9-ink: #B01E57; --p9-soft2: #FAD7E4;   /* 로즈 쿼츠 */
+
+  /* 화면 기본 — 따뜻한 흰색 + 파스텔 */
+  --sev-bg: #FAF8F5;
+  --sev-card: #FFFFFF;
+  --sev-ink: #1A202C;
+  --sev-ink2: #3D4859;
+  --sev-sub: #7A8699;
+  --sev-line: #EFEAF7;
+  --sev-soft: #F6F5FB;
+  --sev-pencil: #d81f28;
+  --radius-card: 24px;
+  --radius-item: 16px;
+  --radius-pill: 999px;
+
+  /* 이 화면의 톤 (화면마다 JS가 data-tone 으로 바꾼다) */
+  --tone: var(--p7);
+  --tone-bg: var(--p7-bg);
+  --tone-ink: var(--p7-ink);
+  --tone-soft2: var(--p7-soft2);
+
+  --ok: #40916C; --ok-soft: #EEF5ED;
+  --no: #E64980; --no-soft: #FCECF2;
+  --warn: #B45309; --warn-soft: #FFF3EB;
+  --bg: #FAF8F5;
+  --card: #FFFFFF;
+  --line: #EFEAF7;
+  --ink: #1A202C;
+  --ink2: #3D4859;
+  --muted: #7A8699;
+  --shadow: 0 10px 26px rgba(80, 70, 120, .07);
+  --shadow-sm: 0 4px 14px rgba(80, 70, 120, .06);
+}
+
+/* 톤 9가지 — 한 화면은 이 중 하나만 쓴다 */
+[data-tone="lavender"], .tone-lavender { --tone: var(--p1); --tone-bg: var(--p1-bg); --tone-ink: var(--p1-ink); --tone-soft2: var(--p1-soft2); }
+[data-tone="sky"], .tone-sky { --tone: var(--p2); --tone-bg: var(--p2-bg); --tone-ink: var(--p2-ink); --tone-soft2: var(--p2-soft2); }
+[data-tone="green"], .tone-green { --tone: var(--p3); --tone-bg: var(--p3-bg); --tone-ink: var(--p3-ink); --tone-soft2: var(--p3-soft2); }
+[data-tone="orange"], .tone-orange { --tone: var(--p4); --tone-bg: var(--p4-bg); --tone-ink: var(--p4-ink); --tone-soft2: var(--p4-soft2); }
+[data-tone="yellow"], .tone-yellow { --tone: var(--p5); --tone-bg: var(--p5-bg); --tone-ink: var(--p5-ink); --tone-soft2: var(--p5-soft2); }
+[data-tone="pink"], .tone-pink { --tone: var(--p6); --tone-bg: var(--p6-bg); --tone-ink: var(--p6-ink); --tone-soft2: var(--p6-soft2); }
+[data-tone="blueberry"], .tone-blueberry { --tone: var(--p7); --tone-bg: var(--p7-bg); --tone-ink: var(--p7-ink); --tone-soft2: var(--p7-soft2); }
+[data-tone="sage"], .tone-sage { --tone: var(--p8); --tone-bg: var(--p8-bg); --tone-ink: var(--p8-ink); --tone-soft2: var(--p8-soft2); }
+[data-tone="rose"], .tone-rose { --tone: var(--p9); --tone-bg: var(--p9-bg); --tone-ink: var(--p9-ink); --tone-soft2: var(--p9-soft2); }
+
+/* 톤을 고른 화면 안에서는 예전 '학년군 색(--acc)'도 같은 톤으로 따라온다 —
+   한 화면 한 색. (홈의 [초등][중등][고등] 알약은 탭마다 --sc 자기 색을 그대로 쓴다) */
+[data-tone], .mrow, #homeView, #lessonView, #reportView, #encyView {
+  --acc: var(--tone);
+  --acc-soft: var(--tone-bg);
+  --acc-soft2: var(--tone-soft2);
+  --acc-mid: var(--tone);
+  --acc-deep: var(--tone-ink);
+  --acc-deep2: var(--tone-ink);
+  --acc-tint: var(--tone-bg);
+  --acc-glow: var(--tone-bg);
+  --acc-ink: var(--tone-ink);
+  --sage-50: var(--tone-bg);
+  --sage-100: var(--tone-bg);
+  --sage-200: var(--tone-soft2);
+  --sage-300: var(--tone-soft2);
+  --sage-500: var(--tone);
+  --sage-700: var(--tone);
+  --sage-900: var(--tone-ink);
+  --navy: var(--tone-ink);
+  --navy2: var(--tone-ink);
+}
+
+/* ---------- 0. 공통: 따뜻한 바탕 · 좌우 끝까지 ---------- */
+html { background: var(--sev-bg); }
+body {
+  background: var(--sev-bg);
+  background-image: none;
+  color: var(--sev-ink);
+}
+.shell { max-width: none; margin: 0; padding: 0 0 30px; }
+.home { padding: 4px 10px 30px; }
+.top { margin: 0; box-shadow: none; }
+.top.mtop, .top.slim { margin: 0 !important; }
+.demo-banner { margin: 0 !important; }
+@media (max-width: 760px) {
+  .top { margin: 0 !important; }
+}
+.btn { border-radius: var(--radius-pill); font-weight: 800; }
+.btn.primary { border: 0; box-shadow: 0 6px 16px rgba(76, 110, 245, .18); }
+.btn.lg { border-radius: var(--radius-pill); }
+.btn.ghost { background: #fff; border-color: #E4E9F2; color: var(--sev-ink2); }
+.btn.soft { background: var(--tone-bg); color: var(--tone-ink); border: 0; }
+.chip { border: 0; background: var(--sev-soft); color: var(--sev-sub); }
+.chip.acc { background: var(--tone-bg); color: var(--tone-ink); }
+.chip.ok { background: var(--p8-bg); color: var(--p8-ink); }
+.chip.no { background: var(--p9-bg); color: var(--p9-ink); }
+.chip.warn { background: var(--p4-bg); color: var(--p4-ink); }
+.card { border: 0; box-shadow: 0 8px 22px rgba(90, 70, 140, .07); }
+.progressline { background: #EEF1F7; }
+.progressline i { background: var(--tone); }
+
+/* ---------- 1. 로그인(첫 화면) = 파스텔 인트로 카드 ---------- */
+#loginView { padding: 0 10px 24px; }
+.login-wrap { padding: 12px 0; align-items: flex-start; }
+.login-card {
+  max-width: 560px; margin: 3vh auto 0; padding: 16px 16px 14px;
+  background: #fff; border: 0; border-radius: 28px;
+  box-shadow: 0 18px 44px rgba(90, 70, 140, .10);
+}
+/* 코카 마스코트 + 인사 — 첫 화면부터 인트로처럼 따뜻하게 */
+.sev-hero {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  margin: -4px -6px 12px; padding: 16px 12px 14px;
+  background: linear-gradient(180deg, #FBFAFF 0%, var(--p1-bg) 100%);
+  border-radius: 22px; text-align: center;
+}
+.sev-hero .sev-coka {
+  width: 88px; height: 88px; object-fit: contain; display: block;
+}
+.sev-hero .sev-hello { font-size: 15px; font-weight: 800; color: var(--p1-ink); letter-spacing: -.02em; }
+.sev-hero .sev-sub { font-size: 12.5px; font-weight: 700; color: #8B84A8; }
+.sev-hero .sev-paws { position: absolute; top: 12px; right: 16px; font-size: 15px; opacity: .5; }
+
+.login-brand { gap: 10px; margin: 2px 2px 6px; justify-content: center; }
+.login-brand .mascot { display: none; }
+.login-brand h1 { font-size: 24px; letter-spacing: -.03em; color: var(--sev-ink); }
+.login-card .field { margin: 10px 0; }
+.login-card .field label { font-size: 13px; font-weight: 800; color: var(--sev-sub); margin-bottom: 5px; }
+.login-card .input {
+  padding: 15px 16px; font-size: 17px; border: 0; border-radius: 16px;
+  background: var(--sev-soft);
+}
+.login-card .input:focus { background: #fff; border: 0; box-shadow: 0 0 0 3px var(--p7-bg); }
+.login-card .btn.primary.lg,
+.login-card .btn.primary.block {
+  min-height: 56px; padding: 16px 18px; font-size: 19px; font-weight: 900;
+  border: 0; border-radius: var(--radius-pill); background: var(--p7);
+  box-shadow: 0 10px 24px rgba(76, 110, 245, .26); margin-top: 10px !important;
+}
+.login-card .btn.primary.lg:active { transform: scale(.985); }
+.login-card .btn.primary[disabled],
+.login-card .btn.primary.lg[disabled] {
+  background: var(--sev-soft); color: var(--sev-sub); border: 0; box-shadow: none; opacity: 1;
+}
+
+/* PIN — 숫자 칸(동그라미)을 누르면 숫자판이 올라온다 */
+.pin-dots {
+  display: flex; gap: 14px; justify-content: center; align-items: center;
+  margin: 8px 0 6px; padding: 14px 10px; border-radius: 18px; background: var(--sev-soft);
+  cursor: pointer;
+}
+.pin-dots span { width: 18px; height: 18px; border-radius: 50%; background: var(--p7-soft2); transition: all .15s ease; }
+.pin-dots span.on { background: var(--p7); transform: scale(1.08); }
+.pin-hint { text-align: center; font-size: 12px; font-weight: 700; color: var(--sev-sub); margin: 0 0 6px; }
+#loginView.pin-open .pin-hint { color: var(--p7-ink); }
+/* 키패드는 평소 감춰 둔다 — 칸을 누르면 .on */
+#pinPad, .keypad { display: none; }
+#pinPad.on, .keypad.on { display: grid; }
+.keypad { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px; }
+.key {
+  height: 52px; border-radius: 16px; background: #fff; border: 1px solid #EDEAF6;
+  font-size: 22px; font-weight: 900; color: var(--sev-ink); box-shadow: 0 3px 10px rgba(90, 70, 140, .05);
+  touch-action: manipulation;
+}
+.key:active { background: var(--p7-bg); }
+.key.fn { font-size: 15px; color: var(--sev-ink2); background: var(--sev-soft); box-shadow: none; }
+
+.trialbox {
+  margin-top: 14px; padding: 12px; border: 0; border-radius: 20px;
+  background: var(--p8-bg);
+}
+.trial-h b { font-size: 13.5px; color: var(--p8-ink); }
+.trial-h span { color: #7C9B8C; }
+.trialbox .input { background: #fff; border: 0; border-radius: 14px; padding: 13px 14px; font-size: 16px; }
+.trial-school .ts-name { font-size: 16px; }
+.trialbox .btn {
+  min-height: 48px; border-radius: var(--radius-pill); font-size: 16px;
+  border: 0; background: var(--p8); color: #fff;
+}
+.trialbox .btn[disabled] { background: #CBD8D1; color: #fff; }
+.tp-step { background: #fff; color: var(--p8-ink); border: 0; border-radius: var(--radius-pill); }
+.tp-step.mom { background: #fff; color: var(--p4-ink); border: 0; }
+.tp-fix, .tp-dash { color: var(--p8-ink); }
+.tp-done .tp-tag { background: #fff; border: 0; color: var(--p8-ink); }
+.tp-done .tp-edit { background: #fff; border: 0; color: var(--p8-ink); }
+.dirbox { border: 0; border-radius: 18px; background: var(--p5-bg); }
+.dirbox .input { background: #fff; border: 0; border-radius: 14px; }
+.staff-entry { margin-top: 12px; }
+.staff-entry .linkbtn { color: var(--p7-ink); }
+.staff-entry #staffLogin { background: var(--sev-soft); border: 0; border-radius: 16px; padding: 12px; }
+.login-foot { margin-top: 12px; color: var(--sev-sub); }
+.login-foot a { color: var(--p7-ink); }
+.login-foot .chip, .mode-badge, .ver { background: var(--sev-soft); color: var(--sev-sub); }
+#dirTrialBtn { color: var(--p7-ink); }
+
+/* 숫자 키패드 — 평소 감춰 두고 숫자 칸을 누를 때만 올라온다 (js/seven.js) */
+.numpad {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+  background: #fff; border-top: 1px solid var(--sev-line);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -14px 40px rgba(60, 50, 100, .16);
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: none;
+}
+.numpad.on { display: block; animation: npUp .16s ease-out; }
+@keyframes npUp { from { transform: translateY(14px); opacity: .4; } to { transform: none; opacity: 1; } }
+.numpad .np-h {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  max-width: 430px; margin: 0 auto 6px; padding: 0 2px;
+  font-size: 12.5px; font-weight: 800; color: var(--sev-sub);
+}
+.numpad .np-h b { color: var(--sev-ink2); }
+.numpad .np-x {
+  border: 0; background: var(--sev-soft); color: var(--sev-sub);
+  border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 800;
+}
+.numpad .np-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; max-width: 430px; margin: 0 auto; }
+.numpad .np-k {
+  height: 54px; border: 0; border-radius: 16px; background: var(--sev-soft);
+  color: var(--sev-ink); font: inherit; font-size: 23px; font-weight: 900; line-height: 1;
+  touch-action: manipulation;
+}
+.numpad .np-k:active { background: var(--p7-bg); transform: translateY(1px); }
+.numpad .np-k.fn { font-size: 16px; color: var(--sev-ink2); background: #EEF1F7; }
+body.np-open .shell { padding-bottom: 268px; }
+
+/* ---------- 2. 홈 — 한 줄 카드 목록(파스텔 9색 순환) ---------- */
+.top.mtop { background: var(--sev-bg) !important; padding-left: 10px; padding-right: 10px; }
+.top.mtop .mark { background: var(--p7) !important; }
+.mtool { border: 1.5px solid #E4E9F2; color: var(--p7-ink); border-radius: 14px; }
+.mtool:hover { background: var(--p7-bg); }
+.mtool[aria-expanded="true"] { background: var(--p7); border-color: var(--p7); color: #fff; }
+.msheet {
+  border: 0; border-radius: 22px; box-shadow: 0 22px 50px rgba(60, 50, 100, .2);
+}
+.msheet .mactrow { border: 0; background: var(--sev-soft); border-radius: 14px; color: var(--sev-ink); }
+.macc { border: 0; background: var(--sev-soft); border-radius: 16px; }
+
+#welcomeCard { margin: 4px 0 10px; }
+.wcard {
+  background: linear-gradient(160deg, var(--tone-bg) 0%, #fff 78%);
+  border: 0; border-radius: var(--radius-card); padding: 16px 16px 14px;
+  box-shadow: 0 10px 26px rgba(90, 70, 140, .08);
+}
+.wc-h .wc-ic { width: 34px; height: 34px; border-radius: 12px; background: #fff; }
+.wc-h b { font-size: 18px; letter-spacing: -.03em; }
+.wc-hello { font-size: 15px; color: var(--sev-ink2); }
+.wc-flow { gap: 7px; }
+.wc-flow .fb {
+  border: 0; border-radius: 14px; background: #fff; color: var(--tone-ink);
+  padding: 10px 4px 9px; box-shadow: 0 4px 12px rgba(90, 70, 140, .06);
+}
+.wc-flow .fb b { font-size: 13.5px; }
+.wc-flow .fb small { font-size: 11.5px; color: var(--sev-sub); }
+.wc-flow .fb.on { background: var(--tone); color: #fff; box-shadow: 0 8px 18px rgba(76, 110, 245, .26); }
+.wc-flow .fb.on small { color: #DCE3FF; }
+.wc-flow .fa { color: #C3C8D6; }
+
+/* 학년군 [초등][중등][고등] — 학년 구분 색은 그대로, 모양만 파스텔 알약 */
+#subjectTabs { gap: 8px; margin: 0 0 10px; }
+#subjectTabs .stab {
+  border: 0; border-radius: var(--radius-pill); box-shadow: 0 4px 12px rgba(90, 70, 140, .06);
+  padding: 9px 14px;
+}
+#subjectTabs .stab:not(.on) { background: #fff; }
+#subjectTabs .stab.on { box-shadow: 0 8px 18px rgba(90, 70, 140, .14); }
+
+.termstep { border: 0; border-radius: var(--radius-pill); background: #fff; box-shadow: 0 4px 14px rgba(90, 70, 140, .07); }
+.termstep .tsb { border: 0; border-radius: 999px; background: var(--sev-soft); color: var(--tone-ink); }
+.termstep .tsv b { font-size: 16px; }
+.termstep .tsv small { color: var(--sev-sub); }
+
+.course-grid { gap: 9px; }
+.mrow {
+  border: 0 !important; border-radius: 20px !important; background: #fff;
+  padding: 14px 15px; gap: 13px; box-shadow: 0 6px 18px rgba(90, 70, 140, .06);
+}
+.mrow:hover { border: 0 !important; background: #fff; box-shadow: 0 10px 24px rgba(90, 70, 140, .12); }
+.mrow .ic { width: 44px; height: 44px; border-radius: 14px; font-size: 20px; background: var(--tone-bg); color: var(--tone-ink); }
+.mrow .ic.badge, .mrow .ic.dot { background: var(--tone); color: #fff; }
+.mrow .mt b { font-size: 17px; letter-spacing: -.03em; }
+.mrow .md { font-size: 12.8px; color: var(--sev-sub); }
+.mrow.off { opacity: .5; }
+.mrow .mprint { border: 0; background: var(--sev-soft); color: var(--tone-ink); border-radius: 12px; }
+/* 홈 한 줄 카드는 9색을 순서대로 돌려 쓴다 (한 화면에 한 톤씩, 아주 연하게) */
+#courseGrid > .mrow:nth-of-type(9n+1) { --tone: var(--p1); --tone-bg: var(--p1-bg); --tone-ink: var(--p1-ink); --tone-soft2: var(--p1-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+2) { --tone: var(--p2); --tone-bg: var(--p2-bg); --tone-ink: var(--p2-ink); --tone-soft2: var(--p2-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+3) { --tone: var(--p3); --tone-bg: var(--p3-bg); --tone-ink: var(--p3-ink); --tone-soft2: var(--p3-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+4) { --tone: var(--p4); --tone-bg: var(--p4-bg); --tone-ink: var(--p4-ink); --tone-soft2: var(--p4-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+5) { --tone: var(--p5); --tone-bg: var(--p5-bg); --tone-ink: var(--p5-ink); --tone-soft2: var(--p5-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+6) { --tone: var(--p6); --tone-bg: var(--p6-bg); --tone-ink: var(--p6-ink); --tone-soft2: var(--p6-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+7) { --tone: var(--p7); --tone-bg: var(--p7-bg); --tone-ink: var(--p7-ink); --tone-soft2: var(--p7-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+8) { --tone: var(--p8); --tone-bg: var(--p8-bg); --tone-ink: var(--p8-ink); --tone-soft2: var(--p8-soft2); }
+#courseGrid > .mrow:nth-of-type(9n+9) { --tone: var(--p9); --tone-bg: var(--p9-bg); --tone-ink: var(--p9-ink); --tone-soft2: var(--p9-soft2); }
+
+.catemptybox { border: 0; background: var(--sev-soft); border-radius: 22px; box-shadow: none; }
+.pickbar #pickBack { border: 0; background: #fff; color: var(--p7-ink); box-shadow: 0 4px 12px rgba(90, 70, 140, .07); }
+.pickbar #pickBack:hover { background: var(--p7-bg); }
+.pickcrumb { color: var(--sev-ink2); }
+.pickcrumb .cur { color: var(--tone-ink); }
+.plan {
+  display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 20px;
+  background: linear-gradient(160deg, var(--tone-bg), #fff); color: var(--sev-ink);
+  box-shadow: 0 8px 22px rgba(90, 70, 140, .08); margin-bottom: 12px;
+}
+.plan b { color: var(--sev-ink); }
+.plan p { color: var(--sev-ink2); opacity: .9; }
+.plan .btn { background: var(--tone); color: #fff; border: 0; }
+.attline { border: 0; background: var(--sev-soft); border-radius: 14px; color: var(--sev-ink2); }
+.demo-banner.pv-pop { background: #fff; border: 0; box-shadow: 0 10px 24px rgba(18, 32, 26, .16); color: var(--sev-ink2); }
+.demo-banner.pv-pop .pv-jumps button, .demo-banner.pv-pop .pv-foot .demo-home {
+  background: var(--sev-soft); border: 0; color: var(--sev-ink2); border-radius: 8px;
+}
+.trial-pill { background: var(--p8-bg); border: 0; color: var(--p8-ink); border-radius: 14px; }
+
+/* ---------- 3. 학습 화면 — 흰 카드 + 파스텔 톤 ---------- */
+#lessonView > .top, #gameView > .top, #reportView > .top, #encyView > .top {
+  background: var(--tone-bg); color: var(--sev-ink); box-shadow: none;
+}
+#lessonView > .top .unit, #gameView > .top .unit, #reportView > .top .unit, #encyView > .top .unit {
+  color: var(--sev-ink);
+}
+#lessonView > .top .sub, #gameView > .top .sub { color: var(--tone-ink); opacity: .85; }
+#lessonView > .top .mark, #gameView > .top .mark, #reportView > .top .mark, #encyView > .top .mark {
+  background: var(--tone); color: #fff;
+}
+#lessonView > .top .btn.ghost, #gameView > .top .btn.ghost,
+#reportView > .top .btn.ghost, #encyView > .top .btn.ghost {
+  background: #fff; border: 0; color: var(--sev-ink2); box-shadow: 0 3px 10px rgba(90, 70, 140, .06);
+}
+#lessonView > .top .sync, #gameView > .top .sync { background: #fff; color: var(--tone-ink); }
+#lessonView > .top .chip.preview { background: #fff; color: var(--tone-ink); border: 0; }
+#lessonView > .top #listBtn { background: #fff; color: var(--tone-ink); }
+
+/* 학습 머리 — [← 목록] 제목 ····· 문제 타이머 · ⋯  (한 줄, 2026-12-15 세븐 파스텔)
+   나머지 버튼(질문·신고·선생님·도움말·전체화면·홈·저장)은 ⋯ 서랍 안에 그대로 있다. */
+#lessonView > .top, #gameView > .top, #reportView > .top {
+  flex-wrap: nowrap !important; align-items: center; gap: 8px;
+  padding: 7px 10px 8px; margin: 0;
+}
+#lessonView > .top .brand, #gameView > .top .brand, #reportView > .top .brand { flex: 1 1 auto; min-width: 0; gap: 8px; align-items: center; order: 0 !important; }
+#reportView > .top .tags { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; order: 1 !important; }
+#reportView > .top .mark { background: var(--tone); color: #fff; width: 32px; height: 32px; border-radius: 11px; font-size: 15px; }
+#reportView > .top .unit { font-size: 16px; font-weight: 900; letter-spacing: -.03em; color: var(--sev-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#reportView > .top .sub { font-size: 11.5px; font-weight: 700; color: var(--tone-ink); opacity: .8; }
+#gameView > .top .tags { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; order: 1 !important; }
+#gameView > .top .tags .ver, #gameView > .top .tags .sync { display: none; }
+#gameView > .top .tags .chip#gameScore { display: inline-flex; background: var(--tone); color: #fff; font-weight: 900; }
+#gameView > .top .unit { font-size: 16px; font-weight: 900; letter-spacing: -.03em; color: var(--sev-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#gameView > .top .sub { font-size: 11.5px; font-weight: 700; color: var(--tone-ink); opacity: .8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lessonView > .top .tags { flex: 0 0 auto; flex-wrap: nowrap; gap: 6px; justify-content: flex-end; order: 1 !important; }
+#lessonView > .top .tags .chip, #lessonView > .top .tags .sync { display: none; }
+#lessonView > .top #lessonTimer { display: inline-flex !important; background: #fff; color: var(--tone-ink);
+  font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px; }
+#lessonView > .top .qtimer-top { display: inline-flex; align-items: center; padding: 6px 10px;
+  border-radius: 999px; background: #fff; color: var(--tone-ink); font-size: 12.5px; font-weight: 900; }
+#lessonView > .top .qtimer-top[hidden] { display: none !important; }
+#lessonView > .top .unit { font-size: 16px; font-weight: 900; letter-spacing: -.03em; color: var(--sev-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lessonView > .top .sub { font-size: 11.5px; font-weight: 700; color: var(--tone-ink); opacity: .8;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lessonView > .top .mark { width: 32px; height: 32px; border-radius: 11px; font-size: 16px; }
+#listBtn, .sev-back {
+  flex: 0 0 auto; min-width: 42px; height: 42px; padding: 0 12px; border: 0 !important;
+  border-radius: 999px !important; background: #fff !important; color: var(--tone-ink) !important;
+  font-size: 17px; font-weight: 900; box-shadow: 0 3px 10px rgba(90, 70, 140, .07);
+}
+#listBtn .fsl, .sev-back .fsl { font-size: 13px; }
+#lessonMoreBtn, #gameMoreBtn, #reportMoreBtn {
+  flex: 0 0 auto; width: 44px; height: 42px; padding: 0; border: 0 !important;
+  border-radius: 999px !important; background: #fff !important; color: var(--sev-ink) !important;
+  font-size: 20px; font-weight: 900; line-height: 1; box-shadow: 0 3px 10px rgba(90, 70, 140, .07);
+}
+#lessonMoreBtn[aria-expanded="true"], #gameMoreBtn[aria-expanded="true"], #reportMoreBtn[aria-expanded="true"] { background: var(--tone) !important; color: #fff !important; }
+/* ⋯ 서랍 — 학습 머리 바로 아래 오른쪽에 뜨는 흰 카드 */
+.lsheet { top: 56px; }
+.lsheet .mactrow { display: flex; align-items: center; justify-content: flex-start; gap: 9px;
+  min-height: 46px; padding: 12px 14px; font-size: 15px; font-weight: 900; }
+.lsheet .mactrow span { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--sev-sub); text-align: right; }
+.lsheet .mactrow.hm, .lsheet .mactrow.help-btn { color: var(--sev-ink2); }
+.lsheet .mactrow.teacher-btn.open { background: var(--p8-bg); color: var(--p8-ink); }
+.lsheet .mchips { margin: 0 0 10px; }
+.lsheet .mchips:empty { display: none; }
+.lsheet .mactrow span.fsl { display: inline !important; margin-left: 0; color: inherit;
+  font-size: 15px; font-weight: 900; text-align: left; }
+@media (max-width: 560px) {
+  #lessonView > .top, #gameView > .top, #reportView > .top { padding: 6px 8px 7px; }
+  #lessonView > .top .mark, #gameView > .top .mark { display: none; }
+  #lessonView > .top .unit, #gameView > .top .unit, #reportView > .top .unit { font-size: 15px; }
+  #lessonView > .top .sub, #gameView > .top .sub { font-size: 11px; }
+  #listBtn, .sev-back { min-width: 40px; height: 40px; font-size: 16px; }
+  #lessonMoreBtn, #gameMoreBtn, #reportMoreBtn { width: 40px; height: 40px; }
+  /* 폰에서는 문제 타이머 하나만 — 공부한 시간은 서랍 안 '저장 준비' 옆에 있다 */
+  #lessonView > .top #lessonTimer { display: none !important; }
+  .lsheet { top: 52px; }
+}
+
+.steprail .bar { background: var(--tone-soft2); height: 5px; border-radius: 999px; }
+.steprail .bar i { background: var(--tone); }
+.steprail .s.done .bar i { background: var(--p8); }
+.lesson-body { padding: 8px 10px 92px; }
+.stage-tag { background: var(--tone-bg); color: var(--tone-ink); border: 0; }
+.qno { color: var(--sev-sub); }
+.qtext { font-size: 20px; font-weight: 800; line-height: 1.6; color: var(--sev-ink); }
+.qtext b { color: var(--tone-ink); }
+.card.pad { padding: 18px 16px; border-radius: var(--radius-card); }
+
+/* 1차 개념 카드 — 지문은 왼쪽 6px 세로 강조선 + 연한 파스텔 바탕 + 큼직한 글씨 (원칙 3) */
+.concept-card {
+  padding: 18px 16px; border-radius: var(--radius-card); background: #fff;
+  border: 0 !important; border-top: 0 !important;
+  box-shadow: 0 10px 28px rgba(90, 70, 140, .08);
+}
+.concept-card h3 { font-size: 19px; letter-spacing: -.03em; }
+.concept-card .body {
+  border-left: 6px solid var(--tone);
+  background: var(--tone-bg);
+  border-radius: 4px var(--radius-item) var(--radius-item) 4px;
+  padding: 16px 18px; margin-top: 6px;
+  font-size: 21px; line-height: 1.9; font-weight: 700; color: var(--sev-ink);
+  word-break: keep-all;
+}
+.concept-card .body b {
+  background: none; color: var(--tone-ink);
+  box-shadow: inset 0 -0.62em 0 var(--tone-soft2); border-radius: 2px;
+}
+.concept-card.rv-run .body b { box-shadow: none; }
+.concept-card .body .tw { color: var(--tone-ink); }
+.term-btn { border: 0; background: #fff; color: var(--tone-ink); }
+.tipcard { border: 0; background: var(--p5-bg); color: var(--p5-ink); border-radius: 16px; }
+.terms .term { border: 0; background: #fff; color: var(--tone-ink); }
+.compare .col { background: var(--sev-soft); border: 0; border-radius: 16px; }
+.compare .col h4 { color: var(--tone-ink); }
+.compare .diff { background: var(--tone); color: #fff; border-radius: 14px; }
+
+/* 개념어 말풍선 · 카드 전체 단어 목록 — 흰 카드 + 파스텔 */
+.term-pop {
+  background: #fff; color: var(--sev-ink); border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(60, 50, 100, .22);
+  border: 1.5px solid var(--tone-soft2);
+}
+.term-pop .term-t { color: var(--tone-ink); }
+.term-pop .term-h { color: var(--sev-sub); }
+.term-pop .term-m { color: var(--sev-ink2); }
+.term-pop .term-x { background: var(--sev-soft); color: var(--sev-ink2); }
+.term-pop[data-arrow="down"]::after { border-top-color: var(--tone-soft2); }
+.term-pop[data-arrow="up"]::after { border-bottom-color: var(--tone-soft2); }
+.tl-row { background: var(--sev-soft); border-radius: 12px; }
+.tl-row b { color: var(--tone-ink); }
+.tl-row .tl-h { color: var(--sev-sub); }
+.dualmain { background: #fff; color: var(--sev-ink); box-shadow: inset 0 0 0 1.5px var(--tone-soft2); border-radius: 18px; }
+.dualmain .line { color: var(--sev-ink2); opacity: 1; }
+.dualmain .pen path { stroke: var(--tone-soft2); }
+
+/* 1차 훅(오개념 미리 보기) — 어둡던 카드를 파스텔 인트로 카드로 */
+.hookbox {
+  background: linear-gradient(160deg, var(--tone-bg) 0%, #fff 82%);
+  color: var(--sev-ink); border-radius: var(--radius-card); padding: 20px 18px;
+  box-shadow: 0 10px 28px rgba(90, 70, 140, .08);
+  border-left: 6px solid var(--tone);
+}
+.hookbox .who { color: var(--tone-ink); opacity: 1; font-size: 12.5px; }
+.hookbox .q { color: var(--sev-ink); font-size: 21px; line-height: 1.55; }
+.hookbox .opt button {
+  background: #fff; color: var(--sev-ink); border: 0; border-radius: var(--radius-item);
+  box-shadow: 0 4px 12px rgba(90, 70, 140, .07); font-size: 17px; padding: 15px 16px;
+}
+.hookbox .opt button.on { background: var(--tone); color: #fff; }
+.hookbox .chip.timer { background: #fff; color: var(--tone-ink); }
+
+/* 2차 빈칸 · 3차 X 바른 답 — 문제 문장은 흰 카드, 빈칸은 선 없이 연한 면 */
+.blank-sentence { font-size: 21px; line-height: 2; font-weight: 700; color: var(--sev-ink); word-break: keep-all; }
+.blank-slot { background: var(--tone-bg); color: var(--tone-ink); border-radius: 8px; }
+.blank-slot.filled { background: var(--p8-bg); color: var(--p8-ink); }
+.blank-input { gap: 9px; }
+.blank-input .input, .blank-input textarea.input { background: var(--sev-soft); border: 0; border-radius: var(--radius-item);
+  flex: 1 1 auto; min-width: 0; width: auto; font-size: 19px; font-weight: 800; min-height: 54px; }
+.blank-input .btn { flex: 0 0 auto; min-width: 84px; border-radius: var(--radius-item); font-size: 17px; }
+.blank-input .input:focus { background: #fff; box-shadow: 0 0 0 3px var(--tone-bg); }
+.wordbank-wrap { border: 0; background: var(--sev-soft); border-radius: 18px; }
+.wb-chip { border: 0; background: #fff; border-radius: 12px; box-shadow: 0 3px 10px rgba(90, 70, 140, .06); }
+.wb-chip:active { background: var(--tone-bg); color: var(--tone-ink); }
+.wb-chip.ok { background: var(--p8-bg); color: var(--p8-ink); }
+.wb-chip.no { background: var(--p9-bg); color: var(--p9-ink); }
+.blank-explain { border: 0; border-radius: var(--radius-item); box-shadow: 0 6px 18px rgba(90, 70, 140, .07); }
+.blank-explain.ok { background: var(--p8-bg); }
+.blank-explain.no { background: var(--p9-bg); }
+.blank-explain .be-ans { color: var(--p8-ink); }
+.blank-explain.no .be-ans { color: var(--p9-ink); }
+.blank-explain .be-tip { background: #fff; color: var(--tone-ink); }
+
+/* 3차 OX — 큰 파스텔 알약 */
+.oxbtn { border: 0; border-radius: 22px; box-shadow: 0 6px 18px rgba(90, 70, 140, .08); }
+.oxbtn.o { background: var(--p8-bg); color: var(--p8-ink); }
+.oxbtn.x { background: var(--p9-bg); color: var(--p9-ink); }
+.fixbox { border: 0; background: var(--p4-bg); border-radius: var(--radius-item); }
+
+/* 4차 5지선다 — 풀 때는 번호를 숨긴 빈 동그라미, 채점 뒤에만 1~5 번호 뱃지 (원칙 5) */
+.choice-grid { gap: 11px; margin-top: 18px; }
+.choice {
+  border: 0; border-radius: var(--radius-item); background: #F6F7FB;
+  padding: 16px 17px; font-size: 19px; font-weight: 700; line-height: 1.5; color: var(--sev-ink);
+  box-shadow: none;
+}
+.choice .num {
+  width: 30px; height: 30px; border-radius: 50%; background: #E7EAF1;
+  color: transparent; font-size: 14px; font-weight: 900;
+  display: grid; place-items: center; transition: background .12s, color .12s;
+}
+.choice .num::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: #fff; opacity: 0; display: block;
+}
+.choice.on { background: var(--tone-bg); }
+.choice.on .num { background: var(--tone); }
+.choice.on .num::after { opacity: 1; }
+.choice.on { color: var(--tone-ink); }
+/* 채점 뒤에만 번호가 보인다 */
+.graded .choice .num, .choice-grid.graded .choice .num, .choice-graded .choice .num {
+  color: #59647A; background: #E7EAF1;
+}
+.graded .choice .num::after { opacity: 0; }
+.choice.ok, .graded .choice.ok { background: var(--p8-bg); color: var(--p8-ink); }
+.graded .choice.ok .num { background: var(--p8); color: #fff; }
+.choice.no, .graded .choice.no { background: var(--p9-bg); color: var(--p9-ink); }
+.graded .choice.no .num { background: var(--p9); color: #fff; }
+.choice.dim { opacity: .55; }
+
+/* 피드백 — 큼직하게 */
+.feedback { border: 0; border-radius: var(--radius-item); padding: 15px 16px; line-height: 1.7; }
+.feedback.ok { background: var(--p8-bg); }
+.feedback.ok h4 { color: var(--p8-ink); }
+.feedback.no { background: var(--p9-bg); }
+.feedback.no h4 { color: var(--p9-ink); }
+.feedback.warn { background: var(--p4-bg); }
+.feedback.warn h4 { color: var(--p4-ink); }
+.feedback .ans { color: var(--p8-ink); }
+.autonext { border: 0; background: var(--tone-bg); color: var(--tone-ink); border-radius: 12px; }
+.autonext .linkbtn { color: var(--tone-ink); }
+
+/* 보기 가림(찍기 방지) — 파스텔 한 톤 */
+.hold-box { border: 0; background: var(--tone-bg); border-radius: var(--radius-item); }
+.hold-count { color: var(--tone-ink); }
+.hold-count b { background: var(--tone); color: #fff; }
+.hold-bar { background: #fff; }
+.hold-bar i { background: var(--tone); }
+.hold-ghost i { border: 0; background: #fff; }
+
+/* 쪼개기(선지 하나씩) — 흰 카드 + 파스텔 */
+.split-stem { border-left: 6px solid var(--tone); background: var(--tone-bg); border-radius: 4px 14px 14px 4px; }
+.split-stem .qtext { font-size: 18px; }
+.split-guide { color: var(--sev-ink2); }
+.split-one { border: 0; background: #F6F7FB; border-radius: var(--radius-item); }
+.split-one .btns button { border: 0; background: #fff; box-shadow: 0 3px 10px rgba(90, 70, 140, .06); border-radius: 12px; }
+.split-one .btns button.on { background: var(--p8); color: #fff; }
+.split-one .btns button.bad { background: var(--p9-bg); border: 0; color: var(--p9-ink); }
+.split-dots i { background: #F1F2F7; }
+.split-dots i.cur { background: var(--tone-bg); color: var(--tone-ink); box-shadow: none; }
+.split-dots i.ok { background: var(--p8); color: #fff; }
+.split-dots i.miss { background: var(--p9-bg); color: var(--p9-ink); }
+
+/* 근거 문장 터치 · 지그재그 구멍 — 한 톤 */
+.ev-box { border: 0; background: var(--sev-soft); border-radius: 18px; }
+.ev-ask { color: var(--tone-ink); }
+.ev-sent { border: 0; background: #fff; border-radius: 14px; box-shadow: 0 3px 10px rgba(90, 70, 140, .06); }
+.ev-sent .ev-no { background: var(--tone-bg); color: var(--tone-ink); }
+.ev-sent.ok { background: var(--p8-bg); }
+.ev-sent.ok .ev-no { background: var(--p8); }
+.ev-sent.no { background: var(--p9-bg); }
+.ev-sent.no .ev-no { background: var(--p9); }
+.ev-inl, .ev-fb { border: 0; border-radius: 14px; }
+.ev-inl.ok, .ev-fb.ok { background: var(--p8-bg); }
+.ev-inl.no, .ev-fb.no { background: var(--p9-bg); }
+.ev-side { border: 0; background: #fff; box-shadow: 0 3px 10px rgba(90, 70, 140, .06); }
+.ev-side.win { box-shadow: 0 0 0 2px var(--p8-bg); }
+.cb-wrap { border: 0; background: #fff; border-radius: 16px; box-shadow: 0 12px 30px rgba(60, 50, 100, .16); }
+.cb-wrap.pop { border: 1.5px solid var(--tone-soft2); }
+.cb-hint { color: var(--tone-ink); }
+.cb-cell { background: var(--tone-bg); color: var(--tone-ink); }
+.cb-cell.filled { background: var(--tone-soft2); }
+.cb-cell.ok { background: var(--p8-bg); color: var(--p8-ink); }
+.cb-cell.bad { background: var(--p9-bg); color: var(--p9-ink); }
+.cb-tile { border: 0; background: #fff; border-radius: 12px; box-shadow: 0 3px 10px rgba(90, 70, 140, .07); }
+.cb-tile:active { background: var(--tone-bg); color: var(--tone-ink); }
+.cb-peek { border: 0; background: #fff; color: var(--tone-ink); box-shadow: 0 3px 10px rgba(90, 70, 140, .07); }
+.cb-peek.on { background: var(--tone); color: #fff; }
+.peek-card { border: 0; background: #fff; border-radius: 16px; box-shadow: 0 4px 14px rgba(90, 70, 140, .07); }
+.peek-b { font-size: 19px; line-height: 1.9; word-break: keep-all; }
+.peek-b b { color: var(--tone-ink); }
+
+/* 5차 서술형 */
+.essay-cond { border: 0; background: var(--sev-soft); border-radius: 14px; }
+.essay-cond b { color: var(--tone-ink); }
+.kw { background: var(--sev-soft); color: var(--sev-sub); }
+.kw.hit { background: var(--p8-bg); color: var(--p8-ink); }
+.kw.miss { background: var(--p9-bg); color: var(--p9-ink); }
+.model { border: 0; background: #fff; border-radius: 16px; box-shadow: 0 4px 14px rgba(90, 70, 140, .06); }
+#essayInput { border: 0; border-radius: var(--radius-item); background: var(--sev-soft); min-height: 130px; }
+#essayInput:focus { background: #fff; box-shadow: 0 0 0 3px var(--tone-bg); }
+
+/* 하단 큰 버튼 — 본문·선지·큰 버튼만 */
+.actionbar { border-top: 0; background: rgba(250, 248, 245, .96); box-shadow: 0 -6px 20px rgba(90, 70, 140, .06); }
+.actionbar .inner { max-width: none; }
+.actionbar .inner .btn { min-height: 52px; font-size: 17px; font-weight: 900; border-radius: var(--radius-pill); }
+.actionbar .inner .btn.primary { background: var(--tone); box-shadow: 0 8px 20px rgba(76, 110, 245, .22); }
+
+/* ---------- 4. 채점 표시 — 색연필 동그라미(정답) · 색연필 별표(오답) ----------
+   크라우드픽 손글씨 색연필 사진과 똑같이 가늘고 질감 있는 선.
+   정답 = 290×192 가로 타원 동그라미, 오답 = 220×220 별표. 같은 색연필 질감 필터. */
+.pencil-mark {
+  position: absolute; top: -12px; right: -2px; width: 290px; height: 192px;
+  pointer-events: none; display: none; z-index: 5;
+}
+.pencil-mark.show { display: block; animation: pmPop .25s ease-out; }
+.pencil-mark svg { width: 100%; height: 100%; overflow: visible; }
+.pencil-mark .pen { stroke-dasharray: 620; stroke-dashoffset: 620; }
+.pencil-mark.show .pen { animation: pmDraw .48s cubic-bezier(.35, .05, .25, 1) forwards; }
+@keyframes pmDraw { to { stroke-dashoffset: 0; } }
+@keyframes pmPop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.star-mark {
+  position: absolute; top: -14px; right: 12px; width: 220px; height: 220px;
+  pointer-events: none; display: none; z-index: 5;
+}
+.star-mark svg { width: 100%; height: 100%; overflow: visible; }
+.star-mark .pen { stroke-dasharray: 820; stroke-dashoffset: 820; }
+.star-mark.show { display: block; animation: pmPop .2s ease-out; }
+.star-mark.show .pen { animation: pmDraw .48s cubic-bezier(.35, .05, .25, 1) forwards; }
+.pm-host { position: relative; }
+/* 작은 카드(쪼개기·말풍선)에서는 같은 모양을 조금 작게 — 본문을 가리지 않게 */
+.pm-host.pm-sm .pencil-mark { width: 220px; height: 146px; top: -8px; right: -2px; }
+.pm-host.pm-sm .star-mark { width: 150px; height: 150px; top: -10px; right: 4px; }
+@media (max-width: 480px) {
+  .pencil-mark { width: 240px; height: 160px; top: -10px; }
+  .star-mark { width: 180px; height: 180px; top: -10px; right: 6px; }
+}
+
+/* ---------- 5. 리포트 · 게임 · 암기법 ---------- */
+.report-hero {
+  background: linear-gradient(160deg, var(--tone-bg) 0%, #fff 80%);
+  color: var(--sev-ink); border-radius: var(--radius-card); border-left: 6px solid var(--tone);
+  box-shadow: 0 10px 28px rgba(90, 70, 140, .08);
+}
+.report-hero h2 { color: var(--sev-ink); }
+.report-hero p { color: var(--sev-ink2); opacity: .9; }
+.report-hero .stat { background: #fff; box-shadow: 0 3px 10px rgba(90, 70, 140, .06); }
+.report-hero .stat b { color: var(--tone-ink); white-space: nowrap; font-size: clamp(15px, 2.6vw, 21px); }
+.stat span { color: var(--sev-sub); opacity: 1; }
+.report-row { border: 0; background: #fff; border-radius: 14px; box-shadow: 0 3px 10px rgba(90, 70, 140, .05); }
+.hl-item { background: linear-gradient(transparent 45%, var(--tone-soft2) 45%); }
+
+.gm-card { border: 0; border-radius: 20px; box-shadow: 0 6px 18px rgba(90, 70, 140, .07); }
+.gm-head { border: 0; background: #fff; box-shadow: 0 6px 18px rgba(90, 70, 140, .07); }
+.gm-finale { border: 0; border-radius: 20px; box-shadow: 0 6px 18px rgba(90, 70, 140, .08); }
+.game-card { border: 0; border-radius: 20px; box-shadow: 0 6px 18px rgba(90, 70, 140, .07); }
+.match2 .mm, .mz-board .mm { border: 0; background: #fff; box-shadow: 0 4px 12px rgba(90, 70, 140, .07); }
+.match2 .mm.pick, .mz-board .mm.pick { background: var(--tone-bg); color: var(--tone-ink); box-shadow: 0 0 0 3px var(--tone-soft2); }
+.match2 .mm.hit, .mz-board .mm.on { background: var(--p8-bg); color: var(--p8-ink); }
+.match2 .mm.bad, .mz-board .mm.bad { background: var(--p9-bg); color: var(--p9-ink); }
+.ency-item { border: 0; border-radius: 16px; box-shadow: 0 4px 14px rgba(90, 70, 140, .06); }
+.ency-item .key { background: var(--tone-bg); color: var(--tone-ink); }
+
+/* ---------- 6. 모달 · 도움말 ---------- */
+.modal { background: rgba(45, 40, 70, .34); }
+.modal .box { border-radius: 24px; box-shadow: 0 26px 60px rgba(40, 30, 70, .24); }
+.modal .box .close { color: var(--sev-sub); }
+.field label { color: var(--sev-sub); font-weight: 800; }
+.modal .input { border: 0; border-radius: 14px; background: var(--sev-soft); }
+.modal .input:focus { background: #fff; box-shadow: 0 0 0 3px var(--tone-bg); border: 0; }
+.modal .err { color: var(--p9-ink); }
+.helplist { color: var(--sev-ink2); }
+.toast { background: #2B2A3D; border-radius: 16px; }
+
+/* ---------- 7. 좁은 폰 보정 ---------- */
+@media (max-width: 480px) {
+  .home { padding: 2px 8px 24px; }
+  #loginView { padding: 0 8px 22px; }
+  .login-card { border-radius: 24px; padding: 14px 12px 12px; }
+  .sev-hero .sev-coka { width: 78px; height: 78px; }
+  .login-card .input { padding: 14px 14px; font-size: 16.5px; }
+  .mrow { padding: 12px 12px; border-radius: 18px !important; }
+  .mrow .ic { width: 40px; height: 40px; border-radius: 13px; font-size: 18px; }
+  .mrow .mt b { font-size: 15.5px; }
+  .mrow .md { font-size: 12px; }
+  .wc-h b { font-size: 16.5px; }
+  .lesson-body { padding: 6px 8px 88px; }
+  .concept-card { padding: 15px 12px; border-radius: 20px; }
+  .concept-card .body { font-size: 18.5px; line-height: 1.85; padding: 13px 14px; border-left-width: 6px; }
+  .hookbox { padding: 16px 14px; }
+  .hookbox .q { font-size: 18.5px; }
+  .qtext { font-size: 18px; }
+  .blank-sentence { font-size: 18.5px; }
+  .choice { font-size: 17.5px; padding: 14px 13px; gap: 10px; border-radius: 14px; }
+  .key { height: 46px; font-size: 20px; }
+  .actionbar .inner .btn { min-height: 48px; font-size: 16px; }
+}

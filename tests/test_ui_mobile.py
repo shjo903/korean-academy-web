@@ -156,7 +156,12 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, "국어끝판왕-학습.png"))
     pg.screenshot(path="/workspace/scratch/ui-lesson.png")
 
-    # ---------------- C. 🙋 선생님 호출 2468 ----------------
+    # ---------------- C. 🙋 선생님 호출 2468 (2026-12-15 세븐 파스텔: ⋯ 서랍 안) ----------------
+    ok("C0a 학습 머리는 ← 와 ⋯ 만", pg.is_visible("#listBtn") and pg.is_visible("#lessonMoreBtn")
+       and not pg.is_visible("#askBtn") and not pg.is_visible("#teacherBtn2"))
+    pg.click("#lessonMoreBtn")
+    pg.wait_for_timeout(250)
+    ok("C0b ⋯ 서랍이 열린다", pg.is_visible("#lessonMoreSheet") and pg.is_visible("#teacherBtn2"))
     pg.click("#teacherBtn2")
     pg.wait_for_timeout(400)
     ok("C1 호출 모달 열림", pg.is_visible("#teacherModal"))
@@ -168,6 +173,8 @@ with sync_playwright() as p:
     ok("C3 열림 안내", "열" in toast, toast)
 
     # ---------------- D. 게임 6종 + 👑 끝판왕 ----------------
+    pg.click("#lessonMoreBtn")
+    pg.wait_for_timeout(200)
     pg.click('#lessonView [data-home="1"]')
     pg.wait_for_timeout(500)
     pg.eval_on_selector_all("#unitList [data-game]", "els=>els[0].click()")
