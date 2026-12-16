@@ -721,3 +721,22 @@ body.np-open .shell { padding-bottom: 268px; }
   .key { height: 46px; font-size: 20px; }
   .actionbar .inner .btn { min-height: 48px; font-size: 16px; }
 }
+
+/* ---------- 9. 인트로(로그인) 화면 각진 사각 테두리 ----------
+   2026-12-16 원장님 #85089 — "인트로 ㅇㅇ끝판왕 라운드로 말고 사각으로".
+   영어끝판왕 첫 화면 카드(border-radius 30/34/26px → 3~4px, 커밋 2d57076)와 같은 톤으로
+   로그인 화면의 외곽 카드 · 인트로(코카) 카드 · 로고 · 입력칸 · 체험 등록칸을 각진 사각으로 맞춘다.
+   · 뜻이 있는 둥근 모양은 그대로 둔다 — 알약형 버튼, PIN 점 네 개(동그라미).
+   · 본문 학습 화면(홈·수업·게임)의 카드·버튼은 건드리지 않는다. */
+#loginView .login-card { border-radius: 3px; }
+#loginView .sev-hero { border-radius: 3px; }
+#loginView .login-brand .mascot { border-radius: 3px; }
+#loginView .login-card .input { border-radius: 3px; }
+#loginView .pin-dots { border-radius: 3px; }
+#loginView .pin-dots span { border-radius: 50%; }
+#loginView .keypad .key { border-radius: 3px; }
+#loginView .trialbox { border-radius: 3px; }
+#loginView .trialbox .input { border-radius: 3px; }
+#loginView .dirbox { border-radius: 3px; }
+#loginView .dirbox .input { border-radius: 3px; }
+#loginView .staff-entry #staffLogin { border-radius: 3px; }

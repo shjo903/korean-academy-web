@@ -63,9 +63,13 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(900)
     ok("[%s] 로그인 화면" % label, pg.evaluate("window.KorApp.state().view") == "login")
     ok("[%s] 코카 인트로 그림" % label, bool(pg.query_selector("#loginView .sev-hero .sev-coka")))
-    ok("[%s] 인트로 카드 둥근 모서리(24px+)" % label,
-       pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.login-card')).borderRadius)") >= 22,
+    # 2026-12-16 원장님 #85089 — 인트로는 둥근 라운드 대신 각진 사각(영어끝판왕 커밋 2d57076과 같은 톤)
+    ok("[%s] 인트로 카드 각진 사각(4px 이하)" % label,
+       pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.login-card')).borderRadius)") <= 4,
        pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderRadius"))
+    ok("[%s] 인트로 입력칸도 각진 사각(4px 이하)" % label,
+       pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.login-card .input')).borderRadius)") <= 4,
+       pg.evaluate("getComputedStyle(document.querySelector('.login-card .input')).borderRadius"))
     ok("[%s] 로그인 카드 테두리 없음" % label,
        pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderTopWidth") in ("0px", "0"),
        pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderTopWidth"))
