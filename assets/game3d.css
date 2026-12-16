@@ -322,7 +322,7 @@
 }
 /* 외우기 카운트는 숫자만 크게 보이게 — 머리의 LED 판(.gclock)을 그대로 쓰면 줄이 깨진다 */
 #gameView .gclock.mp-num {
-  min-width: 0; padding: 1px 9px; font-size: 25px; letter-spacing: -.6px;
+  min-width: 0; padding: 1px 8px; font-size: 22px; letter-spacing: -.6px;
   background: linear-gradient(180deg, #FFEBF3, #FFC9DE); color: #B03A6A;
   box-shadow: 0 3px 0 #F2AFC8, inset 0 1px 0 #fff; text-shadow: none;
 }
