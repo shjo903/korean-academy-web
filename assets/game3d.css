@@ -1,0 +1,523 @@
+/* ==========================================================================
+   국어끝판왕 · 게임 화면 '3D 파스텔 놀이터' (2026-12-16 원장님 지시 #86175 · #86180)
+   - 학습 본문(지문·선지)의 세븐 파스텔 규칙과 가독성은 그대로 두고, **게임 화면만**
+     입체 게임처럼 올린다. 세븐 파스텔(assets/seven.css) 뒤에 덮어쓰는 파일이라
+     이 한 줄을 빼면 원래 화면으로 돌아간다.
+   - 입체 규칙
+       1) 모든 버튼·카드는 아래 모서리(0 5px 0 색)를 두꺼운 3D 판으로 두고 누르면 내려앉는다.
+       2) 카드 위쪽에 유리 광택(inset 0 1px 0 #fff + 위→아래 파스텔 그라데이션)을 얹는다.
+       3) 점수·타이머·콤보는 입체 점수판(코인·LED·불꽃 알약)으로 만든다.
+       4) 무대는 라벤더→스카이→민트 파스텔 그라데이션 + 보케 빛.
+   - 효과(파티클·점수 팝업·축하 리본)는 js/gamefx.js 가 만든다(.g3d-* 클래스).
+   ========================================================================== */
+
+:root {
+  --g3d-edge: #E2DAF5;          /* 카드 아래 두께(연보라) */
+  --g3d-edge-2: #D3C8EF;
+  --g3d-ink: #3D3557;
+  --g3d-lav: #EFE8FF;
+  --g3d-sky: #E4F2FF;
+  --g3d-mint: #E3F8EC;
+  --g3d-peach: #FFEDE2;
+  --g3d-lemon: #FFF6D5;
+  --g3d-rose: #FFE7F0;
+  --g3d-shadow: 0 12px 26px rgba(90, 74, 148, .13);
+}
+
+/* ---------- 1. 무대 — 파스텔 그라데이션 + 보케 ---------- */
+#gameView {
+  background:
+    radial-gradient(52% 30% at 12% 2%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(46% 26% at 92% 8%, rgba(255, 214, 232, .55) 0%, rgba(255, 214, 232, 0) 72%),
+    radial-gradient(40% 24% at 4% 34%, rgba(196, 232, 255, .58) 0%, rgba(196, 232, 255, 0) 74%),
+    radial-gradient(38% 22% at 96% 52%, rgba(205, 245, 222, .5) 0%, rgba(205, 245, 222, 0) 74%),
+    linear-gradient(180deg, #FCF9FF 0%, #F6F4FF 32%, #F2F8FF 66%, #EFFBF4 100%);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+  min-height: 100dvh;
+}
+#gameView > .top.slim {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8F5FF 100%);
+  box-shadow: 0 3px 0 #EAE3FA, 0 8px 18px rgba(90, 74, 148, .08);
+}
+#gameView #gameTitle { color: var(--g3d-ink); letter-spacing: -.4px; }
+#gameView #gameScore {
+  background: linear-gradient(180deg, #FFF6C9, #FFD96E);
+  color: #6F4A00;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #E0B14A, 0 6px 12px rgba(224, 177, 74, .35), inset 0 1px 0 #fff;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .7);
+  padding: 4px 11px;
+  border-radius: 11px;
+  transition: transform .12s ease;
+}
+#gameView #gameScore.bump { animation: g3dScoreBump .34s ease; }
+@keyframes g3dScoreBump { 0% { transform: scale(1); } 40% { transform: scale(1.16) rotate(-2deg); } 100% { transform: scale(1); } }
+#gameView .lesson-body { padding-left: 8px; padding-right: 8px; }
+
+/* ---------- 2. 입체 점수판(게임 머리) ---------- */
+#gameView .game-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 2px 0 9px; padding: 9px 12px; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F6F3FF 100%);
+  box-shadow: 0 4px 0 var(--g3d-edge), 0 10px 20px rgba(90, 74, 148, .10), inset 0 1px 0 #fff;
+  color: var(--g3d-ink);
+  font-size: 12.5px; font-weight: 900;
+}
+#gameView .game-top b { font-weight: 900; letter-spacing: -.3px; }
+#gameView .game-top .best { display: inline-flex; margin-left: 4px; padding: 2px 8px; border-radius: 999px;
+  background: var(--g3d-lav); color: #5B3CC4; font-size: 10.5px; font-weight: 900; }
+#gameView .gt-right { display: flex; align-items: center; gap: 7px; }
+#gameView .game-score {
+  padding: 5px 11px; border-radius: 12px; font-size: 15px; font-weight: 900; color: #6F4A00;
+  background: linear-gradient(180deg, #FFF7CF, #FFDA74);
+  box-shadow: 0 4px 0 #E0B14A, 0 8px 14px rgba(224, 177, 74, .32), inset 0 1px 0 #fff;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .75);
+  white-space: nowrap;
+}
+
+/* 타이머 — 입체 LED 판 */
+#gameView .gclock {
+  min-width: 68px; padding: 4px 9px; border-radius: 11px; font-size: 14.5px;
+  background: linear-gradient(180deg, #3A3355, #262142);
+  color: #D8F9E4; font-weight: 900; font-variant-numeric: tabular-nums;
+  border: 0;
+  box-shadow: 0 4px 0 #191430, 0 8px 14px rgba(38, 33, 66, .32), inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -3px 8px rgba(0, 0, 0, .25);
+  text-shadow: 0 0 8px rgba(140, 255, 190, .55);
+}
+#gameView .gclock.warn {
+  background: linear-gradient(180deg, #FFE3EE, #FFC2D9); color: #C31D63; border: 0;
+  box-shadow: 0 4px 0 #F49ABD, 0 8px 14px rgba(226, 62, 126, .3), inset 0 1px 0 #fff;
+  text-shadow: 0 1px 0 #fff;
+}
+#gameView .gclock.danger {
+  background: linear-gradient(180deg, #FF6FA6, #E0236C); color: #fff; border: 0;
+  box-shadow: 0 4px 0 #B00F4F, 0 10px 20px rgba(224, 35, 108, .42), inset 0 1px 0 rgba(255, 255, 255, .45);
+  text-shadow: 0 1px 3px rgba(120, 0, 45, .5);
+}
+
+/* 진행 바 — 오목한 홈 + 광택 채움 */
+#gameView .timerbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 2px 10px; }
+#gameView .timerbar .bar {
+  flex: 1 1 120px; height: 14px; border-radius: 999px; background: #EAE4F7; overflow: hidden;
+  box-shadow: inset 0 3px 5px rgba(86, 72, 140, .22), 0 1px 0 #fff;
+}
+#gameView .timerbar .bar i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #B197FC 0%, #7FD1FF 52%, #8CE99A 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .65), 0 0 12px rgba(140, 120, 240, .45);
+  transition: width .18s linear;
+}
+#gameView .timerbar .tiny { font-size: 11px; font-weight: 900; color: #6A6483; }
+
+/* 콤보 배지 — 불꽃 입체 알약 */
+#gameView .combo-badge, #gameView .mz-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 11px; border-radius: 999px; font-weight: 900; font-size: 12px;
+  box-shadow: 0 3px 0 rgba(140, 90, 40, .18), inset 0 1px 0 #fff;
+}
+#gameView .combo-badge {
+  background: linear-gradient(180deg, #FFE9C7, #FFC978); color: #8A4A00;
+  animation: g3dComboGlow 1.1s ease-in-out infinite;
+}
+#gameView .mz-badge.ok { background: linear-gradient(180deg, #E6FBEE, #C8F1D6); color: #256B43; }
+#gameView .mz-badge.no { background: linear-gradient(180deg, #FFEAF2, #FFCFE0); color: #96204F; }
+@keyframes g3dComboGlow { 0%, 100% { box-shadow: 0 3px 0 rgba(140, 90, 40, .18), 0 0 0 rgba(255, 180, 60, 0); } 50% { box-shadow: 0 3px 0 rgba(140, 90, 40, .18), 0 0 16px rgba(255, 176, 60, .55); } }
+
+/* ---------- 3. 게임 고르기 카드 (3D) ---------- */
+#gameView .gm-grid { perspective: 900px; }
+/* 카드마다 자기 톤의 '두꺼운 아래 판' 색 — 흰 카드보다 진해야 입체로 읽힌다 */
+#gameView .gm-card.tone-butter { --gc-edge: #E2CC95; }
+#gameView .gm-card.tone-sand { --gc-edge: #DCC3AC; }
+#gameView .gm-card.tone-sky { --gc-edge: #B9D3E4; }
+#gameView .gm-card.tone-blush { --gc-edge: #E4BEC8; }
+#gameView .gm-card.tone-lilac { --gc-edge: #CAC3E4; }
+#gameView .gm-card.tone-mint { --gc-edge: #B2DCC5; }
+#gameView .gm-card.tone-sage { --gc-edge: #C6DABA; }
+#gameView .gm-card {
+  position: relative; border: 0; border-radius: 22px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FBFAFF 100%);
+  box-shadow: 0 8px 0 var(--gc-edge, #D9D1EE), 0 18px 30px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+  transform: translateY(0);
+  transition: transform .12s ease, box-shadow .12s ease;
+  animation: g3dRise .42s cubic-bezier(.2, .8, .3, 1) both;
+}
+#gameView .gm-card:nth-child(2) { animation-delay: .04s; }
+#gameView .gm-card:nth-child(3) { animation-delay: .08s; }
+#gameView .gm-card:nth-child(4) { animation-delay: .12s; }
+#gameView .gm-card:nth-child(5) { animation-delay: .16s; }
+#gameView .gm-card:nth-child(6) { animation-delay: .20s; }
+#gameView .gm-card:active {
+  transform: translateY(6px);
+  box-shadow: 0 2px 0 var(--gc-edge, #D9D1EE), 0 6px 12px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+}
+#gameView .gm-band {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, 0) 78%), var(--gc-soft, #EFE8FF);
+  color: var(--gc-ink, #4E4770);
+  padding: 11px 10px 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -2px 0 rgba(255, 255, 255, .55);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .8);
+}
+#gameView .gm-band::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+#gameView .gm-art {
+  border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF, #F4F2FF);
+  box-shadow: inset 0 3px 8px rgba(90, 74, 148, .10), inset 0 -1px 0 #fff;
+}
+#gameView .gm-art .ga i, #gameView .gm-art .ga span { box-shadow: 0 2px 0 rgba(90, 74, 148, .10), inset 0 1px 0 #fff; }
+#gameView .gm-play {
+  position: relative;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, 0) 52%), var(--gc, #845EF7);
+  color: #fff; letter-spacing: .10em;
+  box-shadow: 0 5px 0 rgba(58, 44, 92, .34), 0 10px 18px rgba(90, 74, 148, .26), inset 0 1px 0 rgba(255, 255, 255, .55);
+  text-shadow: 0 1px 2px rgba(40, 20, 70, .35);
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+#gameView .gm-card:active .gm-play {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(58, 44, 92, .34), 0 4px 10px rgba(90, 74, 148, .22), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+#gameView .gm-best { color: #8B84A3; }
+#gameView .gm-head {
+  border: 0; border-radius: 20px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F3FF 100%);
+  box-shadow: 0 6px 0 var(--g3d-edge), 0 14px 24px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+}
+#gameView .gm-finale {
+  position: relative; overflow: hidden;
+  background: linear-gradient(120deg, #FFF8DA 0%, #FFE9F4 48%, #EAF4FF 100%);
+  box-shadow: 0 8px 0 #E9D9A8, 0 16px 28px rgba(160, 130, 60, .18), inset 0 1px 0 #fff;
+}
+#gameView .gm-finale::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .55) 46%, rgba(255, 255, 255, 0) 62%);
+  transform: translateX(-120%);
+  animation: g3dShine 3.6s ease-in-out infinite;
+}
+@keyframes g3dShine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+@keyframes g3dRise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* ---------- 4. 짝짓기 — 입체 타일 + 선 ---------- */
+#gameView .mz-board { perspective: 800px; }
+#gameView .mz-board .mm, #gameView .match2 .mm {
+  position: relative; border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F4FF 100%);
+  color: #2C2A3D; font-weight: 900;
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 16px rgba(90, 74, 148, .13), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease, background .16s ease, color .16s ease;
+}
+#gameView .mz-board .mm::before, #gameView .match2 .mm::before {
+  content: ""; position: absolute; left: 8px; right: 8px; top: 4px; height: 26%;
+  border-radius: 10px 10px 46% 46%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+#gameView .mz-board .mm:active, #gameView .match2 .mm:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--g3d-edge), 0 3px 8px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+}
+#gameView .mz-board .mm.pick, #gameView .match2 .mm.pick {
+  background: linear-gradient(180deg, #F6F0FF 0%, #E9DEFF 100%);
+  color: #5B3CC4;
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #C9B6F2, 0 0 0 3px #E6DBFF, 0 14px 22px rgba(132, 94, 247, .26), inset 0 1px 0 #fff;
+}
+#gameView .mz-board .mm.on, #gameView .mz-board .mm.hit, #gameView .match2 .mm.hit {
+  background: linear-gradient(180deg, #F1FCF5 0%, #D9F2E2 100%);
+  color: #1F6B3D;
+  box-shadow: 0 5px 0 #B4E1C6, 0 9px 14px rgba(64, 192, 87, .20), inset 0 1px 0 #fff;
+}
+#gameView .mz-board .mm.bad, #gameView .match2 .mm.bad {
+  background: linear-gradient(180deg, #FFF3F8 0%, #FFDCE8 100%);
+  color: #9E1B4C;
+  box-shadow: 0 5px 0 #F2BFD2, 0 9px 14px rgba(230, 73, 128, .20), inset 0 1px 0 #fff;
+}
+#gameView .mz-line { stroke-width: 5; filter: drop-shadow(0 2px 3px rgba(64, 192, 87, .45)); }
+#gameView .mz-dots i { width: 9px; height: 9px; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .12); }
+#gameView .mz-dots i.on { background: linear-gradient(180deg, #8CE99A, #40C057); box-shadow: 0 0 6px rgba(64, 192, 87, .9); }
+
+/* ---------- 5. 연표 순서 — 입체 카드 ---------- */
+#gameView .order-item {
+  border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7F4FF 100%);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 16px rgba(90, 74, 148, .11), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+#gameView .order-item:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--g3d-edge), 0 3px 8px rgba(90, 74, 148, .14); }
+#gameView .order-item.pick {
+  background: linear-gradient(180deg, #F6F0FF 0%, #E9DEFF 100%); color: #5B3CC4;
+  box-shadow: 0 5px 0 #C9B6F2, 0 0 0 3px #E6DBFF, 0 10px 18px rgba(132, 94, 247, .22);
+}
+#gameView .order-item .idx {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px;
+  background: linear-gradient(180deg, #FFF7CF, #FFDA74); color: #6F4A00; font-weight: 900;
+  box-shadow: 0 3px 0 #E0B14A, inset 0 1px 0 #fff;
+}
+#gameView .order-list.preview .order-item.fixed { background: linear-gradient(180deg, #F1FCF5, #DCF3E5); color: #1F6B3D; box-shadow: 0 5px 0 #B4E1C6, inset 0 1px 0 #fff; }
+#gameView .tl-prev {
+  border: 0; background: linear-gradient(180deg, #FFFDF0, #FFF3C4);
+  box-shadow: 0 4px 0 #EBD79A, 0 8px 14px rgba(190, 160, 60, .18), inset 0 1px 0 #fff;
+  color: #7A5B00; border-radius: 14px;
+}
+
+/* ---------- 6. 암기 스피드 — 입체 보기 칩 ---------- */
+#gameView .sprint-card, #gameView .card.pad {
+  border: 0; border-radius: 22px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FBF9FF 100%);
+  box-shadow: 0 7px 0 var(--g3d-edge), 0 16px 28px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+}
+#gameView .sprint-q .bl {
+  background: linear-gradient(180deg, #F3EDFF, #E4D9FF);
+  color: #5B3CC4; border-radius: 10px; box-shadow: inset 0 2px 4px rgba(90, 74, 148, .18);
+}
+#gameView .sprint-bank .wb-chip, #gameView .wordbank .wb-chip {
+  border: 0; border-radius: 15px; font-weight: 900;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F1FF 100%);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 16px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+#gameView .sprint-bank .wb-chip:active, #gameView .wordbank .wb-chip:active {
+  transform: translateY(4px); box-shadow: 0 1px 0 var(--g3d-edge), 0 3px 8px rgba(90, 74, 148, .14);
+}
+#gameView .sprint-bank .wb-chip.ok { background: linear-gradient(180deg, #F1FCF5, #D9F2E2); color: #1F6B3D; box-shadow: 0 5px 0 #B4E1C6, inset 0 1px 0 #fff; }
+#gameView .sprint-bank .wb-chip.no { background: linear-gradient(180deg, #FFF3F8, #FFDCE8); color: #9E1B4C; box-shadow: 0 5px 0 #F2BFD2, inset 0 1px 0 #fff; }
+#gameView .sprint-fb.ok { background: linear-gradient(180deg, #F1FCF5, #DCF3E5); border: 0; box-shadow: 0 4px 0 #BFE6CE, inset 0 1px 0 #fff; color: #1F6B3D; }
+#gameView .sprint-fb.no { background: linear-gradient(180deg, #FFF3F8, #FFE1EB); border: 0; box-shadow: 0 4px 0 #F3C6D7, inset 0 1px 0 #fff; color: #96204F; }
+
+/* ---------- 7. 카드 뒤집기 — 입체 카드 ---------- */
+#gameView .mem-card {
+  position: relative;
+  border: 0; border-radius: 18px;
+  background: linear-gradient(155deg, #F3EEFF 0%, #E7F1FF 55%, #E6FAF0 100%);
+  color: #5B3CC4; font-weight: 900;
+  box-shadow: 0 6px 0 #DAD0F3, 0 12px 20px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+  transition: transform .12s ease, box-shadow .12s ease, background .18s ease;
+}
+#gameView .mem-card::before {
+  content: "🐾"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 26px; opacity: .22; pointer-events: none;
+}
+#gameView .mem-card { position: relative; }
+#gameView .mem-card:active { transform: translateY(4px); box-shadow: 0 2px 0 #DAD0F3, 0 4px 10px rgba(90, 74, 148, .16); }
+#gameView .mem-card.up, #gameView .mem-card.on, #gameView .mem-card.matched { background: linear-gradient(180deg, #FFFFFF, #F6FFF9); color: #1F3A2C; box-shadow: 0 6px 0 #BFE6CE, 0 12px 20px rgba(64, 192, 87, .18), inset 0 1px 0 #fff; }
+#gameView .mem-card.up::before, #gameView .mem-card.on::before, #gameView .mem-card.matched::before { content: none; }
+#gameView .mem-card.bad { background: linear-gradient(180deg, #FFF3F8, #FFDCE8); color: #9E1B4C; box-shadow: 0 6px 0 #F2BFD2, inset 0 1px 0 #fff; }
+/* 뒤집히는 순간 — 3D 카드 플립(카드가 다시 그려질 때마다 한 번 재생) */
+#gameView .mem-card.up { animation: g3dFlipIn .32s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 50%; }
+#gameView .mem-card.matched { animation: g3dMatchPop .36s cubic-bezier(.2, .9, .3, 1); }
+@keyframes g3dFlipIn {
+  0% { transform: perspective(600px) rotateY(-74deg) scale(.96); opacity: .55; }
+  100% { transform: perspective(600px) rotateY(0) scale(1); opacity: 1; }
+}
+@keyframes g3dMatchPop { 0% { transform: scale(.94); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
+#gameView .mem-prev {
+  border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, #FFF7FB, #FFE9F1);
+  box-shadow: 0 4px 0 #F7CFDF, 0 10px 18px rgba(214, 36, 106, .12), inset 0 1px 0 #fff;
+}
+/* 외우기 카운트는 숫자만 크게 보이게 — 머리의 LED 판(.gclock)을 그대로 쓰면 줄이 깨진다 */
+#gameView .gclock.mp-num {
+  min-width: 0; padding: 1px 9px; font-size: 25px; letter-spacing: -.6px;
+  background: linear-gradient(180deg, #FFEBF3, #FFC9DE); color: #B03A6A;
+  box-shadow: 0 3px 0 #F2AFC8, inset 0 1px 0 #fff; text-shadow: none;
+}
+#gameView .gclock.mp-num.warn, #gameView .gclock.mp-num.danger {
+  background: linear-gradient(180deg, #FF9BC4, #EE3D7F); color: #fff;
+  box-shadow: 0 3px 0 #B00F4F, inset 0 1px 0 rgba(255, 255, 255, .4); text-shadow: 0 1px 3px rgba(120, 0, 45, .45);
+}
+
+/* ---------- 8. 코카 간식(행맨) — 입체 글자칩 ---------- */
+#gameView .hang-card { border: 0; }
+#gameView .hang-stage {
+  border-radius: 18px; padding: 10px;
+  background: linear-gradient(180deg, #FFF8EC, #FFEFD9);
+  box-shadow: inset 0 3px 8px rgba(150, 110, 40, .12), inset 0 -1px 0 #fff;
+}
+#gameView .hang-word .hw {
+  border: 0; border-radius: 12px;
+  background: linear-gradient(180deg, #FFFFFF, #F7F4FF);
+  box-shadow: 0 4px 0 var(--g3d-edge), inset 0 1px 0 #fff;
+}
+#gameView .hang-word .hw.filled { background: linear-gradient(180deg, #F1FCF5, #D9F2E2); color: #1F6B3D; box-shadow: 0 4px 0 #B4E1C6, inset 0 1px 0 #fff; }
+#gameView .hang-word .hw.cur { background: linear-gradient(180deg, #F6F0FF, #E9DEFF); box-shadow: 0 4px 0 #C9B6F2, 0 0 0 3px #E6DBFF; }
+#gameView .hang-chip {
+  border: 0; border-radius: 15px; font-weight: 900;
+  background: linear-gradient(180deg, #FFFFFF, #F5F1FF);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 9px 14px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+#gameView .hang-chip:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--g3d-edge), 0 3px 8px rgba(90, 74, 148, .14); }
+#gameView .hang-chip.used { opacity: .28; box-shadow: 0 2px 0 var(--g3d-edge); }
+#gameView .hang-chip.bad { background: linear-gradient(180deg, #FFF3F8, #FFDCE8); color: #9E1B4C; }
+#gameView .hang-snacks .hs { filter: drop-shadow(0 2px 2px rgba(120, 80, 20, .28)); }
+#gameView .hang-snacks .hs.gone { filter: grayscale(1); opacity: .28; }
+
+/* ---------- 9. 틱택토 — 입체 판 ---------- */
+#gameView .ttt-board {
+  border-radius: 20px; padding: 8px; gap: 8px;
+  background: linear-gradient(180deg, #F7F3FF, #E9F3FF);
+  box-shadow: inset 0 3px 8px rgba(90, 74, 148, .14), inset 0 -1px 0 #fff;
+}
+#gameView .ttt-cell {
+  border: 0; border-radius: 14px; font-size: 28px;
+  background: linear-gradient(180deg, #FFFFFF, #F8F5FF);
+  box-shadow: 0 5px 0 var(--g3d-edge), 0 8px 14px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+#gameView .ttt-cell:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--g3d-edge); }
+#gameView .ttt-cell.o { background: linear-gradient(180deg, #F1FCF5, #D9F2E2); box-shadow: 0 5px 0 #B4E1C6, inset 0 1px 0 #fff; }
+#gameView .ttt-cell.x { background: linear-gradient(180deg, #FFF3F8, #FFDCE8); box-shadow: 0 5px 0 #F2BFD2, inset 0 1px 0 #fff; }
+#gameView .ttt-cell.win { animation: g3dWinPulse .9s ease-in-out infinite; }
+@keyframes g3dWinPulse { 0%, 100% { box-shadow: 0 5px 0 #B4E1C6, 0 0 0 rgba(64, 192, 87, 0); } 50% { box-shadow: 0 5px 0 #B4E1C6, 0 0 22px rgba(64, 192, 87, .65); } }
+#gameView .ttt-key {
+  border: 0; border-radius: 12px; font-weight: 900;
+  background: linear-gradient(180deg, #FFFFFF, #F5F1FF);
+  box-shadow: 0 4px 0 var(--g3d-edge), inset 0 1px 0 #fff;
+}
+#gameView .ttt-key:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--g3d-edge); }
+#gameView .ttt-key.go { background: linear-gradient(180deg, #B9A2FF, #845EF7); color: #fff; box-shadow: 0 4px 0 #5B3CC4, inset 0 1px 0 rgba(255, 255, 255, .5); }
+#gameView .ttt-quiz {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #FFFFFF, #F8F5FF);
+  box-shadow: 0 6px 0 var(--g3d-edge), 0 12px 20px rgba(90, 74, 148, .12), inset 0 1px 0 #fff;
+}
+
+/* ---------- 10. 풍선 터뜨리기 — 파스텔 하늘 + 입체 풍선 ---------- */
+#gameView .balloon-sky {
+  background:
+    radial-gradient(60% 30% at 20% 6%, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(40% 22% at 88% 18%, rgba(255, 232, 244, .8), rgba(255, 232, 244, 0) 72%),
+    linear-gradient(180deg, #E8F3FF 0%, #F0EBFF 42%, #E9FBF1 100%);
+}
+#gameView .bbody {
+  box-shadow: 0 10px 18px rgba(90, 74, 148, .22), inset -6px -10px 14px rgba(0, 0, 0, .10), inset 6px 8px 16px rgba(255, 255, 255, .75);
+}
+#gameView .bhud-chip {
+  background: linear-gradient(180deg, rgba(48, 54, 92, .84), rgba(22, 26, 52, .94));
+  color: #fff; border: 0;
+  box-shadow: 0 3px 0 rgba(12, 16, 34, .55), 0 8px 14px rgba(20, 24, 50, .28), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+#gameView .bhud-chip.clock.warn { background: linear-gradient(180deg, #FF9BC4, #EE3D7F); color: #fff; box-shadow: 0 3px 0 #B00F4F, 0 8px 16px rgba(224, 35, 108, .38), inset 0 1px 0 rgba(255, 255, 255, .4); }
+#gameView .bhud-chip.clock.danger { background: linear-gradient(180deg, #FF6FA6, #D91B63); color: #fff; box-shadow: 0 3px 0 #9C0B45, 0 10px 20px rgba(224, 35, 108, .48), inset 0 1px 0 rgba(255, 255, 255, .45); }
+#gameView .bhud-chip.score { margin-left: auto; background: linear-gradient(180deg, #FFF7CF, #FFDA74); color: #6F4A00; box-shadow: 0 3px 0 #E0B14A, 0 8px 14px rgba(224, 177, 74, .3), inset 0 1px 0 #fff; }
+#gameView .bhud-chip.score.down { background: linear-gradient(180deg, #FF8FB1, #E0236C); color: #fff; box-shadow: 0 3px 0 #9C0B45, inset 0 1px 0 rgba(255, 255, 255, .4); }
+#gameView .bhud-x {
+  background: linear-gradient(180deg, rgba(48, 54, 92, .84), rgba(22, 26, 52, .94)); color: #fff;
+  box-shadow: 0 3px 0 rgba(12, 16, 34, .55), 0 8px 14px rgba(20, 24, 50, .26), inset 0 1px 0 rgba(255, 255, 255, .2);
+}
+#gameView .balloon-q {
+  color: #fff;
+  background: linear-gradient(180deg, rgba(32, 40, 76, .96), rgba(16, 20, 44, .99));
+  box-shadow: 0 -2px 0 rgba(255, 255, 255, .07), 0 -12px 26px rgba(20, 24, 50, .32);
+}
+
+/* ---------- 11. 결과·끝판왕 — 3D 시상대 ---------- */
+#gameView #gameBody > .card.pad.center {
+  position: relative; overflow: hidden;
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 70% at 50% -10%, #FFF6DA 0%, rgba(255, 246, 218, 0) 60%),
+    linear-gradient(180deg, #FFFFFF 0%, #F8F4FF 60%, #EEFBF3 100%);
+  box-shadow: 0 10px 0 var(--g3d-edge), 0 22px 36px rgba(90, 74, 148, .16), inset 0 1px 0 #fff;
+  animation: g3dRise .5s cubic-bezier(.2, .8, .3, 1) both;
+}
+#gameView #gameBody > .card.pad.center > div:first-child { filter: drop-shadow(0 6px 10px rgba(160, 130, 60, .28)); }
+#gameView #gameBody > .card.pad.center h2 { color: #4A3F7A; letter-spacing: -.5px; }
+#gameView .btn.primary {
+  background: linear-gradient(180deg, #B9A2FF, #7C5CF0); color: #fff;
+  box-shadow: 0 5px 0 #5B3CC4, 0 10px 18px rgba(124, 92, 240, .3), inset 0 1px 0 rgba(255, 255, 255, .5);
+  text-shadow: 0 1px 2px rgba(50, 30, 90, .35);
+}
+#gameView .btn.primary:active { transform: translateY(4px); box-shadow: 0 1px 0 #5B3CC4, 0 4px 10px rgba(124, 92, 240, .28); }
+#gameView .btn {
+  box-shadow: 0 3px 0 #E2DCF0, 0 6px 12px rgba(90, 74, 148, .10), inset 0 1px 0 #fff;
+  transition: transform .09s ease, box-shadow .09s ease;
+}
+#gameView .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #E2DCF0, 0 3px 8px rgba(90, 74, 148, .12); }
+#gameView .finale-sum { background: linear-gradient(180deg, #FFFFFF 0%, #F7F3FF 100%); box-shadow: 0 10px 0 var(--g3d-edge), 0 20px 34px rgba(90, 74, 148, .14); border-radius: 26px; }
+#gameView .fs-bar { background: #EAE4F7; box-shadow: inset 0 3px 5px rgba(86, 72, 140, .2); }
+#gameView .fs-bar i { background: linear-gradient(90deg, #B197FC, #7FD1FF, #8CE99A); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .6); }
+
+/* ---------- 12. 효과 레이어 (js/gamefx.js) ---------- */
+.g3d-fx { position: fixed; inset: 0; pointer-events: none; z-index: 9990; overflow: hidden; }
+.g3d-fx canvas { position: absolute; inset: 0; display: block; }
+.g3d-pop {
+  position: absolute; transform: translate(-50%, -50%);
+  font-weight: 900; font-size: 22px; letter-spacing: -.5px; white-space: nowrap;
+  color: #2E7C4F; text-shadow: 0 2px 0 #fff, 0 0 14px rgba(140, 233, 154, .9);
+  animation: g3dPopUp 1.05s cubic-bezier(.2, .8, .3, 1) forwards;
+}
+.g3d-pop.no { color: #B4255F; text-shadow: 0 2px 0 #fff, 0 0 14px rgba(255, 168, 197, .9); }
+@keyframes g3dPopUp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  28% { opacity: 1; transform: translate(-50%, -60%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -150%) scale(1); }
+}
+.g3d-combo {
+  position: absolute; left: 50%; top: 16%;
+  transform: translate(-50%, -50%);
+  padding: 8px 20px; border-radius: 999px; white-space: nowrap;
+  font-weight: 900; font-size: 20px; color: #8A4A00;
+  background: linear-gradient(180deg, #FFF3CF, #FFC978);
+  box-shadow: 0 6px 0 #E0922F, 0 14px 26px rgba(224, 146, 47, .38), inset 0 1px 0 #fff;
+  animation: g3dComboIn .9s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.g3d-combo b { font-size: 24px; }
+@keyframes g3dComboIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5) rotate(-6deg); }
+  30% { opacity: 1; transform: translate(-50%, -50%) scale(1.14) rotate(2deg); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -90%) scale(.96); }
+}
+.g3d-clear {
+  position: absolute; left: 50%; top: 30%;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 13px 24px; border-radius: 22px; white-space: nowrap;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .98), rgba(246, 240, 255, .96));
+  box-shadow: 0 12px 0 #E3D8FF, 0 26px 44px rgba(90, 74, 148, .28), inset 0 2px 0 #fff;
+  animation: g3dClearIn 1.6s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.g3d-clear-t {
+  font-size: 27px; font-weight: 900; letter-spacing: .02em;
+  background: linear-gradient(180deg, #845EF7, #4C6EF5 55%, #F06595);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(255, 255, 255, .9));
+}
+.g3d-clear-s { font-size: 14px; font-weight: 900; color: #7A6E9C; }
+@keyframes g3dClearIn {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(.72) rotate(-4deg); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(1.06) rotate(1deg); }
+  30% { transform: translate(-50%, -50%) scale(1) rotate(0); }
+  78% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(.94); }
+}
+
+/* ---------- 13. 줄어든 움직임·저사양 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #gameView .gm-card, #gameView #gameBody > .card.pad.center, #gameView .gm-finale::after,
+  #gameView .combo-badge, #gameView .ttt-cell.win, #gameView .mem-card.up, #gameView .mem-card.matched { animation: none !important; }
+  #gameView .gm-card:active, #gameView .btn:active,
+  #gameView .mz-board .mm:active, #gameView .order-item:active { transform: none; }
+}
+
+/* ---------- 14. 좁은 폰 보정 (390) ---------- */
+@media (max-width: 480px) {
+  #gameView .lesson-body { padding-left: 6px; padding-right: 6px; }
+  #gameView .game-top { padding: 8px 10px; font-size: 11.5px; border-radius: 15px; }
+  #gameView .game-score { font-size: 13.5px; padding: 4px 9px; }
+  #gameView .gclock { min-width: 68px; padding: 4px 9px; font-size: 14px; }
+  #gameView .gm-card { border-radius: 20px; }
+  #gameView .gm-band { padding: 9px 8px 10px; }
+  #gameView .mz-board .mm { border-radius: 14px; }
+  #gameView .g3d-clear { padding: 13px 22px; border-radius: 22px; }
+  #gameView .g3d-clear-t { font-size: 25px; }
+  .g3d-pop { font-size: 19px; }
+  .g3d-combo { font-size: 17px; padding: 7px 16px; }
+  .g3d-combo b { font-size: 21px; }
+}

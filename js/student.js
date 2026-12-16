@@ -4135,6 +4135,18 @@
     } catch (e) {}
   }
 
+  /* ==========================================================================
+     🎮 3D 파스텔 연출 (2026-12-16 원장님 #86175 · #86180)
+     정답·콤보·판 클리어·결과 화면의 파티클·점수 팝업·축하 리본은 js/gamefx.js 가 맡는다.
+     화면 코드는 fx('ok', 점수, 콤보) 처럼 한 줄만 부르고, 연출이 없거나 줄어든 움직임이면
+     gamefx 쪽에서 조용히 넘어간다(게임 진행·점수 계산에는 아무 영향이 없다).
+     ========================================================================== */
+  function fx(how) {
+    var F = window.GameFX;
+    if (!F || !F[how]) return;
+    try { F[how].apply(F, Array.prototype.slice.call(arguments, 1)); } catch (e) {}
+  }
+
   /* opts.prev — 개별 게임 2판째에 1판 순서 키를 넘겨 같은 순서가 나오지 않게 한다(games.js roundPick) */
   /* 👑 끝판왕 스테이지 제한시간 — 게임 설정(finaleLimit)이 있으면 그 값(2026-12-05) */
   function finaleStageSec() {
@@ -4354,9 +4366,11 @@
       matchFlash = { ok: true, left: r.left, right: r.right, combo: r.combo, mult: r.mult, gain: r.gain,
                      clear: r.state === 'clear', board: r.boards, bonus: r.bonus, speedBonus: r.speedBonus };
       beep(true);
+      fx('ok', r.gain, r.combo);
       if (r.state === 'clear') {
         matchLock = true;                       /* 판이 바뀌는 0.9초만 잠근다 */
         renderMatch($('gameBody'));
+        fx('boardClear', r.bonus);
         if (window.setTimeout) matchTimerId = window.setTimeout(afterMatch, 900);
         else afterMatch();
         return;
@@ -4367,6 +4381,7 @@
     /* 오답 — 빨간 흔들림 + 감점, 그 판은 계속(재시도 무제한). 시간은 멈추지 않는다 */
     matchFlash = { ok: false, left: r.left, right: r.right, penalty: r.penalty };
     beep(false);
+    fx('no');
     matchLock = true;
     renderMatch($('gameBody'));
     if (window.setTimeout) matchTimerId = window.setTimeout(clearMatchFlash, 420);
@@ -4445,11 +4460,13 @@
       if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
       if (r.ok) {                                  /* 판을 맞혔어요 — +300, 곧바로 다음 판 */
         toast('🎉 정답! +300점', 'ok');
+        fx('ok', 300);
         if (window.setTimeout) tlNextId = window.setTimeout(timelineNextRound, 700);
         else timelineNextRound();
         return;
       }
       toast('아쉬워요 −' + (game.penalty || 20) + '점', 'no');
+      fx('no');
       renderTimeline(body);
     });
     var sh = body.querySelector('[data-g="shuffle"]');
@@ -4566,6 +4583,7 @@
     var r = game.answer(v);
     sprintLock = true;
     sprintFb = { ok: r.ok, pick: v, gain: r.gain };      /* +100 / −100 */
+    if (r.ok) fx('ok', r.gain, game.state.streak); else fx('no');
     $('gameScore').textContent = game.score() + '점';
     renderSprint($('gameBody'));
     scheduleSprintAdvance();
@@ -4812,6 +4830,7 @@
       else n.classList.add('bad');                    /* 오답은 흔들리기만 — 풍선은 그대로 계속 올라간다 */
     }
     beep(r.state === 'hit');
+    if (r.state === 'hit') fx('ok', game.hit, 0, n); else fx('no', n);
     var sc = $('bScore');
     if (sc) {
       sc.textContent = game.score() + '점';
@@ -4960,6 +4979,7 @@
     if (r.state === 'set') {         /* 1세트를 다 맞힘 — 잠깐 맞춤을 보여 주고 2세트로 */
       memoryLock = true;
       beep(true);
+      fx('boardClear');
       renderMemory($('gameBody'));
       if (window.setTimeout) memoryTimerId = window.setTimeout(memoryNextSet, 420);
       else memoryNextSet();
@@ -4968,6 +4988,7 @@
     if (r.state === 'match') {
       memoryLock = true;
       beep(true);
+      fx('ok');
       renderMemory($('gameBody'));
       if (r.done) { finishMemoryUI(); return; }
       if (window.setTimeout) memoryTimerId = window.setTimeout(memoryUnlock, 320);
@@ -4978,6 +4999,7 @@
       memoryWrong = r.pair;
       memoryLock = true;
       beep(false);
+      fx('no');
       renderMemory($('gameBody'));
       if (window.setTimeout) memoryTimerId = window.setTimeout(memoryResolveWrong, 780);
       else memoryResolveWrong();
@@ -5089,12 +5111,14 @@
     if (r.state === 'none' || r.state === 'wait' || r.state === 'full') return;
     if (r.state === 'fill') {
       hangShake = -1; beep(true);
+      fx('burstAt', null, 'ok', 7);
       hangMsg = '오… 맞는 글자다냥!';
       renderHangman($('gameBody'));
       return;
     }
     if (r.state === 'wrong') {
       hangShake = i; beep(false);
+      fx('no');
       hangEatMe();                        /* 코카가 간식을 한 입 먹는다 */
       renderHangman($('gameBody'));
       if (window.setTimeout) hangTimerId = window.setTimeout(function () {
@@ -5105,6 +5129,7 @@
     }
     if (r.state === 'solved') {
       hangLock = true; hangFb = { ok: true, word: r.word, gain: r.gain }; beep(true);
+      fx('ok', r.gain);
       gClockPause(true);
       hangMsg = '딩동댕! 간식은 내가 지켰다냥!';
       renderHangman($('gameBody'));
@@ -5113,6 +5138,7 @@
     }
     if (r.state === 'failed') {
       hangLock = true; hangReveal = true; hangFb = { ok: false, word: r.word }; beep(false);
+      fx('no');
       hangEat = true; hangEatCount += 1; hangMsg = '냠냠! 간식은 다 내 거다냥~';
       renderHangman($('gameBody'));
       /* 2026-12-04 — 간식을 다 먹으면 2분이 남아도 즉시 종료 */
@@ -5302,6 +5328,7 @@
     var q = game.quizzes[r.cell];
     tttFb = { ok: r.correct, timeout: !!r.timeout, cell: r.cell, quiz: q };
     beep(r.correct);
+    if (r.correct) fx('ok', 100, game.state.combo); else fx('no');
     renderTtt($('gameBody'));
     if (game.isDone()) {
       if (window.setTimeout) tttTimerId = window.setTimeout(function () { finishTttUI('time'); }, 1300);
@@ -5367,6 +5394,11 @@
     bindGameEnd(body);
   }
   function bindGameEnd(body) {
+    /* 🎮 결과 화면 3D 축하 — 색종이 + 리본. 점수는 머리의 점수 칩, 개인 최고는 화면 문구로 판정한다 */
+    var bestLine = !!(body && body.textContent && /개인 최고 기록/.test(body.textContent));
+    var scNow = 0;
+    if ($('gameScore')) scNow = Number(String($('gameScore').textContent || '').replace(/[^0-9]/g, '')) || 0;
+    fx('result', scNow, bestLine);
     /* 2판까지 끝난 개별 게임 — 결과 카드 아래에 두 판 점수·평균을 붙인다 */
     if (SOLO_ROUNDS > 1 && solo && solo.done && !solo.blotted && solo.rounds.length >= SOLO_ROUNDS && body) {
       solo.blotted = true;
