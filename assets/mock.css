@@ -35,18 +35,50 @@
 .mk-chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
   background: var(--tone-bg, #ECF7FF); color: var(--tone-ink, #1864AB); }
 .mk-chip.wr { background: var(--p6-bg, #FFF0F5); color: var(--p6-ink, #A61E4D); }
-.mk-exambtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.mk-exambtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
 .mk-exambtns .btn { flex: 1 1 160px; }
+.mk-exambtns .btn:disabled { opacity: .45; }
+.mk-exambtns .mk-selbtn { flex: 0 0 56px; width: 56px; min-width: 56px; padding: 0; font-size: 24px; line-height: 1; }
+.mk-selbtn .mk-selico { display: inline-block; }
+.mk-selbtn.on { background: var(--tone-bg, #ECEFFF); border-color: var(--tone, #4C6EF5); color: var(--tone-ink, #3450C8); }
+
+/* 선택과목 칸 (고1 공통 / 고3 화법과 작문·언어와 매체) · 문항 선택 → 오답률 상/중/하 TOP□ → 선택한 문항 풀기
+   (2026-12-18 원장님 #98017·#98035·#98109) */
+.mk-filter { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--sev-line, #EFEAF7); }
+.mk-frow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.mk-erow { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--sev-line, #EFEAF7); }
+.mk-flabel { flex: 0 0 auto; font-size: 13px; font-weight: 800; color: var(--sev-sub, #7A8699); letter-spacing: -.01em; }
+.mk-etog { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.mk-echip { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border: 0; border-radius: 999px;
+  background: var(--sev-soft, #F6F5FB); color: var(--sev-sub, #7A8699); font-size: 15px; font-weight: 800; }
+.mk-echip.on { background: var(--tone-bg, #ECEFFF); color: var(--tone-ink, #3450C8); box-shadow: inset 0 0 0 1.5px var(--tone, #4C6EF5); }
+.mk-echip.mk-ebtn { cursor: pointer; }
+.mk-rtog { display: inline-flex; border-radius: 999px; background: var(--sev-soft, #F6F5FB); padding: 3px; gap: 3px; }
+.mk-rbtn { min-width: 52px; min-height: 36px; border: 0; border-radius: 999px; background: transparent; font-size: 15px; font-weight: 800;
+  color: var(--sev-sub, #7A8699); cursor: pointer; padding: 5px 12px; }
+.mk-rbtn.on { background: var(--tone-bg, #ECEFFF); color: var(--tone-ink, #3450C8); box-shadow: inset 0 0 0 1.5px var(--tone, #4C6EF5); }
+.mk-topwrap { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; color: var(--sev-ink2, #3D4859); }
+.mk-topn { width: 54px; height: 40px; border-radius: 12px; border: 1.5px solid #D9DFEB; background: #fff; text-align: center;
+  font-size: 17px; font-weight: 800; color: var(--sev-ink); outline: none; padding: 0 4px; }
+.mk-topn:focus { border-color: var(--tone, #4C6EF5); }
+.mk-topn::placeholder { color: #B4BDCC; }
+.mk-fhint { font-size: 12.5px; font-weight: 700; color: var(--sev-sub, #7A8699); }
+.mk-filter .mk-startsel { width: 100%; }
+.mk-filter .mk-startsel:disabled { background: var(--sev-soft, #F6F5FB); color: var(--sev-sub, #7A8699); opacity: 1; }
+.mk-restartrow { display: flex; justify-content: flex-end; margin-top: 8px; }
 
 .mk-webbox { background: #fff; border-radius: 22px; padding: 14px 14px 16px; box-shadow: 0 8px 22px rgba(90, 70, 140, .07); }
-.mk-webh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
-.mk-webh b { font-size: 16px; color: var(--sev-ink); }
+.mk-webh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.mk-webh b { font-size: 16px; color: var(--sev-ink); white-space: nowrap; }
 .mk-webh span { font-size: 12px; color: var(--sev-sub); }
+.mk-webacts { margin-left: auto; display: flex; gap: 6px; }
+.mk-webacts .btn { min-height: 34px; font-size: 13px; padding: 0 11px; border-radius: 10px; }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 7px; }
 .mk-cell { height: 46px; border-radius: 13px; border: 0; background: var(--sev-soft, #F6F5FB); color: var(--sev-ink2);
   font-size: 16px; font-weight: 800; cursor: pointer; }
 .mk-cell.ok { background: var(--p8-bg, #EEF5ED); color: var(--p8-ink, #2D6A4F); }
 .mk-cell.no { background: var(--p9-bg, #FCECF2); color: var(--p9-ink, #B01E57); }
+.mk-cell.sel { box-shadow: inset 0 0 0 2.5px var(--tone, #4C6EF5); color: var(--tone-ink, #3450C8); }
 
 .mk-passage { margin-bottom: 10px; border-radius: 22px; background: #fff; border-left: 6px solid var(--p1, #845EF7); }
 .mk-ptag { font-size: 12px; font-weight: 800; color: var(--p1-ink, #5B3CC4); margin-bottom: 4px; }
@@ -116,4 +148,8 @@
 
 @media (min-width: 900px) {
   #mockView .mk-body { max-width: 980px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+}
+
+@media (max-width: 600px) {
+  .mk-fhint { flex: 1 1 100%; }
 }

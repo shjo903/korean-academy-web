@@ -4,16 +4,19 @@
   python3 tests/test_mock.py
 
 ① 데이터(data/mock_kor_g1.js): 16회차 × 45문항 = 720 · 5지선다 · 정답 · 해설 ·
-   쌍둥이 2개 · EBSi 해설강의(시작초·영상) · 지문
-② 홈 메뉴 차례: 교과서 → (개념·유형) → 모의고사
-③ 실브라우저(1024 태블릿 · 390 폰): 목록 → 회차 → 풀이 → 채점 → 해설 →
+   쌍둥이 2개 · EBSi 해설강의(시작초·영상) · 지문 · 오답률 TOP15(회차당 15)
+② 회차 화면(원장님 #98017·#98035·#98109): 평소 = 전체 풀기 + [▦ 문항 선택] 아이콘 1개 +
+   선택과목 칸(고1 공통) + 오답률 [상/중/하] TOP [□] + 선택한 문항 풀기 (N문항)
+   → ▦ 누르면 1~45 번호판 복수 선택/해제 · 오답률 상/중/하 TOP N 자동 체크 ·
+   번호판에서 수동 빼기/추가 · 선택한 문항 풀기(오답률 순) · 전체 풀기
+③ 선택과목 칸: 고1은 공통 · 고3(선택과목 있는 회차)은 형제 회차(화법과 작문 ↔ 언어와 매체) 전환
+④ 실브라우저(1024 태블릿 · 390 폰): 목록 → 회차 → 풀이 → 채점 → 해설 →
    쌍둥이 → 해설강의 → 기록 저장 → 가로 넘침 없음 · 페이지 오류 0
 """
 import functools
 import http.server
 import json
 import os
-import re
 import socketserver
 import threading
 import time
@@ -23,7 +26,7 @@ from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 WS = os.path.normpath(os.path.join(APP, "..", ".."))
-SHOTS = os.path.join(WS, "downloads", "mock-exam-korean")
+SHOTS = os.path.join(WS, "downloads", "kor-mock-v2-local")
 PORT = 8831
 CHROME = os.environ.get("CHROME_BIN", "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
 os.makedirs(SHOTS, exist_ok=True)
@@ -78,6 +81,13 @@ def data_tests():
     e = [x for x in d if x["id"] == "2023-06"][0]
     q9 = [q for q in e["questions"] if q["no"] == 9][0]
     ok("1-6 2023 06월 9번 선택지 5개 + 보기 그림", len(q9["choices"]) == 5 and q9.get("qimg", "").endswith(".webp"), q9.get("qimg"))
+    # 오답률: 회차마다 EBSi TOP15 15문항(wr 있음) · 나머지 30문항(wr 없음)
+    wrn = [sum(1 for q in x["questions"] if q.get("wr") is not None) for x in d]
+    ok("1-7 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 16, wrn)
+    # 고1은 공통(선택과목 없음) — examId 끝이 ‘국어’ (2023 11월은 ‘…-_12.19 시행 국어’)
+    ok("1-8 고1 16회차는 공통(선택과목 없음)", all(str(x.get("examId", "")).rstrip().endswith("국어") for x in d)
+       and not any(w in str(x.get("examId", "")) for x in d for w in ("화법과 작문", "언어와 매체")),
+       [x.get("examId") for x in d[:2]])
 
 
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -95,6 +105,14 @@ errors = []
 
 def shot(pg, name):
     pg.screenshot(path=os.path.join(SHOTS, name + ".png"))
+
+
+def open_mock(pg):
+    pg.goto(BASE + "?demo=1", wait_until="load")
+    pg.wait_for_timeout(1800)
+    pg.click('#courseGrid [data-cat="mock"]')
+    pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
+    pg.wait_for_timeout(300)
 
 
 def run(pg, label, vw, vh):
@@ -119,13 +137,21 @@ def run(pg, label, vw, vh):
 
     pg.click("#mkBody .mk-row")
     pg.wait_for_timeout(400)
-    ok("[%s] 회차 화면 · 문항 번호판 45칸" % label,
-       pg.evaluate("window.KorMock.state().view") == "exam" and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45)
-    shot(pg, "02-exam-%s" % label)
+    ok("[%s] 회차 화면 · 문항 번호판 45칸(처음엔 접힘)" % label,
+       pg.evaluate("window.KorMock.state().view") == "exam" and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45
+       and pg.eval_on_selector("#mkWebBox", "e=>e.hidden"))
+    shot(pg, "02-exam-default-%s" % label)
 
-    pg.click("#mkStart")
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(250)
+    ok("[%s] [▦ 문항 선택] → 번호판 펼침 1~45" % label,
+       (not pg.eval_on_selector("#mkWebBox", "e=>e.hidden"))
+       and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.map(x=>+x.dataset.no)") == list(range(1, 46)))
+    shot(pg, "02b-exam-board-%s" % label)
+
+    pg.click("#mkStartAll")
     pg.wait_for_timeout(400)
-    ok("[%s] 풀이 화면 · 지문 + 발문 + 선지 5개" % label,
+    ok("[%s] 전체 풀기 → 풀이 화면 · 지문 + 발문 + 선지 5개" % label,
        pg.evaluate("window.KorMock.state().view") == "solve" and pg.query_selector(".mk-passage") is not None
        and len(pg.query_selector_all("#mkBody .mk-choice")) == 5)
     ok("[%s] 풀 때는 선지 번호 감춤" % label,
@@ -173,6 +199,8 @@ def run(pg, label, vw, vh):
 
     pg.click("#mkBarList")
     pg.wait_for_timeout(300)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
     ok("[%s] 문항 목록 → 맞음/틀림 칸 색" % label, pg.query_selector("#mkBody .mk-cell.no") is not None)
     pg.click("#mkBack")
     pg.wait_for_timeout(300)
@@ -189,6 +217,323 @@ def run(pg, label, vw, vh):
     shot(pg, "07-list-progress-%s" % label)
 
 
+def rate_order(exam, nos, dirn, n=0):
+    """오답률 순서 — EBSi TOP15 밖(wr 없음) 문항은 더 낮은 오답률로 본다(배점 낮은 순·번호 순).
+    상: 공개 문항(높은 순) → TOP15 밖 / 하: TOP15 밖 → 공개 문항(낮은 순).
+    중: 오답률 내림차순(상과 같은 순서)에서 양끝을 반반 제외한 가운데 N문항
+        (skipTop = floor((M - N) / 2) → sorted[skipTop : skipTop + N])."""
+    qs = [q for q in exam["questions"] if q["no"] in nos]
+    pub = [q for q in qs if q.get("wr") is not None]
+    out = [q for q in qs if q.get("wr") is None]
+    tie = lambda q: (round(float(q["points"]), 1), q["no"])
+    if dirn in ("up", "mid"):
+        pub.sort(key=lambda q: (-q["wr"],) + tie(q))
+        out.sort(key=tie)
+        r = pub + out
+        if dirn == "mid" and n:
+            m = len(r)
+            skip = max(0, (m - n) // 2)
+            return [q["no"] for q in r[skip:skip + n]]
+    else:
+        out.sort(key=tie)
+        pub.sort(key=lambda q: (q["wr"],) + tie(q))
+        r = out + pub
+    if n:
+        r = r[:n]
+    return [q["no"] for q in r]
+
+
+def run_filter(pg, label, vw, vh):
+    """문항 선택(▦ 번호판 복수 선택) + 선택과목 칸(공통) + 오답률 상/중/하 TOP□ — 원장님 #98017·#98035·#98109 (2026-12-18)."""
+    print("\n===== %s 문항 선택 · 오답률 상/중/하 =====" % label)
+    open_mock(pg)
+    pg.click("#mkBody .mk-row")
+    pg.wait_for_timeout(400)
+    d = load_data()
+    eid = pg.evaluate("window.KorMock.state().exam")
+    exam = [e for e in d if e["id"] == eid][0]
+    all_nos = [q["no"] for q in exam["questions"]]
+    null_nos = [q["no"] for q in exam["questions"] if q.get("wr") is None]
+
+    def st():
+        return pg.evaluate("window.KorMock.state().filter")
+
+    def sel_cells():
+        return pg.eval_on_selector_all("#mkBody .mk-cell.sel", "e=>e.map(x=>+x.dataset.no)")
+
+    def board_hidden():
+        return pg.eval_on_selector("#mkWebBox", "e=>e.hidden")
+
+    # ① 평소 화면 — 전체 풀기 · [▦ 문항 선택 아이콘] · 선택과목(공통) · 오답률 상/중/하 TOP□ · 선택한 문항 풀기 (N문항)
+    ok("[%s·선택] 평소 화면 = 전체 풀기 + 문항 선택 아이콘 + 오답률 상/중/하 TOP□ + 선택한 문항 풀기 (0문항)" % label,
+       pg.inner_text("#mkStartAll").strip() == "전체 풀기"
+       and pg.get_attribute("#mkSelToggle", "aria-label") == "문항 선택"
+       and len(pg.inner_text("#mkSelToggle").strip()) == 1
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (0문항)"
+       and pg.eval_on_selector("#mkStartSel", "e=>e.disabled")
+       and pg.eval_on_selector_all("#mkFilter [data-dir]", "e=>e.map(x=>x.innerText.trim())") == ["상", "중", "하"]
+       and pg.get_attribute("#mkTopN", "placeholder") == "□",
+       pg.inner_text("#mkSelToggle"))
+    ok("[%s·선택] 선택과목 칸 = 고1 공통 (선택과목 버튼 없음)" % label,
+       pg.inner_text("#mkElectCur").strip() == "공통" and st()["elective"] == "공통"
+       and pg.eval_on_selector_all("#mkElect [data-eid]", "e=>e.length") == 0
+       and pg.eval_on_selector("#mkElectRow .mk-flabel", "e=>e.textContent.trim()") == "선택과목")
+    # 2023 11월(‘…-_12.19 시행 국어’) 회차도 선택과목 칸은 공통이어야 한다
+    pg.click("#mkBack")
+    pg.wait_for_timeout(300)
+    pg.click('#mkBody .mk-row[data-exam="2023-11"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·선택] 2023 11월 회차도 선택과목 칸 = 공통" % label,
+       pg.evaluate("window.KorMock.state().exam") == "2023-11"
+       and pg.inner_text("#mkElectCur").strip() == "공통" and st()["elective"] == "공통"
+       and pg.eval_on_selector_all("#mkElect [data-eid]", "e=>e.length") == 0)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBody .mk-row")
+    pg.wait_for_timeout(400)
+    eid = pg.evaluate("window.KorMock.state().exam")
+    exam = [e for e in d if e["id"] == eid][0]
+    all_nos = [q["no"] for q in exam["questions"]]
+    null_nos = [q["no"] for q in exam["questions"] if q.get("wr") is None]
+    ok("[%s·선택] 유형·배점 필터 칩 없음" % label,
+       pg.eval_on_selector_all("#mkFilter .mk-fchip, #mkFilter [data-ftype], #mkFilter [data-fpt]", "e=>e.length") == 0)
+    ok("[%s·선택] 처음엔 번호판 접힘" % label, board_hidden() and pg.get_attribute("#mkSelToggle", "aria-expanded") == "false")
+    shot(pg, "10-filter-default-%s" % label)
+
+    # ② [▦] 클릭 → 번호판 펼침 (1~45)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(250)
+    ok("[%s·선택] [▦] → 번호판 펼침 · 1~45 45칸 · 전체 선택/해제" % label,
+       (not board_hidden()) and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.map(x=>+x.dataset.no)") == all_nos
+       and pg.inner_text("#mkSelAll").strip() == "전체 선택" and pg.inner_text("#mkSelNone").strip() == "해제"
+       and pg.get_attribute("#mkSelToggle", "aria-expanded") == "true")
+
+    # ③ 번호판에서 직접 복수 선택/해제
+    for n in (2, 5, 7):
+        pg.click('#mkBody .mk-cell[data-no="%d"]' % n)
+        pg.wait_for_timeout(120)
+    ok("[%s·선택] 번호판 직접 선택 2·5·7 → 3문항" % label,
+       sel_cells() == [2, 5, 7] and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (3문항)"
+       and st()["sel"] == [2, 5, 7] and st()["pool"] == [2, 5, 7], st())
+    shot(pg, "11-filter-manual-%s" % label)
+    pg.click('#mkBody .mk-cell[data-no="5"]')
+    pg.wait_for_timeout(120)
+    ok("[%s·선택] 5번 다시 누르면 해제 → 2·7" % label, sel_cells() == [2, 7] and st()["pool"] == [2, 7], sel_cells())
+    pg.click("#mkSelAll")
+    pg.wait_for_timeout(150)
+    ok("[%s·선택] 전체 선택 → 45문항 전부 체크" % label,
+       len(sel_cells()) == 45 and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (45문항)")
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(150)
+    ok("[%s·선택] 해제 → 0문항 · 선택한 문항 풀기 꺼짐" % label,
+       sel_cells() == [] and pg.eval_on_selector("#mkStartSel", "e=>e.disabled")
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (0문항)")
+
+    # ④ 선택한 문항 + 오답률 조합 — 2·5·7 중 상 2 (많이 틀린 순)
+    for n in (2, 5, 7):
+        pg.click('#mkBody .mk-cell[data-no="%d"]' % n)
+        pg.wait_for_timeout(100)
+    pg.click('#mkFilter [data-dir="up"]')
+    pg.fill("#mkTopN", "2")
+    pg.wait_for_timeout(250)
+    exp = rate_order(exam, {2, 5, 7}, "up", 2)
+    ok("[%s·선택] 고른 문항 + 상 2 → 그 안에서 많이 틀린 2문항 자동 체크" % label,
+       sel_cells() == sorted(exp) and st()["sel"] == exp and st()["pool"] == exp
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (2문항)", (exp, sel_cells(), st()))
+    shot(pg, "12-filter-sel-up2-%s" % label)
+
+    # ⑤ 접힌 번호판에서도 오답률 자동 체크 — 해제하고 번호판 닫은 뒤 상 10
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(120)
+    pg.fill("#mkTopN", "")
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="down"]')   # 상 → 꺼짐(→ 하)
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="up"]')     # 하 → 상
+    pg.wait_for_timeout(120)
+    pg.click("#mkSelToggle")                  # 번호판 닫기
+    pg.wait_for_timeout(150)
+    ok("[%s·선택] 번호판 닫힘" % label, board_hidden())
+    pg.fill("#mkTopN", "10")
+    pg.wait_for_timeout(250)
+    exp_up = rate_order(exam, set(all_nos), "up", 10)
+    ok("[%s·선택] 상 10 (번호판 닫힘) → 내부 선택 10문항 자동 체크" % label,
+       st()["sel"] == exp_up and st()["pool"] == exp_up and board_hidden()
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (10문항)"
+       and sel_cells() == sorted(exp_up), (st(), exp_up))
+    ok("[%s·선택] 상 10 = EBSi TOP15 안에서 많이 틀린 순 상위 10" % label,
+       all(n not in null_nos for n in exp_up) and exp_up == sorted(exp_up, key=lambda n: (-[q for q in exam["questions"] if q["no"] == n][0]["wr"])),
+       exp_up)
+    ok("[%s·선택] 안내 = 많이 틀린 순 10문항" % label, "많이 틀린 순 10문항" in pg.inner_text("#mkFHint"), pg.inner_text("#mkFHint"))
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(250)
+    ok("[%s·선택] 번호판을 열면 해당 10문항이 체크된 상태" % label, sel_cells() == sorted(exp_up), sel_cells())
+    shot(pg, "13-filter-up10-board-%s" % label)
+
+    # ⑥ 체크된 상태에서 손으로 빼기/추가
+    pg.click('#mkBody .mk-cell[data-no="%d"]' % exp_up[0])   # 가장 많이 틀린 문항 빼기
+    pg.wait_for_timeout(150)
+    add_no = [n for n in all_nos if n not in exp_up][0]
+    pg.click('#mkBody .mk-cell[data-no="%d"]' % add_no)      # 다른 문항 추가
+    pg.wait_for_timeout(150)
+    want_sel = set(exp_up) - {exp_up[0]} | {add_no}
+    exp_pool = [n for n in exp_up if n in want_sel] + [n for n in rate_order(exam, {add_no}, "up", 0) if n in want_sel and n not in exp_up]
+    ok("[%s·선택] 체크된 10문항에서 1개 빼고 1개 추가 → 10문항 · 오답률 순 유지" % label,
+       set(sel_cells()) == want_sel and set(st()["sel"]) == want_sel and st()["pool"] == exp_pool
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (10문항)", (sel_cells(), st()["pool"], exp_pool))
+    shot(pg, "14-filter-toggled-%s" % label)
+
+    # ⑦ 해제 → 하 20 (TOP15 밖 30문항이 앞)
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="down"]')
+    pg.fill("#mkTopN", "20")
+    pg.wait_for_timeout(250)
+    exp_down = rate_order(exam, set(all_nos), "down", 20)
+    ok("[%s·선택] 하 20 → 20문항 자동 체크 · TOP15 밖 문항이 앞" % label,
+       len(exp_down) == 20 and len(null_nos) == 30 and all(n in null_nos for n in exp_down[:20])
+       and st()["sel"] == exp_down and sel_cells() == sorted(exp_down)
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (20문항)", (st()["sel"], exp_down))
+    ok("[%s·선택] 안내 = 적게 틀린 순 20문항" % label, "적게 틀린 순 20문항" in pg.inner_text("#mkFHint"), pg.inner_text("#mkFHint"))
+    ok("[%s·선택] 가로 넘침 없음(번호판 펼침)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw,
+       pg.evaluate("document.documentElement.scrollWidth"))
+    shot(pg, "15-filter-down20-%s" % label)
+
+    # ⑧ 선택한 문항 풀기 → 오답률 순서(하: 적게 틀린 순)로 · 조건 1/20
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(400)
+    ok("[%s·선택] 선택한 문항 풀기 → 조건 1번째 문항(%d번)" % (label, exp_down[0]),
+       pg.evaluate("window.KorMock.state().no") == exp_down[0] and ("조건 1/20") in pg.inner_text("#mkSub"),
+       (pg.evaluate("window.KorMock.state().no"), pg.inner_text("#mkSub")))
+    pg.click("#mkBarNext")
+    pg.wait_for_timeout(300)
+    ok("[%s·선택] 다음 문제 → 조건 2번째 문항(%d번)" % (label, exp_down[1]),
+       pg.evaluate("window.KorMock.state().no") == exp_down[1], pg.evaluate("window.KorMock.state().no"))
+    shot(pg, "16-filter-down20-solve-%s" % label)
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    ok("[%s·선택] 문항 목록 돌아와도 체크 20문항 유지" % label,
+       sel_cells() == sorted(exp_down) and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (20문항)")
+
+    # ⑨ 전체 풀기 → 필터와 상관없이 1번부터(이어서) 전체 45문항
+    pg.click("#mkStartAll")
+    pg.wait_for_timeout(400)
+    ok("[%s·선택] 전체 풀기 → 조건 없이 첫 문항(1번)" % label,
+       pg.evaluate("window.KorMock.state().no") == 1 and "조건" not in pg.inner_text("#mkSub"), pg.inner_text("#mkSub"))
+    pg.click("#mkBarNext")
+    pg.wait_for_timeout(300)
+    ok("[%s·선택] 전체 풀기 다음 → 2번" % label, pg.evaluate("window.KorMock.state().no") == 2)
+
+    # ⑩ 오답률 [중] — 45문항 중 중 25 = 상위 10·하위 10 빼고 가운데 25 (skipTop = floor((45-25)/2) = 10)
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="mid"]')
+    pg.fill("#mkTopN", "25")
+    pg.wait_for_timeout(250)
+    exp_mid = rate_order(exam, set(all_nos), "mid", 25)
+    ok("[%s·중] 중 25 → 가운데 25문항 자동 체크 (상위 10·하위 10 제외)" % label,
+       len(exp_mid) == 25 and sel_cells() == sorted(exp_mid) and st()["sel"] == exp_mid and st()["pool"] == exp_mid
+       and st()["dir"] == "mid" and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (25문항)"
+       and pg.eval_on_selector_all("#mkFilter [data-dir].on", "e=>e.map(x=>x.innerText.trim())") == ["중"],
+       (st()["sel"], exp_mid))
+    ok("[%s·중] 가운데 25 = 오답률 내림차순 10번째~34번째(0-based 10..34)" % label,
+       exp_mid == rate_order(exam, set(all_nos), "up", 0)[10:35], exp_mid)
+    ok("[%s·중] 안내 = 가운데(상·하 제외) 25문항" % label,
+       "가운데(상·하 제외) 25문항" in pg.inner_text("#mkFHint"), pg.inner_text("#mkFHint"))
+    shot(pg, "18-filter-mid25-%s" % label)
+    # 번호판을 열면 중 25가 체크된 상태
+    ok("[%s·중] 번호판을 열면 중 25가 체크된 상태" % label,
+       (not board_hidden()) and sel_cells() == sorted(exp_mid), sel_cells())
+    shot(pg, "19-filter-mid25-board-%s" % label)
+    # 중 25로 풀기 → 오답률 내림차순 가운데 순서(가장 많이 틀린 쪽부터)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(400)
+    ok("[%s·중] 선택한 문항 풀기 → 가운데 첫 문항(%d번) · 조건 1/25" % (label, exp_mid[0]),
+       pg.evaluate("window.KorMock.state().no") == exp_mid[0] and "조건 1/25" in pg.inner_text("#mkSub"),
+       (pg.evaluate("window.KorMock.state().no"), pg.inner_text("#mkSub")))
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    # 고른 문항 4개 + 중 2 → 그 4개 안에서 가운데 2개 (skipTop = floor((4-2)/2) = 1)
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(120)
+    pg.fill("#mkTopN", "")
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="mid"]')   # 중 끄기
+    pg.wait_for_timeout(120)
+    for n in (2, 5, 7, 13):
+        pg.click('#mkBody .mk-cell[data-no="%d"]' % n)
+        pg.wait_for_timeout(100)
+    pg.click('#mkFilter [data-dir="mid"]')
+    pg.fill("#mkTopN", "2")
+    pg.wait_for_timeout(250)
+    exp_sel_mid = rate_order(exam, {2, 5, 7, 13}, "mid", 2)
+    sorted4 = rate_order(exam, {2, 5, 7, 13}, "up", 0)
+    ok("[%s·중] 고른 문항 4개 + 중 2 → 그 안에서 가운데 2개 자동 체크" % label,
+       len(sorted4) == 4 and exp_sel_mid == sorted4[1:3] and st()["sel"] == exp_sel_mid
+       and sel_cells() == sorted(exp_sel_mid) and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (2문항)",
+       (sorted4, exp_sel_mid, st()["sel"]))
+    shot(pg, "19b-filter-mid2-sel-%s" % label)
+    # 상/중/하 버튼은 하나만 켜진다 — 중 → 상 5 로 바꾸면 상 5 (45문항 기준)
+    pg.click("#mkSelNone")
+    pg.wait_for_timeout(120)
+    pg.click('#mkFilter [data-dir="up"]')
+    pg.fill("#mkTopN", "5")
+    pg.wait_for_timeout(250)
+    exp_up5 = rate_order(exam, set(all_nos), "up", 5)
+    ok("[%s·중→상] 중에서 상 5로 바꾸면 상 5 자동 체크 · 켜진 버튼 하나" % label,
+       st()["dir"] == "up" and st()["sel"] == exp_up5
+       and pg.eval_on_selector_all("#mkFilter [data-dir].on", "e=>e.map(x=>x.innerText.trim())") == ["상"],
+       (st(), exp_up5))
+
+
+def run_elective(pg, label, vw, vh):
+    """선택과목 칸 — 고3 회차(형제 회차: 화법과 작문 ↔ 언어와 매체)에서 바로 전환되는지 (합성 회차로 검증)."""
+    print("\n===== %s 선택과목 칸(고3 합성 회차) =====" % label)
+    open_mock(pg)
+    pg.evaluate("""()=>{
+      var base = window.KOR_MOCKS[0];
+      function mk(id, eid, name, title) {
+        var c = JSON.parse(JSON.stringify(base));
+        c.id = id; c.examId = eid; c.elective = name; c.title = title; c.examName = base.examName.replace('고1 ', '');
+        c.label = c.examName; return c;
+      }
+      window.KOR_MOCKS.push(
+        mk('2026-10-hwa', '2026-go3-10월_학평(경기)-국어-화법과 작문', '화법과 작문', '2026학년도 고3 10월 학평(경기) 화법과 작문'),
+        mk('2026-10-eon', '2026-go3-10월_학평(경기)-국어-언어와 매체', '언어와 매체', '2026학년도 고3 10월 학평(경기) 언어와 매체')
+      );
+      window.KorMock.open();
+    }""")
+    pg.wait_for_timeout(500)
+    rows = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>({id:x.dataset.exam, t:x.innerText.replace(/\\n/g,' | ')}))")
+    ok("[%s·선택과목] 목록에 고3 선택과목 회차 2개 표시(화법과 작문 · 언어와 매체)" % label,
+       len(rows) == 18 and any("화법과 작문" in r["t"] for r in rows if r["id"] == "2026-10-hwa")
+       and any("언어와 매체" in r["t"] for r in rows if r["id"] == "2026-10-eon"), rows[-3:])
+    pg.click('#mkBody .mk-row[data-exam="2026-10-hwa"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·선택과목] 고3 회차 선택과목 칸 = [화법과 작문] [언어와 매체] · 지금 화법과 작문" % label,
+       pg.eval_on_selector_all("#mkElect [data-eid]", "e=>e.map(x=>x.innerText.trim())") == ["화법과 작문", "언어와 매체"]
+       and pg.eval_on_selector_all("#mkElect [data-eid].on", "e=>e.map(x=>x.innerText.trim())") == ["화법과 작문"]
+       and pg.evaluate("window.KorMock.state().filter.elective") == "화법과 작문")
+    shot(pg, "20-elective-hwa-%s" % label)
+    # 문항 선택 후 선택과목을 바꾸면 새 회차로 깨끗하게 열린다
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(150)
+    pg.click('#mkBody .mk-cell[data-no="1"]')
+    pg.wait_for_timeout(120)
+    pg.click('#mkElect [data-eid="2026-10-eon"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·선택과목] [언어와 매체] 누르면 그 회차로 전환 · 선택 초기화 · 45칸" % label,
+       pg.evaluate("window.KorMock.state().exam") == "2026-10-eon"
+       and pg.evaluate("window.KorMock.state().filter.elective") == "언어와 매체"
+       and pg.evaluate("window.KorMock.state().filter.sel") == []
+       and pg.eval_on_selector_all("#mkElect [data-eid].on", "e=>e.map(x=>x.innerText.trim())") == ["언어와 매체"]
+       and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45
+       and "언어와 매체" in pg.inner_text("#mkTitle"))
+    shot(pg, "21-elective-eon-%s" % label)
+
+
 with sync_playwright() as p:
     data_tests()
     b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
@@ -200,6 +545,20 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
         run(pg, label, vw, vh)
         ctx.close()
+        ctx2 = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
+                             is_mobile=(vw <= 480))
+        pg2 = ctx2.new_page()
+        pg2.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg2.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+        run_filter(pg2, label, vw, vh)
+        ctx2.close()
+        ctx3 = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
+                             is_mobile=(vw <= 480))
+        pg3 = ctx3.new_page()
+        pg3.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg3.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+        run_elective(pg3, label, vw, vh)
+        ctx3.close()
     ok("콘솔·페이지 오류 없음", not errors, errors[:5])
     b.close()
 

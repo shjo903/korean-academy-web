@@ -2,10 +2,20 @@
    국어끝판왕 · 모의고사 (고1 16회차 · 2023~2026 학평)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
-   · 회차 목록 → 회차(문항 번호판) → 풀이(지문 · 발문 · 5지선다 · 채점 · 해설 ·
-     EBSi 해설강의 · 쌍둥이 1·2) 흐름.
+   · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
+     해설 · EBSi 해설강의 · 쌍둥이 1·2) 흐름.
    · 데이터: data/mock_kor_g1.js (window.KOR_MOCKS) — tools/build_mock_kor.py 생성.
    · 기록은 이 기기에만(localStorage 'kor.mock.v1'), 회차별 문항 결과만 담는다.
+   · 회차 화면(2026-12-18 원장님 #98017·#98035·#98109):
+     평소 = [전체 풀기] [▦ 문항 선택] · 선택과목(고1 공통 / 고3 화법과 작문·언어와 매체)
+            · 오답률 [상/중/하] TOP [□] · [선택한 문항 풀기 (N문항)]
+     ▦ 를 누르면 1~45 번호판이 펼쳐져 번호를 복수 선택/해제한다.
+     오답률 상/중/하 TOP N 을 고르면 번호판에서 그 조건에 맞는 번호들이 자동으로 체크된다
+     (번호판이 닫혀 있어도 내부 선택에 반영 · 번호판을 열면 체크된 상태 · 거기서 손으로
+     더 빼거나 추가). EBSi 오답률 TOP15 밖(wr 없음) 문항은 더 낮은 오답률로 본다.
+     · 상 N = 많이 틀린 순 N문항 · 하 N = 적게 틀린 순 N문항
+     · 중 N = 오답률 내림차순 정렬에서 양끝을 반반 제외한 가운데 N문항
+              (skipTop = floor((M - N) / 2) → sorted.slice(skipTop, skipTop + N))
    ========================================================================== */
 (function () {
   'use strict';
@@ -22,6 +32,16 @@
   var rec = {};             /* { examId: { no: {pick, ok, t1:{pick,ok}, t2:{pick,ok}} } } */
   var lectOpen = '';        /* 열려 있는 해설강의 키 ('v' | 'a') */
 
+  /* 문항 선택 + 오답률 상/중/하 TOP (2026-12-18 원장님 #98017·#98035·#98109) */
+  var sel = [];             /* 번호판에 체크된 문항 번호들 */
+  var rateDir = '';         /* '' | 'up'(상) | 'mid'(중) | 'down'(하) */
+  var rateN = 0;            /* TOP 숫자 (0 = 오답률 필터 없음) */
+  var rateSeed = null;      /* 오답률이 순위를 매길 때 기준으로 삼은 번호 묶음 */
+  var rateTouched = false;  /* 오답률 적용 뒤 번호판을 손으로 고쳤는지 */
+  var boardOpen = false;    /* 번호판 펼침 */
+  var pool = [];            /* 지금 풀이 중인(조건에 맞는) 문항 번호들 — 풀이 순서 */
+  var poolFiltered = false; /* true = 번호판 선택으로 거른 묶음 */
+
   function $(id) { return document.getElementById(id); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -37,6 +57,111 @@
     }).join('');
   }
   function examById(id) { for (var i = 0; i < mocks.length; i++) if (mocks[i].id === id) return mocks[i]; return null; }
+  function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} var b = $('mkBody'); if (b && b.scrollTop) b.scrollTop = 0; }
+
+  /* ---------------------- 선택과목 (고3 화법과 작문 / 언어와 매체) ----------------------
+     고1·고2 국어는 공통(선택과목 없음) → 칸에 ‘공통’만 보인다.
+     고3 국어는 선택과목별로 회차가 따로 들어오고(examId 끝이 ‘화법과 작문’ / ‘언어와 매체’),
+     같은 시험의 형제 회차를 선택과목 칸에서 바로 오갈 수 있다. */
+  var ELECTIVES = ['화법과 작문', '언어와 매체', '화법과 언어', '독서와 작문', '문학'];
+  function electiveName(e) {
+    if (!e) return '';
+    if (e.elective) return String(e.elective).replace(/\s+/g, ' ').trim();
+    var seg = String(e.examId || e.id || '').split('-');
+    var tail = (seg.length ? seg[seg.length - 1] : '').replace(/\s+/g, ' ').trim();
+    for (var i = 0; i < ELECTIVES.length; i++) if (tail.indexOf(ELECTIVES[i]) >= 0) return ELECTIVES[i];
+    return '';
+  }
+  function electiveKey(e) { return [e.year, e.monthNo, e.examName].join('|'); }
+  function electiveSiblings(e) {
+    if (!e || !electiveName(e)) return [];
+    var k = electiveKey(e), seen = {}, out = [];
+    mocks.forEach(function (x) {
+      var nm = electiveName(x);
+      if (!nm || electiveKey(x) !== k || seen[nm]) return;
+      seen[nm] = true; out.push(x);
+    });
+    return out;
+  }
+  function electiveHtml() {
+    var nm = electiveName(exam);
+    var sibs = electiveSiblings(exam);
+    var h = '<div class="mk-frow mk-erow" id="mkElectRow"><span class="mk-flabel">선택과목</span>' +
+      '<div class="mk-etog" id="mkElect" role="group" aria-label="선택과목">';
+    if (!nm) {
+      h += '<span class="mk-echip on" id="mkElectCur" aria-current="true">공통</span>';
+    } else if (sibs.length > 1) {
+      sibs.forEach(function (x) {
+        var on = x.id === exam.id;
+        h += '<button class="mk-echip mk-ebtn' + (on ? ' on' : '') + '" type="button" data-eid="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(electiveName(x)) + '</button>';
+      });
+    } else {
+      h += '<span class="mk-echip on" id="mkElectCur" aria-current="true">' + esc(nm) + '</span>';
+    }
+    return h + '</div></div>';
+  }
+
+  /* ---------------------- 문항 선택 · 오답률 순서 규칙 ---------------------- */
+  function normPt(v) { return Math.round(Number(v) * 10) / 10; }
+  function rateActive() { return !!rateDir && rateN > 0; }
+  function allNos() { return exam ? exam.questions.map(function (q) { return q.no; }) : []; }
+
+  /* 오답률 순서 — EBSi 오답률 TOP15 밖(wr 없음) 문항은 더 낮은 오답률로 본다.
+     상: 공개 문항(높은 순) → TOP15 밖(배점 낮은 순·번호 순)
+     하: TOP15 밖(배점 낮은 순·번호 순) → 공개 문항(낮은 순) */
+  function rankByRate(qs, dir) {
+    var pub = [], out = [];
+    qs.forEach(function (q) { (q.wr != null ? pub : out).push(q); });
+    function tie(a, b) { return (normPt(a.points) - normPt(b.points)) || (a.no - b.no); }
+    if (dir === 'up') {
+      pub.sort(function (a, b) { return (b.wr - a.wr) || tie(a, b); });
+      out.sort(tie);
+      return pub.concat(out);
+    }
+    out.sort(tie);
+    pub.sort(function (a, b) { return (a.wr - b.wr) || tie(a, b); });
+    return out.concat(pub);
+  }
+
+  /* 오답률 내림차순 정렬(상과 같은 순서)에서 양끝을 반반 제외한 가운데 N문항.
+     예: 45문항 중 중 25 → 상위 10개·하위 10개를 빼고 가운데 25개.
+     skipTop = floor((M - N) / 2) → sorted.slice(skipTop, skipTop + N) */
+  function pickRate(qs, dir, n) {
+    var sorted = rankByRate(qs, dir === 'mid' ? 'up' : dir);
+    if (dir === 'mid') {
+      var m = sorted.length;
+      var skip = Math.floor((m - n) / 2);
+      if (skip < 0) skip = 0;
+      return sorted.slice(skip, skip + n);
+    }
+    return sorted.slice(0, n);
+  }
+
+  /* 오답률 상/중/하 TOP N 적용 — 조건에 맞는 번호를 번호판에 자동 체크한다 */
+  function applyRate() {
+    if (!exam) return;
+    if (!rateActive()) { rateSeed = null; return; }
+    var baseNos;
+    if (rateTouched || !rateSeed) baseNos = sel.length ? sel.slice() : allNos();
+    else baseNos = rateSeed.slice();
+    var baseQs = exam.questions.filter(function (q) { return baseNos.indexOf(q.no) >= 0; });
+    sel = pickRate(baseQs, rateDir, rateN).map(function (q) { return q.no; });
+    rateSeed = baseNos;
+    rateTouched = false;
+  }
+
+  /* 고른 문항의 풀이 순서 — 오답률이 켜져 있으면 오답률 내림차순 순서
+     (상·중: 많이 틀린 순, 하: 적게 틀린 순), 아니면 번호 순. 고른 게 없으면 회차 전체. */
+  function poolNos() {
+    if (!exam) return [];
+    if (!sel.length) return allNos();
+    if (rateActive()) return rankByRate(exam.questions.slice(), rateDir === 'down' ? 'down' : 'up').filter(function (q) { return sel.indexOf(q.no) >= 0; }).map(function (q) { return q.no; });
+    return exam.questions.filter(function (q) { return sel.indexOf(q.no) >= 0; }).map(function (q) { return q.no; });
+  }
+  function dirWord(d) { return d === 'up' ? '많이 틀린 순' : (d === 'down' ? '적게 틀린 순' : '가운데(상·하 제외)'); }
+  function resetFilter() {
+    sel = []; rateDir = ''; rateN = 0; rateSeed = null; rateTouched = false; boardOpen = false; pool = []; poolFiltered = false;
+  }
 
   /* ------------------------------ 회차 목록 ------------------------------ */
   function renderList() {
@@ -47,7 +172,7 @@
     mocks.forEach(function (e) { if (years.indexOf(e.year) < 0) years.push(e.year); });
     years.sort(function (a, b) { return b - a; });
     var html = '<div class="mk-intro card"><b>📝 고1 국어 모의고사</b>' +
-      '<span>EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 풀면 맞은 개수와 다시 볼 문항을 기억합니다.</span></div>';
+      '<span>EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.</span></div>';
     years.forEach(function (y) {
       html += '<div class="mk-year"><span>' + y + '학년도</span><i></i><em>' + mocks.filter(function (e) { return e.year === y; }).length + '회차</em></div>';
       mocks.filter(function (e) { return e.year === y; }).forEach(function (e) {
@@ -55,9 +180,10 @@
         var done = 0, ok = 0;
         for (var k in r) { if (r[k] && r[k].ok !== undefined) { done++; if (r[k].ok) ok++; } }
         var areas = Object.keys(e.areas || {}).map(function (a) { return a + ' ' + e.areas[a]; }).join(' · ');
+        var enm = electiveName(e);
         html += '<button class="mrow mk-row" type="button" data-exam="' + esc(e.id) + '">' +
           '<span class="ic">' + esc(e.month) + '</span>' +
-          '<span class="mt"><b>' + esc(e.examName) + '</b>' +
+          '<span class="mt"><b>' + esc(e.examName) + (enm ? ' · ' + esc(enm) : '') + '</b>' +
           '<span class="md">' + e.count + '문항 · ' + esc(areas) + (done ? ' · 풀이 ' + done + '/' + e.count + ' (정답 ' + ok + ')' : '') + '</span></span>' +
           (done ? '<span class="mk-badge">' + Math.round(ok / e.count * 100) + '%</span>' : '<span class="mk-go">→</span>') +
           '</button>';
@@ -72,14 +198,132 @@
   }
   function totalQs() { var n = 0; mocks.forEach(function (e) { n += e.count; }); return n; }
   function setHead(title, sub) { $('mkTitle').textContent = title; $('mkSub').textContent = sub; }
-  function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} var b = $('mkBody'); if (b && b.scrollTop) b.scrollTop = 0; }
 
   /* ------------------------------ 회차 화면 ------------------------------ */
   function openExam(id) {
     exam = examById(id);
     if (!exam) return;
+    resetFilter();
     renderExam();
   }
+
+  function filterHtml() {
+    return '<div class="mk-filter" id="mkFilter">' +
+      '<div class="mk-frow">' +
+        '<span class="mk-flabel">오답률</span>' +
+        '<div class="mk-rtog" role="group" aria-label="오답률 상·중·하">' +
+          '<button class="mk-rbtn" type="button" data-dir="up" aria-pressed="false">상</button>' +
+          '<button class="mk-rbtn" type="button" data-dir="mid" aria-pressed="false">중</button>' +
+          '<button class="mk-rbtn" type="button" data-dir="down" aria-pressed="false">하</button>' +
+        '</div>' +
+        '<label class="mk-topwrap"><span>TOP</span><input class="mk-topn" id="mkTopN" type="text" inputmode="numeric" maxlength="2" placeholder="□" value="' + (rateN ? esc(String(rateN)) : '') + '" aria-label="오답률 상·하 문항 수"></label>' +
+        '<span class="mk-fhint" id="mkFHint"></span>' +
+      '</div>' +
+      '<button class="btn soft lg mk-startsel" id="mkStartSel" type="button"' + (sel.length ? '' : ' disabled') + '>' + esc(selLabel()) + '</button>' +
+    '</div>';
+  }
+
+  function selLabel() {
+    return '선택한 문항 풀기 (' + sel.length + '문항)';
+  }
+
+  function paintBoard() {
+    var box = $('mkWebBox'); if (!box) return;
+    box.hidden = !boardOpen;
+    var tg = $('mkSelToggle');
+    if (tg) {
+      tg.classList.toggle('on', boardOpen);
+      tg.setAttribute('aria-expanded', boardOpen ? 'true' : 'false');
+    }
+    var hint = $('mkWebHint');
+    if (hint) hint.textContent = sel.length ? (sel.length + '개 선택됨 · 초록 = 맞음 · 분홍 = 틀림 · 전체 ' + exam.count + '문항')
+      : ('번호를 눌러 여러 개 고를 수 있어요 · 전체 ' + exam.count + '문항');
+  }
+
+  function paintCells() {
+    Array.prototype.forEach.call($('mkBody').querySelectorAll('.mk-cell'), function (c) {
+      var n = Number(c.getAttribute('data-no'));
+      var chosen = sel.indexOf(n) >= 0;
+      c.classList.toggle('sel', chosen);
+      c.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+    });
+    paintBoard();
+  }
+
+  function paintFilter() {
+    var f = $('mkFilter'); if (!f) return;
+    Array.prototype.forEach.call(f.querySelectorAll('[data-dir]'), function (b) {
+      var on = rateActive() && rateDir === b.getAttribute('data-dir');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var hint = $('mkFHint');
+    if (hint) hint.textContent = rateActive() ? (dirWord(rateDir) + ' ' + rateN + '문항' + (sel.length ? ' ✓' : '')) : '비워 두면 오답률 전체';
+    var st = $('mkStartSel');
+    if (st) { st.textContent = selLabel(); st.disabled = !sel.length; }
+    paintCells();
+  }
+
+  function recalc() { pool = poolNos(); poolFiltered = sel.length > 0; paintFilter(); }
+
+  function bindExamFilter() {
+    var f = $('mkFilter'); if (!f) return;
+    Array.prototype.forEach.call(f.querySelectorAll('[data-dir]'), function (b) {
+      b.addEventListener('click', function () {
+        var d = b.getAttribute('data-dir');
+        rateDir = (rateDir === d) ? '' : d;
+        if (!rateActive()) { rateSeed = null; }
+        else applyRate();
+        recalc();
+      });
+    });
+    var inp = $('mkTopN');
+    if (inp) inp.addEventListener('input', function () {
+      var v = String(inp.value || '').replace(/[^0-9]/g, '').slice(0, 2);
+      if (inp.value !== v) inp.value = v;
+      rateN = v ? (parseInt(v, 10) || 0) : 0;
+      if (rateActive()) applyRate(); else rateSeed = null;
+      recalc();
+    });
+    var ss = $('mkStartSel');
+    if (ss) ss.addEventListener('click', function () { startPool(true); });
+    var tg = $('mkSelToggle');
+    if (tg) tg.addEventListener('click', function () { boardOpen = !boardOpen; paintBoard(); });
+    var sa = $('mkSelAll');
+    if (sa) sa.addEventListener('click', function () { sel = allNos(); rateTouched = true; recalc(); });
+    var sn = $('mkSelNone');
+    if (sn) sn.addEventListener('click', function () { sel = []; rateTouched = true; recalc(); });
+    Array.prototype.forEach.call($('mkBody').querySelectorAll('.mk-cell'), function (b) {
+      b.addEventListener('click', function () {
+        var n = Number(b.getAttribute('data-no'));
+        var i = sel.indexOf(n);
+        if (i >= 0) sel.splice(i, 1); else sel.push(n);
+        rateTouched = true;
+        recalc();
+      });
+    });
+    /* 선택과목 칸 — 형제 회차(화법과 작문 ↔ 언어와 매체)가 있으면 눌러서 바로 오간다 */
+    Array.prototype.forEach.call($('mkBody').querySelectorAll('#mkElect [data-eid]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-eid');
+        if (id && id !== exam.id) openExam(id);
+      });
+    });
+  }
+
+  function startPool(useSel) {
+    if (!exam) return;
+    if (useSel) {
+      if (!sel.length) return;
+      pool = poolNos(); poolFiltered = true;
+    } else {
+      pool = allNos(); poolFiltered = false;
+    }
+    var r = recOf(exam), pick = pool[0];
+    for (var i = 0; i < pool.length; i++) { var x = r[pool[i]]; if (!x || x.ok === undefined) { pick = pool[i]; break; } }
+    goSolve(pick);
+  }
+
   function renderExam() {
     view = 'exam'; twinMode = 0;
     setHead(exam.title, exam.count + '문항 · ' + (exam.sourceLabel || '학평') + ' · ' + (exam.areas ? Object.keys(exam.areas).map(function (a) { return a + ' ' + exam.areas[a]; }).join(' · ') : ''));
@@ -89,48 +333,60 @@
     for (var k in r) { if (r[k] && r[k].ok !== undefined) { done++; if (r[k].ok) ok++; } }
     $('mkScore').hidden = false;
     $('mkScore').textContent = done ? '✅ ' + ok + ' / ' + done : '아직 안 풀었어요';
-
+    pool = poolNos(); poolFiltered = sel.length > 0;
     var cells = '';
     exam.questions.forEach(function (q) {
       var x = r[q.no];
       var cls = (x && x.ok === true) ? 'ok' : (x && x.ok === false ? 'no' : '');
-      cells += '<button class="mk-cell ' + cls + '" type="button" data-no="' + q.no + '">' + q.no + '</button>';
+      if (sel.indexOf(q.no) >= 0) cls += ' sel';
+      cells += '<button class="mk-cell ' + cls + '" type="button" data-no="' + q.no + '" aria-pressed="' + (sel.indexOf(q.no) >= 0) + '">' + q.no + '</button>';
     });
     var html = '<div class="card pad mk-examcard">' +
       '<div class="mk-examhead"><b>' + esc(exam.title) + '</b>' +
       '<span>' + exam.count + '문항 · ' + esc(exam.sourceLabel || '') + ' · EBSi 해설강의 ' + exam.count + '/' + exam.count + '</span></div>' +
       '<div class="mk-areachips">' + Object.keys(exam.areas || {}).map(function (a) { return '<span class="mk-chip">' + esc(a) + ' ' + exam.areas[a] + '</span>'; }).join('') + '</div>' +
-      '<div class="mk-exambtns"><button class="btn primary lg" id="mkStart" type="button">' + (done ? '이어서 풀기 (' + firstUnsolved() + '번)' : '응시하기 · 1번부터') + '</button>' +
-      (done ? '<button class="btn ghost" id="mkRestart" type="button">처음부터 다시</button>' : '') + '</div>' +
+      '<div class="mk-exambtns">' +
+        '<button class="btn primary lg" id="mkStartAll" type="button">전체 풀기</button>' +
+        '<button class="btn ghost lg mk-selbtn' + (boardOpen ? ' on' : '') + '" id="mkSelToggle" type="button" title="문항 선택" aria-label="문항 선택" aria-expanded="' + (boardOpen ? 'true' : 'false') + '"><span class="mk-selico" aria-hidden="true">▦</span></button>' +
       '</div>' +
-      '<div class="mk-webbox"><div class="mk-webh"><b>문항 번호</b><span>초록 = 맞음 · 분홍 = 틀림 · 누르면 그 문항으로</span></div><div class="mk-grid">' + cells + '</div></div>';
+      electiveHtml() +
+      filterHtml() +
+      (done ? '<div class="mk-restartrow"><button class="btn ghost sm" id="mkRestart" type="button">처음부터 다시</button></div>' : '') +
+      '</div>' +
+      '<div class="mk-webbox" id="mkWebBox"' + (boardOpen ? '' : ' hidden') + '>' +
+        '<div class="mk-webh"><b>문항 선택</b><span id="mkWebHint"></span>' +
+          '<div class="mk-webacts"><button class="btn ghost sm" id="mkSelAll" type="button">전체 선택</button><button class="btn ghost sm" id="mkSelNone" type="button">해제</button></div>' +
+        '</div>' +
+        '<div class="mk-grid">' + cells + '</div>' +
+      '</div>';
     $('mkBody').innerHTML = html;
     $('mkBar').hidden = true;
-    $('mkStart').addEventListener('click', function () { goSolve(r[firstUnsolved()] ? firstUnsolved() : 1); });
+    bindExamFilter();
+    paintFilter();
+    $('mkStartAll').addEventListener('click', function () { startPool(false); });
     var rs = $('mkRestart');
     if (rs) rs.addEventListener('click', function () {
       if (!window.confirm(exam.examName + ' 기록을 지우고 처음부터 풀까요?')) return;
       rec[exam.id] = {}; saveAll(); renderExam();
     });
-    Array.prototype.forEach.call($('mkBody').querySelectorAll('[data-no]'), function (b) {
-      b.addEventListener('click', function () { goSolve(Number(b.getAttribute('data-no'))); });
-    });
     scrollTop();
-  }
-  function firstUnsolved() {
-    var r = recOf(exam);
-    for (var i = 0; i < exam.questions.length; i++) {
-      var x = r[exam.questions[i].no];
-      if (!x || x.ok === undefined) return exam.questions[i].no;
-    }
-    return 1;
   }
 
   /* ------------------------------ 풀이 화면 ------------------------------ */
   function goSolve(n) {
-    no = Math.max(1, Math.min(exam.count, Number(n) || 1));
+    n = Number(n);
+    if (!exam) return;
+    var okNo = false;
+    for (var i = 0; i < exam.questions.length; i++) if (exam.questions[i].no === n) { okNo = true; break; }
+    no = okNo ? n : (exam.questions[0] ? exam.questions[0].no : 1);
     twinMode = 0; twinPick = -1; lectOpen = '';
     renderSolve();
+  }
+  function stepPool(d) {
+    if (!exam) return;
+    var p = pool.length ? pool : allNos();
+    var i = p.indexOf(no) + d;
+    if (i >= 0 && i < p.length) goSolve(p[i]);
   }
   function curQ() {
     for (var i = 0; i < exam.questions.length; i++) if (exam.questions[i].no === no) return exam.questions[i];
@@ -145,13 +401,15 @@
   }
   function renderSolve() {
     view = 'solve';
+    var pi = pool.indexOf(no);
+    if (pi < 0) { pool = allNos(); poolFiltered = false; pi = pool.indexOf(no); }
     var q = curQ();
     var r = recOf(exam);
     var x = r[q.no];
-    setHead(exam.title, '국어 · ' + q.area + ' · ' + no + ' / ' + exam.count);
+    setHead(exam.title, '국어 · ' + q.area + ' · ' + no + ' / ' + exam.count + (poolFiltered ? ' · 조건 ' + (pi + 1) + '/' + pool.length : ''));
     $('mkPrev').hidden = false; $('mkNext').hidden = false;
-    $('mkPrev').disabled = (no <= 1);
-    $('mkNext').disabled = (no >= exam.count);
+    $('mkPrev').disabled = (pi <= 0);
+    $('mkNext').disabled = (pi >= pool.length - 1);
     var okN = 0, doneN = 0;
     for (var k in r) { if (r[k] && r[k].ok !== undefined) { doneN++; if (r[k].ok) okN++; } }
     $('mkScore').hidden = false;
@@ -177,12 +435,12 @@
     /* 하단 버튼줄 */
     $('mkBar').hidden = false;
     var bar = '<button class="btn ghost" id="mkBarList" type="button">문항 목록</button>' +
-      '<button class="btn ghost" id="mkBarPrev" type="button"' + (no <= 1 ? ' disabled' : '') + '>← 이전</button>' +
-      '<button class="btn primary" id="mkBarNext" type="button"' + (no >= exam.count ? ' disabled' : '') + '>' + (no >= exam.count ? '마지막 문항' : '다음 문제 →') + '</button>';
+      '<button class="btn ghost" id="mkBarPrev" type="button"' + (pi <= 0 ? ' disabled' : '') + '>← 이전</button>' +
+      '<button class="btn primary" id="mkBarNext" type="button"' + (pi >= pool.length - 1 ? ' disabled' : '') + '>' + (pi >= pool.length - 1 ? '마지막 문항' : '다음 문제 →') + '</button>';
     $('mkBarInner').innerHTML = bar;
     $('mkBarList').addEventListener('click', renderExam);
-    $('mkBarPrev').addEventListener('click', function () { if (no > 1) goSolve(no - 1); });
-    $('mkBarNext').addEventListener('click', function () { if (no < exam.count) goSolve(no + 1); });
+    $('mkBarPrev').addEventListener('click', function () { stepPool(-1); });
+    $('mkBarNext').addEventListener('click', function () { stepPool(1); });
     scrollTop();
   }
 
@@ -258,7 +516,7 @@
         '<div class="mk-lecbtns">' +
         (twinMode === 1 && q.t2 ? '<button class="btn primary" id="mkTwinNext" type="button">쌍둥이 2 →</button>' : '') +
         '<button class="btn ghost" id="mkTwinBack2" type="button">원문제로 돌아가기</button>' +
-        '<button class="btn ghost" id="mkTwinGoNext" type="button"' + (no >= exam.count ? ' disabled' : '') + '>다음 문제 →</button>' +
+        '<button class="btn ghost" id="mkTwinGoNext" type="button"' + (pool.indexOf(no) >= pool.length - 1 ? ' disabled' : '') + '>다음 문제 →</button>' +
         '</div></section>';
     }
     return h;
@@ -332,7 +590,7 @@
     var tn = $('mkTwinNext');
     if (tn) tn.addEventListener('click', function () { twinMode = 2; renderSolve(); });
     var gn = $('mkTwinGoNext');
-    if (gn) gn.addEventListener('click', function () { if (no < exam.count) goSolve(no + 1); });
+    if (gn) gn.addEventListener('click', function () { stepPool(1); });
   }
   function paintLec(q) {
     var box = $('mkLecBox'); if (!box) return;
@@ -386,14 +644,16 @@
       close();
     });
     var p = $('mkPrev'), n = $('mkNext');
-    if (p) p.addEventListener('click', function () { if (view === 'solve' && no > 1) goSolve(no - 1); });
-    if (n) n.addEventListener('click', function () { if (view === 'solve' && no < exam.count) goSolve(no + 1); });
+    if (p) p.addEventListener('click', function () { if (view === 'solve') stepPool(-1); });
+    if (n) n.addEventListener('click', function () { if (view === 'solve') stepPool(1); });
   }
 
   window.KorMock = {
     open: open, close: close,
     isOpen: function () { return $('mockView') && !$('mockView').hidden; },
-    state: function () { return { view: view, exam: exam ? exam.id : null, no: no, twin: twinMode, rec: rec }; },
+    state: function () { return { view: view, exam: exam ? exam.id : null, no: no, twin: twinMode, rec: rec,
+      filter: { sel: sel.slice(), dir: rateDir, n: rateN, boardOpen: boardOpen, pool: pool.slice(), poolFiltered: poolFiltered,
+        elective: exam ? (electiveName(exam) || '공통') : '' } }; },
     examCount: function () { return (window.KOR_MOCKS || []).length; }
   };
 
