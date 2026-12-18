@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""국어끝판왕 — 모의고사(고1 16회차 · 2023~2026 학평) 데이터·화면 검증 (2026-12-18)
+"""국어끝판왕 — 모의고사(고1·고2 32회차 · 2023~2026 학평) 데이터·화면 검증 (2026-12-18 · 고2 2026-12-19)
 
   python3 tests/test_mock.py
 
@@ -26,7 +26,7 @@ from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 WS = os.path.normpath(os.path.join(APP, "..", ".."))
-SHOTS = os.path.join(WS, "downloads", "kor-mock-v2-local")
+SHOTS = os.path.join(WS, "downloads", "kor-mock-g2-local")
 PORT = 8831
 CHROME = os.environ.get("CHROME_BIN", "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome")
 os.makedirs(SHOTS, exist_ok=True)
@@ -43,6 +43,13 @@ def ok(name, cond, extra=""):
 def load_data():
     s = open(os.path.join(APP, "data", "mock_kor_g1.js"), encoding="utf-8").read()
     a = s.find("window.KOR_MOCKS = ") + len("window.KOR_MOCKS = ")
+    b = s.rfind(";")
+    return json.loads(s[a:b])
+
+
+def load_data_g2():
+    s = open(os.path.join(APP, "data", "mock_kor_g2.js"), encoding="utf-8").read()
+    a = s.find("window.KOR_MOCKS_G2 = ") + len("window.KOR_MOCKS_G2 = ")
     b = s.rfind(";")
     return json.loads(s[a:b])
 
@@ -90,6 +97,70 @@ def data_tests():
        [x.get("examId") for x in d[:2]])
 
 
+def data_tests_g2():
+    print("\n===== ①-b 고2 데이터 =====\n")
+    d = load_data_g2()
+    ok("G2-1 회차 16개 · id 는 g2- · grade 2", len(d) == 16 and all(x["id"].startswith("g2-") and x.get("grade") == 2 for x in d), [x["id"] for x in d[:2]])
+    ok("G2-2 회차마다 45문항 · 합 720", sum(e["count"] for e in d) == 720 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    years = sorted(set(e["year"] for e in d))
+    ok("G2-3 2023~2026 4개년 각 4회차", years == [2023, 2024, 2025, 2026] and all(sum(1 for e in d if e["year"] == y) == 4 for y in years), years)
+    bad = []
+    for e in d:
+        if not e.get("passages"):
+            bad.append((e["id"], "no passages"))
+        for q in e["questions"]:
+            if len(q.get("choices") or []) != 5 or not isinstance(q.get("answer"), int) or not 1 <= q["answer"] <= 5:
+                bad.append((e["id"], q["no"], "choice/answer"))
+            if not (q.get("sol") or "").strip() or not (q.get("intent") or "").strip():
+                bad.append((e["id"], q["no"], "sol/intent"))
+            for t in ("t1", "t2"):
+                tw = q.get(t) or {}
+                if len(tw.get("choices") or []) != 5 or not isinstance(tw.get("answer"), int) or not (tw.get("sol") or "").strip():
+                    bad.append((e["id"], q["no"], t))
+            L = q.get("lec") or {}
+            if not L.get("mp4") or L.get("sec") is None:
+                bad.append((e["id"], q["no"], "lec"))
+    ok("G2-4 720문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부", not bad, bad[:5])
+    orphan = [q["no"] for e in d for q in e["questions"] if not q.get("pids")]
+    ok("G2-5 지문 연결 문항 40개 이상 · 지문 없는 문항은 문법 단독만",
+       all(e["count"] - sum(1 for q in e["questions"] if not q.get("pids")) >= 41 for e in d) and len(orphan) <= 60, len(orphan))
+    pbad = [e["id"] for e in d for q in e["questions"] if q.get("pids") and any(pid not in [p["id"] for p in e["passages"]] for pid in q["pids"])]
+    ok("G2-5b 연결된 지문 id 가 모두 passages 안에 있다", not pbad, pbad[:3])
+    wrn = [sum(1 for q in x["questions"] if q.get("wr") is not None) for x in d]
+    ok("G2-6 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 16, wrn)
+    ok("G2-7 고2 16회차는 공통(선택과목 없음)", all("go2" in str(x.get("examId", "")) and str(x.get("examId", "")).rstrip().endswith("국어") for x in d)
+       and not any(w in str(x.get("examId", "")) for x in d for w in ("화법과 작문", "언어와 매체")), [x.get("examId") for x in d[:2]])
+    # 그림 문항 — 원문 문제지 PDF 에서 잘라 붙인 WebP
+    qimg = [(e["id"], q["no"], q["qimg"]) for e in d for q in e["questions"] if q.get("qimg")]
+    missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 3000)]
+    per_exam = [sum(1 for q in e["questions"] if q.get("qimg")) for e in d]
+    ok("G2-8 그림 문항 37개 · 16회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 37 and all(n >= 1 for n in per_exam) and not missing,
+       (len(qimg), per_exam, missing[:3]))
+    ok("G2-8b 그림 파일은 assets/mock/kor/g2_*.webp", all(p.startswith("assets/mock/kor/g2_") and p.endswith(".webp") for _, _, p in qimg), qimg[:2])
+    # 손본 곳 ① 2024 06월 12번 — 흐름도 상자 글자가 선택지①에 섞였던 것 → 실제 선택지 5쌍 + 흐름도 그림
+    e = [x for x in d if x["id"] == "g2-2024-06"][0]
+    q12 = [q for q in e["questions"] if q["no"] == 12][0]
+    ok("G2-9 2024 06월 12번 선택지 5쌍(ⓐ·ⓑ 짝) + 학습 활동 그림",
+       len(q12["choices"]) == 5 and all("\n" in c for c in q12["choices"])
+       and q12["choices"][0] == "눈높이, 치솟다\n풋사랑, 슬기롭다" and q12["choices"][4] == "치솟다, 풋사랑\n없이, 좁히다"
+       and q12["answer"] == 5 and q12["qimg"].endswith("g2_2024-06_12.webp") and "학습 활동" not in "".join(q12["choices"]),
+       (q12["choices"], q12["answer"], q12.get("qimg")))
+    # 손본 곳 ② 2023 06월 35번 — 그래프 글자가 뒤섞였던 발문 → 원문 설명 글로 정리 + 그래프 그림
+    e = [x for x in d if x["id"] == "g2-2023-06"][0]
+    q35 = [q for q in e["questions"] if q["no"] == 35][0]
+    ok("G2-10 2023 06월 35번 발문 정리(그림 축 글자 섞임 없음) + 그래프 그림",
+       "한계수입곡선과 한계비용곡선은 수량 한 단위의 변화에 따른" in q35["q"].replace("\n", " ")
+       and "P2" not in q35["q"] and "생산량(Q)" not in q35["q"] and q35["qimg"].endswith("g2_2023-06_35.webp")
+       and len(q35["choices"]) == 5, q35["q"][:120])
+    e = [x for x in d if x["id"] == "g2-2024-03"][0]
+    q2 = [q for q in e["questions"] if q["no"] == 2][0]
+    ok("G2-11 2024 03월 2번 발문에 [그림 1~3] 글자만 남지 않음 + 그림 상자",
+       "[그림 1]" not in q2["q"] and q2["qimg"].endswith("g2_2024-03_02.webp") and q2["choices"][0].startswith("[그림 1]"), q2["q"])
+    e = [x for x in d if x["id"] == "g2-2025-03"][0]
+    q29 = [q for q in e["questions"] if q["no"] == 29][0]
+    ok("G2-12 2025 03월 29번 열펌프 그림", q29["qimg"].endswith("g2_2025-03_29.webp") and "열펌프" in q29["q"])
+
+
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -123,7 +194,7 @@ def run(pg, label, vw, vh):
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
     ok("[%s] 홈 메뉴 차례 교과서 → 개념·유형 → 모의고사" % label,
        len(rows) >= 3 and rows[0].startswith("📖") and "모의고사" in rows[2] and rows[1].startswith("🧠"), rows[:4])
-    ok("[%s] 모의고사 줄 설명 (고1 16회차)" % label, "16회차" in rows[2], rows[2])
+    ok("[%s] 모의고사 줄 설명 (고1·고2 32회차)" % label, "32회차" in rows[2] and "고1·고2" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)
@@ -534,9 +605,121 @@ def run_elective(pg, label, vw, vh):
     shot(pg, "21-elective-eon-%s" % label)
 
 
+def run_g2(pg, label, vw, vh):
+    """학년 선택 [고1][고2] + 고2 16회차(720문항) · 그림 문항(2026-12-19)."""
+    print("\n===== %s 고2 학년 선택 · 16회차 =====\n" % label)
+    open_mock(pg)
+    ok("[%s·고2] 목록 위 학년 칸 = [고1] [고2] · 처음엔 고1" % label,
+       pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2"]
+       and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고1"]
+       and pg.evaluate("window.KorMock.state().grade") == 1
+       and pg.inner_text("#mkGradeRow .mk-flabel").strip() == "학년")
+    ids1 = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>x.dataset.exam)")
+    ok("[%s·고2] 고1 목록 16개(id g2- 없음) · 720문항" % label,
+       len(ids1) == 16 and not any(i.startswith("g2-") for i in ids1) and "720문항" in pg.inner_text("#mkSub"), ids1[:2])
+
+    # [고2] 누르기 → data/mock_kor_g2.js 지연 로딩 → 고2 16회차
+    pg.click('#mkGrade [data-grade="2"]')
+    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 2 && document.querySelectorAll('#mkBody .mk-row').length === 16", timeout=20000)
+    pg.wait_for_timeout(300)
+    rows = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>({id:x.dataset.exam,t:x.innerText.replace(/\\n/g,' | ')}))")
+    ok("[%s·고2] [고2] → 고2 16회차 목록 · 첫 회차 g2-2026-10 · 720문항" % label,
+       len(rows) == 16 and rows[0]["id"] == "g2-2026-10" and all(r["id"].startswith("g2-") for r in rows)
+       and "고2" in pg.inner_text("#mkSub") and "16회차" in pg.inner_text("#mkSub") and "720문항" in pg.inner_text("#mkSub")
+       and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고2"]
+       and "고2 국어 모의고사" in pg.inner_text("#mkBody .mk-intro"), (rows[:2], pg.inner_text("#mkSub")))
+    ok("[%s·고2] 가로 넘침 없음(고2 목록)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+    shot(pg, "30-g2-list-%s" % label)
+
+    # 고1 ↔ 고2 오가기
+    pg.click('#mkGrade [data-grade="1"]')
+    pg.wait_for_timeout(350)
+    ids_back = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>x.dataset.exam)")
+    ok("[%s·고2] [고1] 로 돌아오면 고1 16회차 그대로" % label,
+       pg.evaluate("window.KorMock.state().grade") == 1 and ids_back == ids1 and "고1" in pg.inner_text("#mkSub"), ids_back[:2])
+    pg.click('#mkGrade [data-grade="2"]')
+    pg.wait_for_timeout(350)
+    ok("[%s·고2] [고2] 다시 누르면 재로딩 없이 고2 목록" % label,
+       pg.evaluate("window.KorMock.state().grade") == 2 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 16)
+
+    # 2024 06월 회차 → 그림 문항 12번(학습 활동 흐름도 · 선택지 5쌍)
+    pg.click('#mkBody .mk-row[data-exam="g2-2024-06"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·고2] g2-2024-06 회차 화면 · 45칸 · 선택과목 공통 · 제목에 고2" % label,
+       pg.evaluate("window.KorMock.state().view") == "exam" and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45
+       and pg.inner_text("#mkElectCur").strip() == "공통" and "고2" in pg.inner_text("#mkTitle")
+       and pg.evaluate("window.KorMock.state().filter.elective") == "공통"
+       and pg.eval_on_selector_all("#mkFilter [data-dir]", "e=>e.map(x=>x.innerText.trim())") == ["상", "중", "하"],
+       pg.inner_text("#mkTitle"))
+    shot(pg, "31-g2-exam-%s" % label)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="12"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    ok("[%s·고2] 12번 그림 문항 풀이 화면 (.qfig img = g2_2024-06_12.webp)" % label,
+       pg.evaluate("window.KorMock.state().no") == 12 and pg.query_selector("#mkQcard .qfig img") is not None
+       and "g2_2024-06_12.webp" in pg.get_attribute("#mkQcard .qfig img", "src")
+       and pg.eval_on_selector("#mkQcard .qfig img", "e=>e.complete && e.naturalWidth > 0"), pg.get_attribute("#mkQcard .qfig img", "src"))
+    chtx = pg.eval_on_selector_all("#mkBody .mk-choice .mk-ctext", "e=>e.map(x=>x.innerText.replace(/\\n+/g,' / ').trim())")
+    ok("[%s·고2] 12번 선택지 5쌍(학습 활동 글자 섞임 없음)" % label,
+       len(chtx) == 5 and chtx[0] == "눈높이, 치솟다 / 풋사랑, 슬기롭다" and chtx[4] == "치솟다, 풋사랑 / 없이, 좁히다"
+       and not any("학습 활동" in c for c in chtx), chtx)
+    ok("[%s·고2] 가로 넘침 없음(고2 그림 문항)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+    shot(pg, "32-g2-q12-%s" % label)
+    pg.click('#mkBody [data-pick="0"]')   # 정답은 ⑤ → 일부러 오답
+    pg.wait_for_timeout(500)
+    ok("[%s·고2] 채점 · 해설 · 쌍둥이 · 기록(kor.mock.v1 안 g2-2024-06)" % label,
+       pg.query_selector("#mkExpl") is not None and pg.query_selector("#mkTwin1") is not None
+       and pg.eval_on_selector_all("#mkBody .mk-choice.ok", "e=>e.length") == 1
+       and bool(pg.evaluate("(JSON.parse(localStorage.getItem('kor.mock.v1')||'{}'))['g2-2024-06']")))
+    shot(pg, "33-g2-q12-graded-%s" % label)
+    # 목록으로 → 고2 목록에 기록 표시
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    rowtxt = pg.inner_text('#mkBody .mk-row[data-exam="g2-2024-06"]')
+    ok("[%s·고2] 고2 목록에 풀이 기록(풀이 1/45) 표시" % label, "풀이 1/45" in rowtxt, rowtxt.replace("\n", " | "))
+
+    # 2023 06월 35번 — 그래프 그림 + 정리된 발문
+    pg.click('#mkBody .mk-row[data-exam="g2-2023-06"]')
+    pg.wait_for_timeout(400)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="35"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    qtxt = pg.inner_text("#mkQcard .mk-qt")
+    ok("[%s·고2] 2023 06월 35번 그래프 그림 + 발문 정리(축 글자 섞임 없음)" % label,
+       pg.evaluate("window.KorMock.state().no") == 35
+       and "g2_2023-06_35.webp" in (pg.get_attribute("#mkQcard .qfig img", "src") or "")
+       and "한계수입곡선과 한계비용곡선은" in qtxt.replace("\n", " ") and "생산량(Q)" not in qtxt
+       and len(pg.query_selector_all("#mkBody .mk-choice")) == 5, qtxt[:100])
+    shot(pg, "34-g2-q35-%s" % label)
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    # 고1로 돌아가면 고1 기록은 그대로 (방금 푼 고1 기록 없음 · id 충돌 없음)
+    pg.click('#mkGrade [data-grade="1"]')
+    pg.wait_for_timeout(350)
+    rec = pg.evaluate("JSON.parse(localStorage.getItem('kor.mock.v1')||'{}')")
+    g1rec = rec.get("2024-06") or {}
+    g2recs = {k: v for k, v in rec.items() if k.startswith("g2-")}
+    ok("[%s·고2] 고1 목록 복귀 · 기록 키 충돌 없음(g2- 와 고1 id 분리)" % label,
+       pg.evaluate("window.KorMock.state().grade") == 1 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 16
+       and bool((rec.get("g2-2024-06") or {}).get("12")) and not g1rec.get("12")
+       and len(g2recs) == 16 and sum(1 for v in g2recs.values() if v) == 1, (list(rec.keys())[:6], g1rec))
+    shot(pg, "35-g2-back-g1-%s" % label)
+
+
 with sync_playwright() as p:
     data_tests()
-    b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+    data_tests_g2()
+    b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox", "--disable-dev-shm-usage"])
     for label, vw, vh in [("tablet", 1024, 768), ("phone", 390, 844)]:
         ctx = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
                             is_mobile=(vw <= 480))
@@ -559,6 +742,13 @@ with sync_playwright() as p:
         pg3.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
         run_elective(pg3, label, vw, vh)
         ctx3.close()
+        ctx4 = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
+                             is_mobile=(vw <= 480))
+        pg4 = ctx4.new_page()
+        pg4.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg4.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+        run_g2(pg4, label, vw, vh)
+        ctx4.close()
     ok("콘솔·페이지 오류 없음", not errors, errors[:5])
     b.close()
 

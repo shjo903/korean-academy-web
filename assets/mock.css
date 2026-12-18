@@ -7,6 +7,8 @@
 #mockView .mk-top .brand .mark { background: var(--p5-bg, #FFF9DB); }
 
 .mk-intro { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; margin: 6px 0 10px; border-radius: 20px; }
+.mk-grow { margin: 4px 4px 8px; }
+.mk-grow .mk-gbtn { min-width: 64px; justify-content: center; }
 .mk-intro b { font-size: 18px; color: var(--sev-ink); }
 .mk-intro span { font-size: 14.5px; color: var(--sev-sub); line-height: 1.5; }
 
