@@ -288,6 +288,7 @@
     show('reportView', v === 'report');
     show('gameView', v === 'game');
     show('encyView', v === 'ency');
+    show('mockView', v === 'mock');   /* 2026-12-18 모의고사 (js/mock.js) */
     if (v === 'login') setAccent(SUBJECTS[0] || null);   /* 하원 뒤 로그인 화면은 과목 색을 걷어 내고 기본값으로 */
     /* 홈으로 돌아올 때는 탭·단원 카드를 지금 과목으로 다시 그린다.
        (학습·게임에서 나온 과목과 홈 탭이 어긋나면 색과 탭이 서로 다른 과목을 가리킨다 — 2026-12-03) */
@@ -6396,6 +6397,7 @@
   /* 테스트·디버그용 최소 노출 */
   window.KorApp = {
     state: function () { return { view: view, subject: subject, unit: unit ? unit.id : null, elapsed: elapsed, listLocked: listLocked }; },
+    setView: setView,   /* 2026-12-18 모의고사 화면 전환 (js/mock.js) */
     openUnit: openUnit, home: function () { setView('home'); refreshHome(); },
     render: render, tryList: tryList, doCheckout: doCheckout, answer: handleAct,
     engine: function () { return engine; }, setSubject: function (s) { subject = s; renderSubjectTabs(); renderUnits(); },
@@ -6854,6 +6856,9 @@
                       : '이 교재에는 교과서 단원이 없습니다' }) +
         miniRow({ attr: 'data-cat="common"', icon: '🧠', title: '개념·유형 단원',
           desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 교재에는 개념 단원이 없습니다' }) +
+        /* 2026-12-18 원장님 — 모의고사는 교과서 → 문제집 다음 자리 */
+        miniRow({ attr: 'data-cat="mock"', icon: '📝', title: '모의고사',
+          desc: '고1 16회차 · 2023~2026 학평 · EBSi 해설강의·쌍둥이' }) +
         miniRow({ attr: 'data-cat="all"', icon: '🗂️', title: '전체 단원',
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
         miniRow({ attr: 'data-cat="area"', icon: '🧭', title: '영역별',
@@ -6869,6 +6874,7 @@
         b.addEventListener('click', function () {
           var c = b.getAttribute('data-cat');
           if (c === 'ency') { openEncy(subject); return; }
+          if (c === 'mock') { if (window.KorMock) window.KorMock.open(); return; }
           mini.lv = c; mini.cat = c;
           miniRender();
         });
