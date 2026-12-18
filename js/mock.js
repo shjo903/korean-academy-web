@@ -1,12 +1,12 @@
 /* ==========================================================================
-   국어끝판왕 · 모의고사 (고1·고2 32회차 · 2023~2026 학평)
+   국어끝판왕 · 모의고사 (고1·고2·고3 40회차 · 2023~2026 학평)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
    · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
      해설 · EBSi 해설강의 · 쌍둥이 1·2) 흐름.
-   · 데이터: data/mock_kor_g1.js (window.KOR_MOCKS) · data/mock_kor_g2.js (window.KOR_MOCKS_G2)
-     — tools/build_mock_kor.py · tools/build_mock_kor_g2.py 생성. 고2는 [고2]를 누를 때 지연 로딩.
-   · 목록 위 ‘학년 [고1] [고2]’ 칸으로 학년을 고른다(2026-12-19).
+   · 데이터: data/mock_kor_g1.js (window.KOR_MOCKS) · data/mock_kor_g2.js (window.KOR_MOCKS_G2) · data/mock_kor_g3.js (window.KOR_MOCKS_G3)
+     — tools/build_mock_kor.py · tools/build_mock_kor_g2.py · tools/build_mock_kor_g3.py 생성. 고2·고3은 [고2]/[고3]을 누를 때 지연 로딩.
+   · 목록 위 ‘학년 [고1] [고2] [고3]’ 칸으로 학년을 고른다(2026-12-19). 고3은 화법과 작문 / 언어와 매체 선택과목별 회차.
    · 기록은 이 기기에만(localStorage 'kor.mock.v1'), 회차별 문항 결과만 담는다.
    · 회차 화면(2026-12-18 원장님 #98017·#98035·#98109):
      평소 = [전체 풀기] [▦ 문항 선택] · 선택과목(고1 공통 / 고3 화법과 작문·언어와 매체)
@@ -26,9 +26,11 @@
   var KEY = 'kor.mock.v1';
 
   var mocks = [];           /* 지금 학년의 회차 배열 */
-  var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2 */
-  var gradeData = { 1: null, 2: null };  /* 학년별 회차 배열 (고2는 data/mock_kor_g2.js 를 누를 때 불러온다) */
-  var g2Loading = false;
+  var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
+  var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
+  var gradeLoading = { 2: false, 3: false };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261219a', 3: 'data/mock_kor_g3.js?v=20261219a' };
+  var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
   var no = 1;               /* 지금 문항 번호 */
@@ -62,14 +64,14 @@
     }).join('');
   }
   function examById(id) {
-    var pools = [mocks, gradeData[1], gradeData[2], window.KOR_MOCKS, window.KOR_MOCKS_G2];
+    var pools = [mocks, gradeData[1], gradeData[2], gradeData[3], window.KOR_MOCKS, window.KOR_MOCKS_G2, window.KOR_MOCKS_G3];
     for (var p = 0; p < pools.length; p++) {
       var arr = pools[p] || [];
       for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
     }
     return null;
   }
-  function gradeLabel(g) { return '고' + (g === 2 ? 2 : 1); }
+  function gradeLabel(g) { return '고' + (g === 3 ? 3 : g === 2 ? 2 : 1); }
   function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} var b = $('mkBody'); if (b && b.scrollTop) b.scrollTop = 0; }
 
   /* ---------------------- 선택과목 (고3 화법과 작문 / 언어와 매체) ----------------------
@@ -180,19 +182,22 @@
   function renderList() {
     view = 'list'; exam = null;
     var gl = gradeLabel(grade);
-    setHead('국어 모의고사', gl + ' · 2023~2026 학평 ' + mocks.length + '회차 · ' + totalQs() + '문항');
+    var yrs = []; mocks.forEach(function (e) { if (yrs.indexOf(e.year) < 0) yrs.push(e.year); });
+    yrs.sort(function (a, b) { return a - b; });
+    var yrTxt = yrs.length > 1 ? (yrs[0] + '~' + yrs[yrs.length - 1]) : String(yrs[0] || '');
+    setHead('국어 모의고사', gl + ' · ' + yrTxt + (grade === 3 ? ' 학평·모평 ' : ' 학평 ') + mocks.length + '회차 · ' + totalQs() + '문항');
     $('mkPrev').hidden = true; $('mkNext').hidden = true; $('mkScore').hidden = true;
     var years = [];
     mocks.forEach(function (e) { if (years.indexOf(e.year) < 0) years.push(e.year); });
     years.sort(function (a, b) { return b - a; });
     var html = '<div class="mk-frow mk-grow" id="mkGradeRow"><span class="mk-flabel">학년</span>' +
       '<div class="mk-etog" id="mkGrade" role="group" aria-label="학년">' +
-      [1, 2].map(function (g) {
+      [1, 2, 3].map(function (g) {
         var on = grade === g;
         return '<button class="mk-echip mk-ebtn mk-gbtn' + (on ? ' on' : '') + '" type="button" data-grade="' + g + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + gradeLabel(g) + '</button>';
       }).join('') + '</div></div>' +
       '<div class="mk-intro card"><b>📝 ' + gl + ' 국어 모의고사</b>' +
-      '<span>EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.</span></div>';
+      '<span>' + (grade === 3 ? '화법과 작문 · 언어와 매체 선택과목별 회차. ' : '') + 'EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.</span></div>';
     years.forEach(function (y) {
       html += '<div class="mk-year"><span>' + y + '학년도</span><i></i><em>' + mocks.filter(function (e) { return e.year === y; }).length + '회차</em></div>';
       mocks.filter(function (e) { return e.year === y; }).forEach(function (e) {
@@ -223,28 +228,28 @@
     scrollTop();
   }
 
-  /* 학년 바꾸기 — 고2 회차는 [고2]를 누를 때 data/mock_kor_g2.js 를 처음 한 번만 불러온다 */
+  /* 학년 바꾸기 — 고2·고3 회차는 [고2]/[고3]을 누를 때 data/mock_kor_g2.js · data/mock_kor_g3.js 를 처음 한 번만 불러온다 */
   function switchGrade(g, cb) {
-    if (g === 1) {
+    if (g !== 2 && g !== 3) {
       grade = 1; mocks = gradeData[1] || window.KOR_MOCKS || []; renderList(); if (cb) cb(); return;
     }
-    if (gradeData[2] && gradeData[2].length) {
-      grade = 2; mocks = gradeData[2]; renderList(); if (cb) cb(); return;
+    if (gradeData[g] && gradeData[g].length) {
+      grade = g; mocks = gradeData[g]; renderList(); if (cb) cb(); return;
     }
-    if (g2Loading) return;
-    g2Loading = true;
-    $('mkBody').innerHTML = '<div class="mk-intro card"><b>📝 고2 국어 모의고사</b><span>불러오는 중…</span></div>';
+    if (gradeLoading[g]) return;
+    gradeLoading[g] = true;
+    $('mkBody').innerHTML = '<div class="mk-intro card"><b>📝 고' + g + ' 국어 모의고사</b><span>불러오는 중…</span></div>';
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g2.js?v=20261219a';
+    s.src = gradeSrc[g];
     s.onload = function () {
-      g2Loading = false;
-      gradeData[2] = window.KOR_MOCKS_G2 || [];
-      grade = 2; mocks = gradeData[2];
+      gradeLoading[g] = false;
+      gradeData[g] = window[gradeVar[g]] || [];
+      grade = g; mocks = gradeData[g];
       renderList();
       if (cb) cb();
     };
     s.onerror = function () {
-      g2Loading = false;
+      gradeLoading[g] = false;
       grade = 1; mocks = gradeData[1] || window.KOR_MOCKS || [];
       renderList();
     };
@@ -671,6 +676,7 @@
     if (window.KOR_MOCKS && window.KOR_MOCKS.length) {
       gradeData[1] = window.KOR_MOCKS;
       if (window.KOR_MOCKS_G2 && window.KOR_MOCKS_G2.length) gradeData[2] = window.KOR_MOCKS_G2;
+      if (window.KOR_MOCKS_G3 && window.KOR_MOCKS_G3.length) gradeData[3] = window.KOR_MOCKS_G3;
       mocks = gradeData[grade] || gradeData[1];
       cb(); return;
     }
@@ -682,6 +688,7 @@
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];
       if (window.KOR_MOCKS_G2 && window.KOR_MOCKS_G2.length) gradeData[2] = window.KOR_MOCKS_G2;
+      if (window.KOR_MOCKS_G3 && window.KOR_MOCKS_G3.length) gradeData[3] = window.KOR_MOCKS_G3;
       mocks = gradeData[grade] || gradeData[1];
       cb();
     };
@@ -702,6 +709,7 @@
   function init() {
     if (window.KOR_MOCKS) gradeData[1] = window.KOR_MOCKS;
     if (window.KOR_MOCKS_G2) gradeData[2] = window.KOR_MOCKS_G2;
+    if (window.KOR_MOCKS_G3) gradeData[3] = window.KOR_MOCKS_G3;
     mocks = (gradeData[grade] || window.KOR_MOCKS || []);
     loadAll();
     var b = $('mkBack');
@@ -721,7 +729,7 @@
     state: function () { return { view: view, exam: exam ? exam.id : null, no: no, twin: twinMode, rec: rec, grade: grade,
       filter: { sel: sel.slice(), dir: rateDir, n: rateN, boardOpen: boardOpen, pool: pool.slice(), poolFiltered: poolFiltered,
         elective: exam ? (electiveName(exam) || '공통') : '' } }; },
-    examCount: function () { return ((gradeData[1] || []).length + (gradeData[2] || []).length); }
+    examCount: function () { return ((gradeData[1] || []).length + (gradeData[2] || []).length + (gradeData[3] || []).length); }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""국어끝판왕 — 모의고사(고1·고2 32회차 · 2023~2026 학평) 데이터·화면 검증 (2026-12-18 · 고2 2026-12-19)
+"""국어끝판왕 — 모의고사(고1·고2·고3 40회차 · 2023~2026 학평) 데이터·화면 검증 (2026-12-18 · 고2 · 고3 2026-12-19)
 
   python3 tests/test_mock.py
 
@@ -17,6 +17,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import socketserver
 import threading
 import time
@@ -161,6 +162,104 @@ def data_tests_g2():
     ok("G2-12 2025 03월 29번 열펌프 그림", q29["qimg"].endswith("g2_2025-03_29.webp") and "열펌프" in q29["q"])
 
 
+def load_data_g3():
+    s = open(os.path.join(APP, "data", "mock_kor_g3.js"), encoding="utf-8").read()
+    a = s.find("window.KOR_MOCKS_G3 = ") + len("window.KOR_MOCKS_G3 = ")
+    b = s.rfind(";")
+    return json.loads(s[a:b])
+
+
+def data_tests_g3():
+    print("\n===== ①-c 고3 데이터 =====\n")
+    d = load_data_g3()
+    ok("G3-1 회차 8개 · id 는 g3- · grade 3", len(d) == 8 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
+    ok("G3-2 회차마다 45문항 · 합 360 · 쌍둥이 720", sum(e["count"] for e in d) == 360 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    months = sorted(set((e["year"], e["monthNo"]) for e in d))
+    ok("G3-3 2026학년도 03·05·06·07월 × 화법과 작문/언어와 매체 각 1회차", months == [(2026, 3), (2026, 5), (2026, 6), (2026, 7)]
+       and all(sum(1 for e in d if e["year"] == y and e["monthNo"] == m) == 2 for y, m in months), months)
+    bad = []
+    for e in d:
+        if not e.get("passages") or len(e["passages"]) != 11:
+            bad.append((e["id"], "passages"))
+        for q in e["questions"]:
+            if len(q.get("choices") or []) != 5 or not isinstance(q.get("answer"), int) or not 1 <= q["answer"] <= 5:
+                bad.append((e["id"], q["no"], "choice/answer"))
+            if not (q.get("sol") or "").strip() or not (q.get("intent") or "").strip():
+                bad.append((e["id"], q["no"], "sol/intent"))
+            for t in ("t1", "t2"):
+                tw = q.get(t) or {}
+                if len(tw.get("choices") or []) != 5 or not isinstance(tw.get("answer"), int) or not (tw.get("sol") or "").strip() or not (tw.get("check") or "").strip():
+                    bad.append((e["id"], q["no"], t))
+            L = q.get("lec") or {}
+            if not L.get("mp4") or L.get("sec") is None:
+                bad.append((e["id"], q["no"], "lec"))
+    ok("G3-4 360문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부 · 쌍둥이 720", not bad, bad[:5])
+    orphan = [q["no"] for e in d for q in e["questions"] if not q.get("pids")]
+    ok("G3-5 지문 연결 42개 이상 · 지문 없는 문항은 언어와 매체 문법 단독(37~39)만",
+       all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d) and len(orphan) == 12, len(orphan))
+    pbad = [e["id"] for e in d for q in e["questions"] if q.get("pids") and any(pid not in [p["id"] for p in e["passages"]] for pid in q["pids"])]
+    ok("G3-5b 연결된 지문 id 가 모두 passages 안에 있다", not pbad, pbad[:3])
+    wrn = [sum(1 for q in x["questions"] if q.get("wr") is not None) for x in d]
+    ok("G3-6 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 8, wrn)
+    ok("G3-7 선택과목 — 화법과 작문 4회차 · 언어와 매체 4회차 · 같은 달 형제 회차는 examName 이 같다",
+       sorted(set(x.get("elective") for x in d)) == ["언어와 매체", "화법과 작문"]
+       and all(x.get("examId", "").endswith(x.get("elective")) for x in d)
+       and all(len(set(e["examName"] for e in d if e["monthNo"] == m)) == 1 and len([e for e in d if e["monthNo"] == m]) == 2 for m in (3, 5, 6, 7))
+       and all(("화법과 작문" in x["title"]) or ("언어와 매체" in x["title"]) for x in d), [x.get("examName") for x in d[:2]])
+    qimg = [(e["id"], q["no"], q["qimg"]) for e in d for q in e["questions"] if q.get("qimg")]
+    missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 3000)]
+    per_exam = [sum(1 for q in e["questions"] if q.get("qimg")) for e in d]
+    ok("G3-8 그림 문항 26개 · 8회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 26 and all(n >= 1 for n in per_exam) and not missing,
+       (len(qimg), per_exam, missing[:3]))
+    ok("G3-8b 그림 파일은 assets/mock/kor/g3_*.webp", all(p.startswith("assets/mock/kor/g3_") and p.endswith(".webp") for _, _, p in qimg), qimg[:2])
+
+    def E(eid):
+        return [x for x in d if x["id"] == eid][0]
+
+    def Q(eid, n):
+        return [q for q in E(eid)["questions"] if q["no"] == n][0]
+
+    q2 = Q("g3-2026-03-hwa", 2)
+    ok("G3-9 03월 화작 2번 메모 그림 + 발문 정리",
+       q2["qimg"].endswith("g3_2026-03-hwa_02.webp") and q2["q"].startswith("다음은 학생이 윗글을 읽으며 작성한 메모이다")
+       and "1문단-" not in q2["q"] and len(q2["choices"]) == 5 and q2["answer"] == 4, q2["q"][:60])
+    ok("G3-9b 03월 언매 2번도 같은 메모 그림", Q("g3-2026-03-eon", 2)["qimg"].endswith("g3_2026-03-eon_02.webp"))
+    q36 = Q("g3-2026-03-hwa", 36)
+    ok("G3-9c 03월 화작 36번 자료 1~3 그림 · 발문에 [자료] 잔여 없음",
+       q36["qimg"].endswith("g3_2026-03-hwa_36.webp") and "[자료" not in q36["q"] and q36["answer"] == 5, q36["q"])
+    ok("G3-9d 03월 화작 45번 보기 상자(통계·신문 기사·인터뷰) 그림",
+       Q("g3-2026-03-hwa", 45)["qimg"].endswith("g3_2026-03-hwa_45.webp") and "ㄴ. 신문 기사" not in Q("g3-2026-03-hwa", 45)["q"])
+    ok("G3-9e 03월 언매 40번 실시간 인터넷 방송 화면(㉠~㉤) · 45번 스마트팜 앱 설정 그림",
+       Q("g3-2026-03-eon", 40)["qimg"].endswith("g3_2026-03-eon_40.webp") and Q("g3-2026-03-eon", 45)["qimg"].endswith("g3_2026-03-eon_45.webp"))
+    ok("G3-10 05월 11번 비점 수차 보기 그림(두 과목)",
+       Q("g3-2026-05-hwa", 11)["qimg"].endswith("g3_2026-05-hwa_11.webp") and Q("g3-2026-05-eon", 11)["qimg"].endswith("g3_2026-05-eon_11.webp")
+       and "비점 수차" not in Q("g3-2026-05-hwa", 11)["q"] and Q("g3-2026-05-hwa", 11)["answer"] == 3)
+    ok("G3-10b 05월 화작 36번 자료 1~3 · 45번 보기 상자 그림",
+       Q("g3-2026-05-hwa", 36)["qimg"].endswith("g3_2026-05-hwa_36.webp") and Q("g3-2026-05-hwa", 45)["qimg"].endswith("g3_2026-05-hwa_45.webp"))
+    ok("G3-11 06월 화작 36·40·45번 그림",
+       all(Q("g3-2026-06-hwa", n).get("qimg", "").endswith("g3_2026-06-hwa_%02d.webp" % n) for n in (36, 40, 45))
+       and Q("g3-2026-06-hwa", 40)["q"].endswith("[3점]") and Q("g3-2026-06-hwa", 40)["answer"] == 3)
+    ok("G3-11b 06월 언매 44번 화상 회의 화면 · 45번 영상 제작 계획 그림",
+       Q("g3-2026-06-eon", 44)["qimg"].endswith("g3_2026-06-eon_44.webp") and Q("g3-2026-06-eon", 45)["qimg"].endswith("g3_2026-06-eon_45.webp"))
+    ok("G3-12 07월 13·15·16번 보기 그림(두 과목)",
+       all(Q(eid, n).get("qimg", "").endswith("%s_%02d.webp" % (eid.replace("g3-", "g3_"), n))
+           for eid in ("g3-2026-07-hwa", "g3-2026-07-eon") for n in (13, 15, 16)))
+    ok("G3-12b 07월 화작 36·40·45번 · 언매 44·45번 그림",
+       all(Q(eid, n).get("qimg", "").endswith("%s_%02d.webp" % (eid.replace("g3-", "g3_"), n))
+           for eid, ns in (("g3-2026-07-hwa", (36, 40, 45)), ("g3-2026-07-eon", (44, 45))) for n in ns))
+    ok("G3-12c 07월 화작 15번 표 발문 정리 · 40번 전개 과정 그림",
+       Q("g3-2026-07-hwa", 15)["q"].startswith("<보기>는 일정 기간의 날짜별 기초 지수를 기록한 표이다")
+       and Q("g3-2026-07-hwa", 40)["qimg"].endswith("g3_2026-07-hwa_40.webp"))
+    tail_bad = [(e["id"], n) for e in d for n in (34, 45) for c in [Q(e["id"], n)["choices"][4]] if ("확인" in c or "답안지" in c or "하시오" in c)]
+    ok("G3-13 Q34·Q45 선택지 ⑤ 끝 ‘확인 사항’ 안내문 누출 0", not tail_bad, tail_bad[:3])
+    art = re.compile(r"정답 및 해설|전국연합학력평가|대학수학능력시험 대비|확인 사항|답안지")
+    leak = [(e["id"], q["no"]) for e in d for q in e["questions"] for txt in [q["sol"], q["wx"]] + q["choices"] if art.search(txt)]
+    ok("G3-14 해설·발문에 페이지 머리말·정답표·확인 사항 누출 0", not leak, leak[:5])
+    ok("G3-14b Q34 오답풀이가 정답표가 아니라 해설로 끝난다",
+       Q("g3-2026-03-hwa", 34)["wx"].endswith("지연되는 원인으로 작용할 것이라 짐작할 수 있다.") and "35" not in Q("g3-2026-03-hwa", 34)["wx"][-60:])
+    ok("G3-15 03월 언매 45번 선택지 ⑤ 끝 정리", Q("g3-2026-03-eon", 45)["choices"][4].endswith("변경하였군."))
+
+
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -194,7 +293,7 @@ def run(pg, label, vw, vh):
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
     ok("[%s] 홈 메뉴 차례 교과서 → 개념·유형 → 모의고사" % label,
        len(rows) >= 3 and rows[0].startswith("📖") and "모의고사" in rows[2] and rows[1].startswith("🧠"), rows[:4])
-    ok("[%s] 모의고사 줄 설명 (고1·고2 32회차)" % label, "32회차" in rows[2] and "고1·고2" in rows[2], rows[2])
+    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 40회차)" % label, "40회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)
@@ -609,8 +708,8 @@ def run_g2(pg, label, vw, vh):
     """학년 선택 [고1][고2] + 고2 16회차(720문항) · 그림 문항(2026-12-19)."""
     print("\n===== %s 고2 학년 선택 · 16회차 =====\n" % label)
     open_mock(pg)
-    ok("[%s·고2] 목록 위 학년 칸 = [고1] [고2] · 처음엔 고1" % label,
-       pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2"]
+    ok("[%s·고2] 목록 위 학년 칸 = [고1] [고2] [고3] · 처음엔 고1" % label,
+       pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2", "고3"]
        and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고1"]
        and pg.evaluate("window.KorMock.state().grade") == 1
        and pg.inner_text("#mkGradeRow .mk-flabel").strip() == "학년")
@@ -716,9 +815,178 @@ def run_g2(pg, label, vw, vh):
     shot(pg, "35-g2-back-g1-%s" % label)
 
 
+def run_g3(pg, label, vw, vh):
+    """학년 선택 [고1][고2][고3] + 고3 8회차(360문항) · 선택과목(화법과 작문/언어와 매체) · 그림 문항(2026-12-19)."""
+    print("\n===== %s 고3 학년 선택 · 8회차 =====\n" % label)
+    open_mock(pg)
+    ok("[%s·고3] 학년 칸 = [고1] [고2] [고3] · 처음엔 고1" % label,
+       pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2", "고3"])
+    pg.click('#mkGrade [data-grade="3"]')
+    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 3 && document.querySelectorAll('#mkBody .mk-row').length === 8", timeout=20000)
+    pg.wait_for_timeout(300)
+    rows = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>({id:x.dataset.exam,t:x.innerText.replace(/\\n/g,' | ')}))")
+    ok("[%s·고3] [고3] → 고3 8회차 목록 · 07월 학평(인천) 화법과 작문/언어와 매체 · 360문항" % label,
+       len(rows) == 8 and rows[0]["id"] == "g3-2026-07-hwa" and rows[1]["id"] == "g3-2026-07-eon"
+       and all(r["id"].startswith("g3-") for r in rows)
+       and "고3" in pg.inner_text("#mkSub") and "8회차" in pg.inner_text("#mkSub") and "360문항" in pg.inner_text("#mkSub")
+       and "학평·모평" in pg.inner_text("#mkSub")
+       and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고3"]
+       and "화법과 작문 · 언어와 매체" in pg.inner_text("#mkBody .mk-intro")
+       and "07월 학평(인천) · 화법과 작문" in rows[0]["t"] and "07월 학평(인천) · 언어와 매체" in rows[1]["t"], (rows[:2], pg.inner_text("#mkSub")))
+    ok("[%s·고3] 가로 넘침 없음(고3 목록)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+    shot(pg, "40-g3-list-%s" % label)
+
+    # 회차 화면 — 선택과목 칸 [화법과 작문] [언어와 매체] · 문항 선택 · 오답률 상/중/하
+    pg.click('#mkBody .mk-row[data-exam="g3-2026-07-hwa"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·고3] g3-2026-07-hwa 회차 화면 · 45칸 · 선택과목 [화법과 작문][언어와 매체] · 오답률 상/중/하" % label,
+       pg.evaluate("window.KorMock.state().view") == "exam" and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45
+       and pg.eval_on_selector_all("#mkElect [data-eid]", "e=>e.map(x=>x.innerText.trim())") == ["화법과 작문", "언어와 매체"]
+       and pg.eval_on_selector_all("#mkElect [data-eid].on", "e=>e.map(x=>x.innerText.trim())") == ["화법과 작문"]
+       and pg.evaluate("window.KorMock.state().filter.elective") == "화법과 작문"
+       and pg.eval_on_selector_all("#mkFilter [data-dir]", "e=>e.map(x=>x.innerText.trim())") == ["상", "중", "하"]
+       and pg.get_attribute("#mkTopN", "placeholder") == "□"
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (0문항)"
+       and "고3 07월 학평(인천) 화법과 작문" in pg.inner_text("#mkTitle"), pg.inner_text("#mkTitle"))
+    shot(pg, "41-g3-exam-hwa-%s" % label)
+
+    # 선택과목 전환 — [언어와 매체]
+    pg.click('#mkElect [data-eid="g3-2026-07-eon"]')
+    pg.wait_for_timeout(400)
+    ok("[%s·고3] [언어와 매체] 누르면 그 회차로 전환 · 선택 초기화 · 45칸" % label,
+       pg.evaluate("window.KorMock.state().exam") == "g3-2026-07-eon"
+       and pg.evaluate("window.KorMock.state().filter.elective") == "언어와 매체"
+       and pg.evaluate("window.KorMock.state().filter.sel") == []
+       and pg.eval_on_selector_all("#mkElect [data-eid].on", "e=>e.map(x=>x.innerText.trim())") == ["언어와 매체"]
+       and pg.eval_on_selector_all("#mkBody .mk-cell", "e=>e.length") == 45
+       and "언어와 매체" in pg.inner_text("#mkTitle"))
+    shot(pg, "42-g3-exam-eon-%s" % label)
+
+    # 07월 언매 44번 — 화상 회의 화면 그림(qimg) + 선택지 5개
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="44"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    pg.eval_on_selector("#mkQcard .qfig img", "e=>e.scrollIntoView()")
+    pg.wait_for_timeout(500)
+    ok("[%s·고3] 07월 언매 44번 화상 회의 화면 그림 (.qfig img = g3_2026-07-eon_44.webp)" % label,
+       pg.evaluate("window.KorMock.state().no") == 44 and pg.query_selector("#mkQcard .qfig img") is not None
+       and "g3_2026-07-eon_44.webp" in pg.get_attribute("#mkQcard .qfig img", "src")
+       and pg.eval_on_selector("#mkQcard .qfig img", "e=>e.complete && e.naturalWidth > 0")
+       and len(pg.query_selector_all("#mkBody .mk-choice")) == 5, pg.get_attribute("#mkQcard .qfig img", "src"))
+    shot(pg, "43-g3-q44-eon-%s" % label)
+
+    # 회차 목록 → 07월 화작 40번(전개 과정 그림) · 채점 · 해설 · 쌍둥이 · 기록
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    pg.click('#mkBody .mk-row[data-exam="g3-2026-07-hwa"]')
+    pg.wait_for_timeout(400)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="40"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    pg.eval_on_selector("#mkQcard .qfig img", "e=>e.scrollIntoView()")
+    pg.wait_for_timeout(500)
+    ok("[%s·고3] 07월 화작 40번 전개 과정 그림 + 발문 유지" % label,
+       pg.evaluate("window.KorMock.state().no") == 40
+       and "g3_2026-07-hwa_40.webp" in (pg.get_attribute("#mkQcard .qfig img", "src") or "")
+       and "전개 과정" in pg.inner_text("#mkQcard .mk-qt")
+       and pg.eval_on_selector("#mkQcard .qfig img", "e=>e.complete && e.naturalWidth > 0"), pg.inner_text("#mkQcard .mk-qt")[:80])
+    shot(pg, "44-g3-q40-hwa-%s" % label)
+    info = pg.evaluate("""()=>{var s=window.KorMock.state(); var e=(window.KOR_MOCKS_G3||[]).find(x=>x.id===s.exam) || null;
+        return {ans: e ? e.questions.find(q=>q.no===40).answer : 5};}""")
+    wrong = 1 if info["ans"] != 1 else 2
+    pg.click('#mkBody [data-pick="%d"]' % (wrong - 1))
+    pg.wait_for_timeout(500)
+    ok("[%s·고3] 채점 → 해설 · 쌍둥이 1·2 · 기록(kor.mock.v1 안 g3-2026-07-hwa)" % label,
+       pg.query_selector("#mkExpl") is not None and pg.query_selector("#mkTwin1") is not None and pg.query_selector("#mkTwin2") is not None
+       and pg.eval_on_selector_all("#mkBody .mk-choice.ok", "e=>e.length") == 1
+       and bool(pg.evaluate("(JSON.parse(localStorage.getItem('kor.mock.v1')||'{}'))['g3-2026-07-hwa']")))
+    shot(pg, "45-g3-graded-%s" % label)
+    pg.click("#mkTwin1")
+    pg.wait_for_timeout(300)
+    ok("[%s·고3] 쌍둥이 1 화면" % label, pg.evaluate("window.KorMock.state().twin") == 1 and pg.query_selector(".mk-twinbar") is not None)
+    pg.click("#mkTwinBack")
+    pg.wait_for_timeout(250)
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    rowtxt = pg.inner_text('#mkBody .mk-row[data-exam="g3-2026-07-hwa"]')
+    ok("[%s·고3] 고3 목록에 풀이 기록(풀이 1/45) 표시" % label, "풀이 1/45" in rowtxt, rowtxt.replace("\n", " | "))
+
+    # 오답률 [상] TOP 5 — 고3 회차에서도 자동 선택 → 선택한 문항 풀기
+    pg.click('#mkBody .mk-row[data-exam="g3-2026-06-eon"]')
+    pg.wait_for_timeout(400)
+    pg.click('#mkFilter [data-dir="up"]')
+    pg.fill("#mkTopN", "5")
+    pg.wait_for_timeout(250)
+    ok("[%s·고3] 오답률 상 5 → 5문항 자동 체크 · 선택한 문항 풀기 (5문항)" % label,
+       len(pg.eval_on_selector_all("#mkBody .mk-cell.sel", "e=>e.map(x=>+x.dataset.no)")) == 5
+       and pg.inner_text("#mkStartSel").strip() == "선택한 문항 풀기 (5문항)"
+       and len(pg.evaluate("window.KorMock.state().filter.sel")) == 5
+       and "많이 틀린 순 5문항" in pg.inner_text("#mkFHint"), pg.inner_text("#mkFHint"))
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(400)
+    ok("[%s·고3] 선택한 문항 풀기 → 조건 1/5" % label, "조건 1/5" in pg.inner_text("#mkSub"), pg.inner_text("#mkSub"))
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+
+    # 06월 화작 45번 보기 상자 그림
+    pg.click('#mkBody .mk-row[data-exam="g3-2026-06-hwa"]')
+    pg.wait_for_timeout(400)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="45"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    pg.eval_on_selector("#mkQcard .qfig img", "e=>e.scrollIntoView()")
+    pg.wait_for_timeout(500)
+    chtx = pg.eval_on_selector_all("#mkBody .mk-choice .mk-ctext", "e=>e.map(x=>x.innerText.trim())")
+    ok("[%s·고3] 06월 화작 45번 보기 상자 그림 · 선택지 ⑤에 확인 사항 없음" % label,
+       "g3_2026-06-hwa_45.webp" in (pg.get_attribute("#mkQcard .qfig img", "src") or "")
+       and pg.eval_on_selector("#mkQcard .qfig img", "e=>e.complete && e.naturalWidth > 0")
+       and len(chtx) == 5 and not any("확인" in c or "답안지" in c for c in chtx), chtx[-1][-40:])
+    shot(pg, "46-g3-q45-hwa-%s" % label)
+    ok("[%s·고3] 가로 넘침 없음(고3 그림 문항)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+
+    # [고2] 지연 로딩 → 16회차 유지 · [고3] 재로딩 없이 8회차 · [고1] 복귀
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(250)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    pg.click('#mkGrade [data-grade="2"]')
+    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 2 && document.querySelectorAll('#mkBody .mk-row').length === 16", timeout=20000)
+    ok("[%s·고3→고2] [고2] 16회차 그대로" % label, pg.evaluate("window.KorMock.state().grade") == 2 and "720문항" in pg.inner_text("#mkSub"))
+    pg.click('#mkGrade [data-grade="3"]')
+    pg.wait_for_timeout(350)
+    ok("[%s·고2→고3] [고3] 다시 누르면 재로딩 없이 8회차" % label,
+       pg.evaluate("window.KorMock.state().grade") == 3 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 8)
+    pg.click('#mkGrade [data-grade="1"]')
+    pg.wait_for_timeout(350)
+    rec = pg.evaluate("JSON.parse(localStorage.getItem('kor.mock.v1')||'{}')")
+    g3recs = {k: v for k, v in rec.items() if k.startswith("g3-")}
+    ok("[%s·고3] [고1] 복귀 · 기록 키 충돌 없음(g3- 와 고1·g2- 분리)" % label,
+       pg.evaluate("window.KorMock.state().grade") == 1 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 16
+       and bool((rec.get("g3-2026-07-hwa") or {}).get("40")) and not (rec.get("2026-07") or {}).get("40")
+       and sum(1 for v in g3recs.values() if v) == 1 and not any(k.startswith("g2-") for k in rec)
+       and not any(k == "2026-07-hwa" or k == "2026-07-eon" for k in rec), (list(rec.keys())[-6:], {k: bool(v) for k, v in g3recs.items()}))
+    shot(pg, "47-g3-back-g1-%s" % label)
+
+
 with sync_playwright() as p:
     data_tests()
     data_tests_g2()
+    data_tests_g3()
     b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox", "--disable-dev-shm-usage"])
     for label, vw, vh in [("tablet", 1024, 768), ("phone", 390, 844)]:
         ctx = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
@@ -749,6 +1017,13 @@ with sync_playwright() as p:
         pg4.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
         run_g2(pg4, label, vw, vh)
         ctx4.close()
+        ctx5 = b.new_context(viewport={"width": vw, "height": vh}, device_scale_factor=1, locale="ko-KR", has_touch=True,
+                             is_mobile=(vw <= 480))
+        pg5 = ctx5.new_page()
+        pg5.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg5.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+        run_g3(pg5, label, vw, vh)
+        ctx5.close()
     ok("콘솔·페이지 오류 없음", not errors, errors[:5])
     b.close()
 
