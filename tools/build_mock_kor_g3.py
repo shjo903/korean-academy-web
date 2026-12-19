@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""고3 국어 모의고사 8회차(2026 03·05·06·07월 × 화법과 작문 / 언어와 매체) 쌍둥이 JSON → data/mock_kor_g3.js
+"""고3 국어 모의고사 10회차(2026 03·05·06·07·09월 × 화법과 작문 / 언어와 매체) 쌍둥이 JSON → data/mock_kor_g3.js
 
 입력: /workspace/tmp_kor_g3/raw/<회차폴더>/ … (구글 드라이브에서 회수한 원본 쌍둥이/문제지/해설지)
       문제지 · 해설지 PDF의 줄바꿈 뒤 공백을 되살리고,
@@ -29,7 +29,23 @@ SUBJ_CODE = {'화법과작문': 'hwa', '언어와매체': 'eon'}
 # ② 그림 문항 — <보기>/자료 상자를 그림으로 붙이고 발문을 그 앞까지로 정리 (FIX_Q)
 #    · 지문 속 화면(실시간 방송 · 화상 회의 · (나) 자료)에만 표시된 ㉠~㉤을 묻는 문항에도 해당 화면을 붙임
 # ③ 2026 03월 · 05월 · 06월 · 07월 그림 문항 = 아래 FIG
+# ④ 2026 09월 모평 (2026-12-19 경량 검수)
+#    · 화작 38번 — 선택지가 메모 그림 상자 안에 있어 뼈대 choices 가 비어 있음 → FIX_CHOICES (14쪽 메모에서 옮김)
+#    · 13번(두 과목) 스위칭 어댑터 회로 <보기>, 화작 36번 자료 목록 · 38번 메모 · 41번 사전 조사 결과 · 45번 <보기>,
+#      언매 36번 <학습 활동> 분류 그림 · 40번 (가) 방송 화면 3컷 · 41번 (나) 카드 뉴스 · 44번 (가)+(나) · 45번 (나) 대화
+#      — 화면/그림에만 있는 정보를 묻는 문항이라 문제지 PDF 에서 WebP 로 잘라 붙임 (두 단에 걸친 (나) 는 이어 붙임)
 # ---------------------------------------------------------------------------
+
+# 선택지가 그림 상자 안에 있어 뼈대 choices 가 비어 있던 문항 — 문제지에서 옮겨 적은 선택지(검수: 2026-12-19)
+FIX_CHOICES = {
+    ('g3-2026-09-hwa', 38): [
+        '수리 가능한 물품에 대한 안내가 미흡함.',
+        '누구에게 도움을 요청해야 할지 알기 어려움.',
+        '수리용 부품이 부족함.',
+        '적합한 운영 장소를 다시 선정하면 좋겠음.',
+        '수리 배움터를 안내할 효과적 방법을 마련하면 좋겠음.',
+    ],
+}
 
 # 발문 정리 — 그림을 붙이는 문항은 발문만 남긴다
 FIX_Q = {
@@ -57,6 +73,12 @@ FIX_Q = {
     ('g3-2026-07-hwa', 36): '다음은 발표자가 제시한 자료이다. 발표자의 자료 활용에 대한 설명으로 적절하지 않은 것은?',
     ('g3-2026-07-hwa', 40): '다음은 (다)를 쓸 때 계획한 내용 전개 과정이다. ㉠～㉤의 담화 내용이 ㉮～㉱를 고려하여 (다)에 반영되었다고 할 때, 이에 대한 설명으로 가장 적절한 것은? [3점]',
     ('g3-2026-07-hwa', 45): '<보기>는 학생이 초고를 보완하기 위해 추가로 수집한 자료이다. 자료의 활용 방안으로 적절하지 않은 것은? [3점]',
+    # 2026 09월 모평
+    ('g3-2026-09-hwa', 13): '윗글을 바탕으로 <보기>를 이해한 내용으로 적절하지 않은 것은? [3점]',
+    ('g3-2026-09-eon', 13): '윗글을 바탕으로 <보기>를 이해한 내용으로 적절하지 않은 것은? [3점]',
+    ('g3-2026-09-hwa', 36): '다음은 강연자가 강연에 활용한 자료의 목록이다. 강연 내용을 고려할 때, 자료 활용에 대한 설명으로 적절하지 않은 것은?',
+    ('g3-2026-09-eon', 36): '윗글을 바탕으로 <학습 활동>을 수행한 결과로 적절한 것은?',
+    ('g3-2026-09-hwa', 45): '<보기>는 학생이 초고를 보완하기 위해 추가로 수집한 자료이다. 자료 활용 방안으로 적절하지 않은 것은? [3점]',
 }
 
 # 그림 문항 — 문제지 PDF에서 잘라 WebP로 붙인다 (page 1-based, [x0,y0,x1,y1] pt · 2.2배)
@@ -87,6 +109,18 @@ FIG = {
     ('g3-2026-07-hwa', 45): (16, [304, 145, 538, 448]),
     ('g3-2026-07-eon', 44): (16, [66, 172, 292, 754]),
     ('g3-2026-07-eon', 45): (16, [306, 222, 532, 380]),
+    # 2026 09월 모평 — ('v', […]) 위→아래 · ('h', […]) 좌→우 로 조각을 이어 붙인 한 장
+    ('g3-2026-09-hwa', 13): (5, [97, 196, 412, 428]),
+    ('g3-2026-09-eon', 13): (5, [97, 196, 412, 428]),
+    ('g3-2026-09-hwa', 36): (13, [452, 264, 750, 390]),
+    ('g3-2026-09-eon', 36): (13, [436, 250, 755, 612]),
+    ('g3-2026-09-hwa', 38): (14, [444, 878, 758, 1038]),
+    ('g3-2026-09-hwa', 41): (15, [95, 820, 409, 1073]),
+    ('g3-2026-09-hwa', 45): (16, [443, 198, 754, 604]),
+    ('g3-2026-09-eon', 40): ('v', [(14, [472, 232, 719, 375]), (14, [472, 473, 719, 616]), (14, [472, 916, 719, 1059])]),
+    ('g3-2026-09-eon', 41): (15, [93, 556, 400, 834]),
+    ('g3-2026-09-eon', 44): ('v', [(16, [94, 250, 400, 484]), (16, [95, 529, 398, 1059]), (16, [443, 150, 747, 505])]),
+    ('g3-2026-09-eon', 45): ('v', [(16, [95, 529, 398, 1059]), (16, [443, 150, 747, 505])]),
 }
 
 # 해설지에 섞여 들어온 다음 지문 머리글 · 정답표에서 해설을 끊는다
@@ -218,6 +252,29 @@ def exam_meta(sess, d):
 def fig_path(meta, no):
     return 'assets/mock/kor/%s_%02d.webp' % (meta['id'].replace('g3-', 'g3_'), no)
 
+
+def render_fig(doc, spec, Image, scale=2.2, pad=16):
+    """FIG 값 — (쪽, [x0,y0,x1,y1]) 한 장, 또는 ('v'|'h', [하위 값…]) 로 조각을 이어 붙인 한 장.
+       (문제지 두 단에 걸친 (나) 대화처럼 여러 조각을 한 그림으로 묶을 때 · 2026 09월)"""
+    if isinstance(spec[0], str):
+        lay, parts = spec
+        imgs = [render_fig(doc, p, Image, scale, pad) for p in parts]
+        if lay == 'h':
+            w = sum(i.width for i in imgs) + pad * (len(imgs) - 1); h = max(i.height for i in imgs)
+            c = Image.new('RGB', (w, h), (255, 255, 255)); x = 0
+            for i in imgs:
+                c.paste(i, (x, 0)); x += i.width + pad
+            return c
+        w = max(i.width for i in imgs); h = sum(i.height for i in imgs) + pad * (len(imgs) - 1)
+        c = Image.new('RGB', (w, h), (255, 255, 255)); y = 0
+        for i in imgs:
+            c.paste(i, ((w - i.width) // 2, y)); y += i.height + pad
+        return c
+    pn, rc = spec
+    pg = doc[pn - 1]
+    pix = pg.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=fitz.Rect(*rc))
+    return Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
+
 def build():
     sessions = sorted(os.listdir(SRC))
     exams = []
@@ -256,7 +313,7 @@ def build():
                         'check': join_lines(clean_expl(t.get('check', '')), matcher)}
             lec = q.get('lecture') or {}
             qtext = FIX_Q.get((eid, no)) or join_lines(q.get('q', ''), matcher)
-            choices = [join_lines(strip_notice(c), matcher) for c in (q.get('choices') or [])]
+            choices = FIX_CHOICES.get((eid, no)) or [join_lines(strip_notice(c), matcher) for c in (q.get('choices') or [])]
             ans = q.get('answerChoiceNo')
             if not ans and q.get('answer') in CIRC:
                 ans = CIRC.index(q['answer']) + 1
@@ -273,12 +330,9 @@ def build():
                         'mp4': lec.get('mp4_500k') or lec.get('mp4_1m4') or '', 'mp3': lec.get('mp3_128k', '')} if lec else None,
             }
             if (eid, no) in FIG:
-                pn, rc = FIG[(eid, no)]
                 item['qimg'] = fig_path(meta, no)
                 if doc is not None:
-                    pg = doc[pn - 1]
-                    pix = pg.get_pixmap(matrix=fitz.Matrix(2.2, 2.2), clip=fitz.Rect(*rc))
-                    img = Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
+                    img = render_fig(doc, FIG[(eid, no)], Image)
                     fp = os.path.join(APP, item['qimg'])
                     img.save(fp, 'WEBP', quality=86, method=4)
                     print('  crop', item['qimg'], img.size, os.path.getsize(fp) // 1024, 'KB')
@@ -294,7 +348,7 @@ def build():
         print(meta['title'], len(qs), 'questions', len(passages), 'passages')
 
     exams.sort(key=lambda e: (-e['year'], -e['monthNo'], 0 if e['elective'] == '화법과 작문' else 1))
-    out = '/* 자동 생성 파일 — tools/build_mock_kor_g3.py · 고3 국어 모의고사 8회차(2026 03~07월 · 360문항 · 쌍둥이 720문항)\n   화법과 작문 / 언어와 매체 선택과목별 회차 · 쌍둥이 JSON + 문제지·해설지 PDF(줄바꿈 공백 복원) + 그림 문항 WebP · 조성호 검수 · 2026-12-19 탑재 */\n'
+    out = '/* 자동 생성 파일 — tools/build_mock_kor_g3.py · 고3 국어 모의고사 10회차(2026 03~09월 · 450문항 · 쌍둥이 900문항)\n   화법과 작문 / 언어와 매체 선택과목별 회차 · 쌍둥이 JSON + 문제지·해설지 PDF(줄바꿈 공백 복원) + 그림 문항 WebP · 조성호 검수 · 2026-12-19 탑재 */\n'
     out += 'window.KOR_MOCKS_G3 = ' + json.dumps(exams, ensure_ascii=False, separators=(',', ':')) + ';\n'
     open(OUT, 'w', encoding='utf-8').write(out)
     print('wrote', OUT, os.path.getsize(OUT), 'bytes')

@@ -6858,7 +6858,7 @@
           desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 교재에는 개념 단원이 없습니다' }) +
         /* 2026-12-18 원장님 — 모의고사는 교과서 → 문제집 다음 자리 */
         miniRow({ attr: 'data-cat="mock"', icon: '📝', title: '모의고사',
-          desc: '고1·고2·고3 40회차 · 2023~2026 학평 · EBSi 해설강의·쌍둥이' }) +
+          desc: '고1·고2·고3 42회차 · 2023~2026 학평 · EBSi 해설강의·쌍둥이' }) +
         miniRow({ attr: 'data-cat="all"', icon: '🗂️', title: '전체 단원',
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
         miniRow({ attr: 'data-cat="area"', icon: '🧭', title: '영역별',
