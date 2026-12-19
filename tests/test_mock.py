@@ -209,7 +209,7 @@ def data_tests_g3():
     qimg = [(e["id"], q["no"], q["qimg"]) for e in d for q in e["questions"] if q.get("qimg")]
     missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 3000)]
     per_exam = [sum(1 for q in e["questions"] if q.get("qimg")) for e in d]
-    ok("G3-8 그림 문항 37개 · 10회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 37 and all(n >= 1 for n in per_exam) and not missing,
+    ok("G3-8 그림 문항 38개 · 10회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 38 and all(n >= 1 for n in per_exam) and not missing,
        (len(qimg), per_exam, missing[:3]))
     ok("G3-8b 그림 파일은 assets/mock/kor/g3_*.webp", all(p.startswith("assets/mock/kor/g3_") and p.endswith(".webp") for _, _, p in qimg), qimg[:2])
 
@@ -284,6 +284,10 @@ def data_tests_g3():
        all(Q("g3-2026-09-eon", n).get("qimg", "").endswith("g3_2026-09-eon_%02d.webp" % n) for n in (40, 41, 44, 45))
        and Q("g3-2026-09-eon", 40)["answer"] == 1 and Q("g3-2026-09-eon", 41)["answer"] == 4
        and Q("g3-2026-09-eon", 44)["answer"] == 2 and Q("g3-2026-09-eon", 45)["answer"] == 5)
+    ok("G3-16f 09월 언매 39번 ㉠～㉢ 메모 상자 그림(지문에 글자가 없어 그림으로 붙임)",
+       Q("g3-2026-09-eon", 39)["qimg"].endswith("g3_2026-09-eon_39.webp")
+       and Q("g3-2026-09-eon", 39)["q"] == "㉠～㉢을 분석한 내용으로 적절하지 않은 것은? [3점]"
+       and Q("g3-2026-09-eon", 39)["answer"] == 4)
 
 
 class Q(http.server.SimpleHTTPRequestHandler):
