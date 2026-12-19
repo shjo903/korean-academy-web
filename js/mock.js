@@ -1,5 +1,5 @@
 /* ==========================================================================
-   국어끝판왕 · 모의고사 (고1·고2·고3 42회차 · 2023~2026 학평)
+   국어끝판왕 · 모의고사 (고1·고2·고3 88회차 · 2023~2026 학평·모평·수능)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
    · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261219a', 3: 'data/mock_kor_g3.js?v=20261219c' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261219a', 3: 'data/mock_kor_g3.js?v=20261220a' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -185,7 +185,7 @@
     var yrs = []; mocks.forEach(function (e) { if (yrs.indexOf(e.year) < 0) yrs.push(e.year); });
     yrs.sort(function (a, b) { return a - b; });
     var yrTxt = yrs.length > 1 ? (yrs[0] + '~' + yrs[yrs.length - 1]) : String(yrs[0] || '');
-    setHead('국어 모의고사', gl + ' · ' + yrTxt + (grade === 3 ? ' 학평·모평 ' : ' 학평 ') + mocks.length + '회차 · ' + totalQs() + '문항');
+    setHead('국어 모의고사', gl + ' · ' + yrTxt + (grade === 3 ? ' 학평·모평·수능 ' : ' 학평 ') + mocks.length + '회차 · ' + totalQs() + '문항');
     $('mkPrev').hidden = true; $('mkNext').hidden = true; $('mkScore').hidden = true;
     var years = [];
     mocks.forEach(function (e) { if (years.indexOf(e.year) < 0) years.push(e.year); });

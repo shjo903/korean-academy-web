@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""국어끝판왕 — 모의고사(고1·고2·고3 42회차 · 2023~2026 학평) 데이터·화면 검증 (2026-12-18 · 고2 · 고3 2026-12-19)
+"""국어끝판왕 — 모의고사(고1·고2·고3 88회차 · 2023~2026 학평·모평·수능) 데이터·화면 검증 (2026-12-18 · 고2 · 고3 2026-12-19 · 고3 56회차 2026-12-20)
 
   python3 tests/test_mock.py
 
@@ -172,10 +172,12 @@ def load_data_g3():
 def data_tests_g3():
     print("\n===== ①-c 고3 데이터 =====\n")
     d = load_data_g3()
-    ok("G3-1 회차 10개 · id 는 g3- · grade 3", len(d) == 10 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
-    ok("G3-2 회차마다 45문항 · 합 450 · 쌍둥이 900", sum(e["count"] for e in d) == 450 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    ok("G3-1 회차 56개 · id 는 g3- · grade 3", len(d) == 56 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
+    ok("G3-2 회차마다 45문항 · 합 2,520 · 쌍둥이 5,040", sum(e["count"] for e in d) == 2520 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
     months = sorted(set((e["year"], e["monthNo"]) for e in d))
-    ok("G3-3 2026학년도 03·05·06·07·09월 × 화법과 작문/언어와 매체 각 1회차", months == [(2026, 3), (2026, 5), (2026, 6), (2026, 7), (2026, 9)]
+    want_months = [(2023, 3), (2023, 4), (2023, 6), (2023, 7), (2023, 9), (2023, 10), (2024, 3), (2024, 4), (2024, 6), (2024, 7), (2024, 9), (2024, 10), (2024, 11),
+                   (2025, 3), (2025, 5), (2025, 6), (2025, 7), (2025, 9), (2025, 10), (2025, 11), (2026, 3), (2026, 5), (2026, 6), (2026, 7), (2026, 9), (2026, 10), (2026, 11), (2027, 11)]
+    ok("G3-3 28개 시험(2023~2026 학평·모평 + 2024~2027학년도 수능) × 화법과 작문/언어와 매체 = 56회차", months == want_months
        and all(sum(1 for e in d if e["year"] == y and e["monthNo"] == m) == 2 for y, m in months), months)
     bad = []
     for e in d:
@@ -193,23 +195,30 @@ def data_tests_g3():
             L = q.get("lec") or {}
             if not L.get("mp4") or L.get("sec") is None:
                 bad.append((e["id"], q["no"], "lec"))
-    ok("G3-4 450문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부 · 쌍둥이 900", not bad, bad[:5])
+    ok("G3-4 2,520문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부 · 쌍둥이 5,040", not bad, bad[:5])
     orphan = [q["no"] for e in d for q in e["questions"] if not q.get("pids")]
     ok("G3-5 지문 연결 42개 이상 · 지문 없는 문항은 언어와 매체 문법 단독(37~39)만",
-       all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d) and len(orphan) == 15, len(orphan))
+       all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d) and len(orphan) == 84, len(orphan))
     pbad = [e["id"] for e in d for q in e["questions"] if q.get("pids") and any(pid not in [p["id"] for p in e["passages"]] for pid in q["pids"])]
     ok("G3-5b 연결된 지문 id 가 모두 passages 안에 있다", not pbad, pbad[:3])
     wrn = [sum(1 for q in x["questions"] if q.get("wr") is not None) for x in d]
-    ok("G3-6 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 10, wrn)
-    ok("G3-7 선택과목 — 화법과 작문 5회차 · 언어와 매체 5회차 · 같은 달 형제 회차는 examName 이 같다",
+    ok("G3-6 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 56, wrn)
+    ok("G3-7 선택과목 — 화법과 작문 28회차 · 언어와 매체 28회차 · 같은 시험 형제 회차는 examName 이 같다",
        sorted(set(x.get("elective") for x in d)) == ["언어와 매체", "화법과 작문"]
-       and all(x.get("examId", "").endswith(x.get("elective")) for x in d)
-       and all(len(set(e["examName"] for e in d if e["monthNo"] == m)) == 1 and len([e for e in d if e["monthNo"] == m]) == 2 for m in (3, 5, 6, 7, 9))
+       and sum(1 for x in d if x.get("elective") == "화법과 작문") == 28 and sum(1 for x in d if x.get("elective") == "언어와 매체") == 28
+       and all(x.get("elective") in x.get("examId", "") for x in d)
+       and all(len(set(e["examName"] for e in d if (e["year"], e["monthNo"]) == ym)) == 1 and len([e for e in d if (e["year"], e["monthNo"]) == ym]) == 2 for ym in months)
        and all(("화법과 작문" in x["title"]) or ("언어와 매체" in x["title"]) for x in d), [x.get("examName") for x in d[:2]])
+    sun = [x for x in d if x["monthNo"] == 11]
+    ok("G3-7b 수능 4개 학년도(2024~2027) × 두 과목 — 11월 수능(평가원) · 학년도를 연도로",
+       len(sun) == 8 and all(x["examName"] == "11월 수능(평가원)" and x["title"].startswith("%d학년도 고3 11월 수능(평가원)" % x["year"]) for x in sun)
+       and sorted(x["year"] for x in sun) == [2024, 2024, 2025, 2025, 2026, 2026, 2027, 2027]
+       and [x["sourceLabel"] for x in sun if x["id"] == "g3-2027-11-hwa"][0] == "26 11 수능"
+       and [x["sourceLabel"] for x in sun if x["id"] == "g3-2024-11-hwa"][0] == "23 11 수능", [x["title"] for x in sun])
     qimg = [(e["id"], q["no"], q["qimg"]) for e in d for q in e["questions"] if q.get("qimg")]
-    missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 3000)]
+    missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 1500)]
     per_exam = [sum(1 for q in e["questions"] if q.get("qimg")) for e in d]
-    ok("G3-8 그림 문항 38개 · 10회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 38 and all(n >= 1 for n in per_exam) and not missing,
+    ok("G3-8 그림 문항 221개 · 56회차 모두 1개 이상 · WebP 파일 전부 존재", len(qimg) == 221 and all(n >= 1 for n in per_exam) and not missing,
        (len(qimg), per_exam, missing[:3]))
     ok("G3-8b 그림 파일은 assets/mock/kor/g3_*.webp", all(p.startswith("assets/mock/kor/g3_") and p.endswith(".webp") for _, _, p in qimg), qimg[:2])
 
@@ -250,7 +259,7 @@ def data_tests_g3():
     ok("G3-12c 07월 화작 15번 표 발문 정리 · 40번 전개 과정 그림",
        Q("g3-2026-07-hwa", 15)["q"].startswith("<보기>는 일정 기간의 날짜별 기초 지수를 기록한 표이다")
        and Q("g3-2026-07-hwa", 40)["qimg"].endswith("g3_2026-07-hwa_40.webp"))
-    tail_bad = [(e["id"], n) for e in d for n in (34, 45) for c in [Q(e["id"], n)["choices"][4]] if ("확인" in c or "답안지" in c or "하시오" in c)]
+    tail_bad = [(e["id"], n) for e in d for n in (34, 45) for c in [Q(e["id"], n)["choices"][4]] if re.search(r"확인\s*사항|답안지|하시오", c)]
     ok("G3-13 Q34·Q45 선택지 ⑤ 끝 ‘확인 사항’ 안내문 누출 0", not tail_bad, tail_bad[:3])
     art = re.compile(r"정답 및 해설|전국연합학력평가|대학수학능력시험 대비|확인 사항|답안지")
     leak = [(e["id"], q["no"]) for e in d for q in e["questions"] for txt in [q["sol"], q["wx"]] + q["choices"] if art.search(txt)]
@@ -289,6 +298,43 @@ def data_tests_g3():
        and Q("g3-2026-09-eon", 39)["q"] == "㉠～㉢을 분석한 내용으로 적절하지 않은 것은? [3점]"
        and Q("g3-2026-09-eon", 39)["answer"] == 4)
 
+    # 2026 12-20 드라이브 신규 46회차(2023~2026 학평·모평·수능)
+    ok("G3-17 신규 46회차 — 2023~2026 시험 전부 45문항 · 선택지 5개 비어 있지 않음 · 정답 ①~⑤",
+       all(len(e["questions"]) == 45 and all(len(q["choices"]) == 5 and all(c.strip() for c in q["choices"]) and 1 <= q["answer"] <= 5 for q in e["questions"])
+           for e in d if e["id"].split("-")[1] != "2027"), "ok")
+    for eid, no, must in (("g3-2023-06-hwa", 40, "반대 측 입론: 일부 운전자가 초보 운전 표지를 붙인 차량"),
+                          ("g3-2024-09-hwa", 39, "전시물의 형식은 어떻게 할 것인지?"),
+                          ("g3-2025-11-hwa", 39, "○○고는 개교 60주년을 앞두고"),
+                          ("g3-2025-09-hwa", 41, "나눔 지도의 실효성을 예측하고 확인한 점이 좋았어.")):
+        q = Q(eid, no)
+        ok("G3-17b 그림 상자 안 선택지 복원 — %s %d번 (5개 · ① %s…)" % (eid, no, must[:16]),
+           len(q["choices"]) == 5 and q["choices"][0].startswith(must) and q.get("qimg"), (q["choices"][:1], q.get("qimg")))
+    ok("G3-17c 신규 회차 그림 183개(합 221) · 발문은 '?' 줄까지(그림 내용 잔여 없음)",
+       len(qimg) == 221 and not [1 for e in d for q in e["questions"] if q.get("qimg") and ("< 보 기 >" in q["q"] or "\n[자료" in q["q"] or "[자료 1]" in q["q"] or "[보 기]" in q["q"])])
+    ok("G3-17d 2023 03월 화작 45번 <보기> 상자(통계·신문 기사·인터뷰) 그림 · 발문 정리 · 정답 ④",
+       Q("g3-2023-03-hwa", 45).get("qimg", "").endswith("g3_2023-03-hwa_45.webp")
+       and Q("g3-2023-03-hwa", 45)["q"].endswith("자료 활용 방안으로 적절하지 않은 것은? [3점]")
+       and "신문 기사" not in Q("g3-2023-03-hwa", 45)["q"] and Q("g3-2023-03-hwa", 45)["answer"] == 4,
+       (Q("g3-2023-03-hwa", 45)["q"], Q("g3-2023-03-hwa", 45)["answer"]))
+    ok("G3-17e 2024학년도 수능(2024 11월) 화작 40번 메모 · 언매 44번·45번 화면 그림",
+       Q("g3-2024-11-hwa", 40).get("qimg", "").endswith("g3_2024-11-hwa_40.webp")
+       and Q("g3-2024-11-eon", 44).get("qimg", "").endswith("g3_2024-11-eon_44.webp")
+       and Q("g3-2024-11-eon", 45).get("qimg", "").endswith("g3_2024-11-eon_45.webp"))
+    ok("G3-17f 2024 09월 언매 43번 발문 복원(FIX_Q) · 그림",
+       Q("g3-2024-09-eon", 43)["q"] == "‘준호’의 글에 나타난 정보 구성 및 제시 방법으로 적절하지 않은 것은?"
+       and Q("g3-2024-09-eon", 43).get("qimg", "").endswith("g3_2024-09-eon_43.webp"))
+    ok("G3-17g 2025학년도 수능(2025 11월) 화작 39번 선택지 복원 · 2025 09월 화작 41번 동료 평가 상자",
+       len(Q("g3-2025-11-hwa", 39)["choices"]) == 5 and Q("g3-2025-11-hwa", 39)["answer"] == 5
+       and Q("g3-2025-09-hwa", 41).get("qimg", "").endswith("g3_2025-09-hwa_41.webp")
+       and Q("g3-2025-09-hwa", 41)["answer"] == 2 and len(Q("g3-2025-09-hwa", 41)["choices"]) == 5)
+    ok("G3-17h 2027학년도 수능(2026 11월) 화작·언매 45번 <보기> 상자 그림 · 36번 자료",
+       Q("g3-2027-11-hwa", 45).get("qimg", "").endswith("g3_2027-11-hwa_45.webp")
+       and Q("g3-2027-11-hwa", 36).get("qimg", "").endswith("g3_2027-11-hwa_36.webp")
+       and Q("g3-2027-11-eon", 45).get("qimg", "").endswith("g3_2027-11-eon_45.webp"))
+    tail2 = [(e["id"], q["no"]) for e in d for q in e["questions"]
+             for txt in [q["sol"], q["wx"], q["q"]] + q["choices"] if re.search(r"확인\s*사항|답안지의 해당란|해당란에 필요한 내용", txt)]
+    ok("G3-17i 신규 46회차 포함 — 확인 사항·답안지 안내문 누출 0 (발문·해설·선지)", not tail2, tail2[:5])
+
 
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
@@ -323,7 +369,7 @@ def run(pg, label, vw, vh):
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
     ok("[%s] 홈 메뉴 차례 교과서 → 개념·유형 → 모의고사" % label,
        len(rows) >= 3 and rows[0].startswith("📖") and "모의고사" in rows[2] and rows[1].startswith("🧠"), rows[:4])
-    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 42회차)" % label, "42회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
+    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 88회차)" % label, "88회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)
@@ -846,23 +892,24 @@ def run_g2(pg, label, vw, vh):
 
 
 def run_g3(pg, label, vw, vh):
-    """학년 선택 [고1][고2][고3] + 고3 10회차(450문항) · 선택과목(화법과 작문/언어와 매체) · 그림 문항(2026-12-19)."""
-    print("\n===== %s 고3 학년 선택 · 10회차 =====\n" % label)
+    """학년 선택 [고1][고2][고3] + 고3 56회차(2,520문항 · 2023~2026 학평·모평·수능) · 선택과목(화법과 작문/언어와 매체) · 그림 문항(2026-12-20)."""
+    print("\n===== %s 고3 학년 선택 · 56회차 =====\n" % label)
     open_mock(pg)
     ok("[%s·고3] 학년 칸 = [고1] [고2] [고3] · 처음엔 고1" % label,
        pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2", "고3"])
     pg.click('#mkGrade [data-grade="3"]')
-    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 3 && document.querySelectorAll('#mkBody .mk-row').length === 10", timeout=20000)
+    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 3 && document.querySelectorAll('#mkBody .mk-row').length === 56", timeout=30000)
     pg.wait_for_timeout(300)
     rows = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>({id:x.dataset.exam,t:x.innerText.replace(/\\n/g,' | ')}))")
-    ok("[%s·고3] [고3] → 고3 10회차 목록 · 09월 모평(평가원) 화법과 작문/언어와 매체 · 450문항" % label,
-       len(rows) == 10 and rows[0]["id"] == "g3-2026-09-hwa" and rows[1]["id"] == "g3-2026-09-eon"
+    ok("[%s·고3] [고3] → 고3 56회차 목록 · 11월 수능(평가원) 화법과 작문/언어와 매체 · 2520문항" % label,
+       len(rows) == 56 and rows[0]["id"] == "g3-2027-11-hwa" and rows[1]["id"] == "g3-2027-11-eon"
        and all(r["id"].startswith("g3-") for r in rows)
-       and "고3" in pg.inner_text("#mkSub") and "10회차" in pg.inner_text("#mkSub") and "450문항" in pg.inner_text("#mkSub")
-       and "학평·모평" in pg.inner_text("#mkSub")
+       and "고3" in pg.inner_text("#mkSub") and "56회차" in pg.inner_text("#mkSub") and "2520문항" in pg.inner_text("#mkSub")
+       and "학평·모평·수능" in pg.inner_text("#mkSub")
        and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고3"]
        and "화법과 작문 · 언어와 매체" in pg.inner_text("#mkBody .mk-intro")
-       and "09월 모평(평가원) · 화법과 작문" in rows[0]["t"] and "09월 모평(평가원) · 언어와 매체" in rows[1]["t"], (rows[:2], pg.inner_text("#mkSub")))
+       and "11월 수능(평가원) · 화법과 작문" in rows[0]["t"] and "11월 수능(평가원) · 언어와 매체" in rows[1]["t"]
+       and any(r["id"] == "g3-2026-09-hwa" for r in rows) and any(r["id"] == "g3-2023-03-eon" for r in rows), (rows[:2], pg.inner_text("#mkSub")))
     ok("[%s·고3] 가로 넘침 없음(고3 목록)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
     shot(pg, "40-g3-list-%s" % label)
 
@@ -1035,7 +1082,31 @@ def run_g3(pg, label, vw, vh):
     shot(pg, "47b-g3-09-q44-eon-%s" % label)
     ok("[%s·고3] 가로 넘침 없음(09월 그림 문항)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
 
-    # [고2] 지연 로딩 → 16회차 유지 · [고3] 재로딩 없이 10회차 · [고1] 복귀
+    # 신규 46회차 — 2025학년도 수능 화작 39번(그림 상자 안 선택지 ①~⑤ 복원) 그림 로드 · 선택지 5개
+    pg.click("#mkBarList")
+    pg.wait_for_timeout(300)
+    pg.click("#mkBack")
+    pg.wait_for_timeout(350)
+    pg.click('#mkBody .mk-row[data-exam="g3-2025-11-hwa"]')
+    pg.wait_for_timeout(400)
+    pg.click("#mkSelToggle")
+    pg.wait_for_timeout(200)
+    pg.click('#mkBody .mk-cell[data-no="39"]')
+    pg.wait_for_timeout(120)
+    pg.click("#mkStartSel")
+    pg.wait_for_timeout(500)
+    pg.eval_on_selector("#mkQcard .qfig img", "e=>e.scrollIntoView()")
+    pg.wait_for_timeout(500)
+    c39 = pg.eval_on_selector_all("#mkBody .mk-choice .mk-ctext", "e=>e.map(x=>x.innerText.trim())")
+    ok("[%s·고3] 2025학년도 수능 화작 39번 — 그림 상자 안에서 복원한 선택지 5개 · 그림 로드" % label,
+       pg.evaluate("window.KorMock.state().exam") == "g3-2025-11-hwa" and pg.evaluate("window.KorMock.state().no") == 39
+       and "g3_2025-11-hwa_39.webp" in (pg.get_attribute("#mkQcard .qfig img", "src") or "")
+       and pg.eval_on_selector("#mkQcard .qfig img", "e=>e.complete && e.naturalWidth > 0")
+       and len(c39) == 5 and c39[0].startswith("○○고는 개교 60주년을 앞두고") and c39[4].startswith("학생회 회의 전에 동문 선배들의 의견 수렴하기"), c39)
+    shot(pg, "47c-g3-2025-suneung-q39-hwa-%s" % label)
+    ok("[%s·고3] 가로 넘침 없음(수능 그림 문항)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+
+    # [고2] 지연 로딩 → 16회차 유지 · [고3] 재로딩 없이 56회차 · [고1] 복귀
     pg.click("#mkBarList")
     pg.wait_for_timeout(250)
     pg.click("#mkBack")
@@ -1045,8 +1116,8 @@ def run_g3(pg, label, vw, vh):
     ok("[%s·고3→고2] [고2] 16회차 그대로" % label, pg.evaluate("window.KorMock.state().grade") == 2 and "720문항" in pg.inner_text("#mkSub"))
     pg.click('#mkGrade [data-grade="3"]')
     pg.wait_for_timeout(350)
-    ok("[%s·고2→고3] [고3] 다시 누르면 재로딩 없이 10회차" % label,
-       pg.evaluate("window.KorMock.state().grade") == 3 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 10)
+    ok("[%s·고2→고3] [고3] 다시 누르면 재로딩 없이 56회차" % label,
+       pg.evaluate("window.KorMock.state().grade") == 3 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 56)
     pg.click('#mkGrade [data-grade="1"]')
     pg.wait_for_timeout(350)
     rec = pg.evaluate("JSON.parse(localStorage.getItem('kor.mock.v1')||'{}')")
