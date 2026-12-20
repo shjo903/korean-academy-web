@@ -2,7 +2,7 @@
   "id": "/",
   "name": "국어끝판왕 · 국어 학습",
   "short_name": "국어끝판왕",
-  "description": "수학을풀다학원 국어 학습 (맞춤법·문해력·내신·수능, 공식 마스코트 코카)",
+  "description": "수학을풀다학원 국어 학습 (맞춤법·문해력·내신·수능)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
