@@ -633,33 +633,31 @@ body.np-open .shell { padding-bottom: 268px; }
 .actionbar .inner .btn.primary { background: var(--tone); box-shadow: 0 8px 20px rgba(76, 110, 245, .22); }
 
 /* ---------- 4. 채점 표시 — 색연필 동그라미(정답) · 색연필 별표(오답) ----------
-   크라우드픽 손글씨 색연필 사진과 똑같이 가늘고 질감 있는 선.
-   정답 = 290×192 가로 타원 동그라미, 오답 = 220×220 별표. 같은 색연필 질감 필터. */
+   2026-12-20 원장님이 직접 빨간 색연필로 그려 보낸 손그림 PNG 로 교체.
+   정답 = assets/red_pencil_circle.png(560×559) · 오답 = assets/red_pencil_star.png(534×560).
+   기존 팝 애니메이션(pmPop)·위치·pointer-events:none 은 그대로 둔다. */
 .pencil-mark {
-  position: absolute; top: -12px; right: -2px; width: 290px; height: 192px;
+  position: absolute; top: -12px; right: 0; width: 240px; height: 240px;
   pointer-events: none; display: none; z-index: 5;
 }
 .pencil-mark.show { display: block; animation: pmPop .25s ease-out; }
-.pencil-mark svg { width: 100%; height: 100%; overflow: visible; }
-.pencil-mark .pen { stroke-dasharray: 620; stroke-dashoffset: 620; }
-.pencil-mark.show .pen { animation: pmDraw .48s cubic-bezier(.35, .05, .25, 1) forwards; }
-@keyframes pmDraw { to { stroke-dashoffset: 0; } }
+.pencil-mark img { width: 100%; height: 100%; object-fit: contain; display: block;
+  pointer-events: none; user-select: none; -webkit-user-drag: none; }
 @keyframes pmPop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .star-mark {
-  position: absolute; top: -14px; right: 12px; width: 220px; height: 220px;
+  position: absolute; top: -14px; right: 10px; width: 200px; height: 200px;
   pointer-events: none; display: none; z-index: 5;
 }
-.star-mark svg { width: 100%; height: 100%; overflow: visible; }
-.star-mark .pen { stroke-dasharray: 820; stroke-dashoffset: 820; }
+.star-mark img { width: 100%; height: 100%; object-fit: contain; display: block;
+  pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .star-mark.show { display: block; animation: pmPop .2s ease-out; }
-.star-mark.show .pen { animation: pmDraw .48s cubic-bezier(.35, .05, .25, 1) forwards; }
 .pm-host { position: relative; }
 /* 작은 카드(쪼개기·말풍선)에서는 같은 모양을 조금 작게 — 본문을 가리지 않게 */
-.pm-host.pm-sm .pencil-mark { width: 220px; height: 146px; top: -8px; right: -2px; }
+.pm-host.pm-sm .pencil-mark { width: 180px; height: 180px; top: -8px; right: -2px; }
 .pm-host.pm-sm .star-mark { width: 150px; height: 150px; top: -10px; right: 4px; }
 @media (max-width: 480px) {
-  .pencil-mark { width: 240px; height: 160px; top: -10px; }
-  .star-mark { width: 180px; height: 180px; top: -10px; right: 6px; }
+  .pencil-mark { width: 190px; height: 190px; top: -10px; }
+  .star-mark { width: 170px; height: 170px; top: -10px; right: 6px; }
 }
 
 /* ---------- 5. 리포트 · 게임 · 암기법 ---------- */

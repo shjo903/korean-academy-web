@@ -1327,14 +1327,12 @@
      본문 카드 안의 작은 시계는 지우고, 스크롤해도 보이는 헤더의 #qTimerTop 하나만 남긴다. */
   function qTimerChip() { return ''; }
 
-  /* 오답·시간 초과 표시 — 색연필 한붙그림 오각별. 문제를 가리지 않게 번호 옆에 작게 들어간다. */
+  /* 오답·시간 초과 표시 — 원장님 빨간 색연필 손그림 별(assets/red_pencil_star.png). 문제를 가리지 않게 번호 옆에 작게 들어간다. (2026-12-20 손그림 교체) */
   function missStarHtml() {
     if (!unit || !engine || !missKey) return '';
     var cur = engine.current();
     if (markKeyOf(cur) !== missKey) return '';
-    var d = 'M30.8 4.8 Q37.5 28.8 45.9 52.2 Q26 37.4 5.2 24.1 Q30 24.1 54.9 22.7 Q34.2 36.9 14.4 52.3 Q23.3 29.8 30.6 6.9';
-    return '<span class="missstar" aria-hidden="true" title="다시 볼 문제"><svg viewBox="0 0 60 62" focusable="false">' +
-      '<path pathLength="100" d="' + d + '"/><path class="p2" pathLength="100" d="' + d + '"/></svg></span>';
+    return '<span class="missstar" aria-hidden="true" title="다시 볼 문제"><img src="assets/red_pencil_star.png" alt="" draggable="false"></span>';
   }
 
   /* 2026-12-03 사용자 지정 — "타이머는 남은시간 글자는 빼고 폭을 줄여서 조금 위로 올리고

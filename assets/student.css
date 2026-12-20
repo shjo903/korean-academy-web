@@ -73,17 +73,13 @@
   border:1px dashed #C3E3D0;border-radius:11px;padding:8px 11px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .autonext .linkbtn{border:0;background:none;padding:0;color:#356B4E;font-weight:900;text-decoration:underline;cursor:pointer;font-size:12.5px}
 
-/* ---------- 정답 표시: 선생님 빨간펜 채점 동그라미 (수학 앱과 같은 SVG) ----------
-   채워진 붓선(굵기 강약·뾰족한 꼬리)을 흰 펜선 마스크로 따라 그리듯 드러낸다. */
+/* ---------- 정답 표시: 원장님 빨간 색연필 손그림 동그라미 (2026-12-20 PNG 교체) ----------
+   채점한 뒤 화면 가운데에 큰 손그림 동그라미가 떴다가 사라진다. */
 .stampmark{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:75}
-.stampmark svg{width:min(56vmin,420px);height:auto;overflow:visible;transform:rotate(-3deg)}
-.stampmark .brush{fill:#d81f28}
-.stampmark .brush2{fill:#f0525a;opacity:.55}
-.stampmark .pen{fill:none;stroke:#fff;stroke-width:30;stroke-linecap:round;stroke-dasharray:459;stroke-dashoffset:459}
-.stampmark.show .pen{animation:stampDraw .55s cubic-bezier(.35,.05,.25,1) forwards}
+.stampmark img{width:min(44vmin,330px);height:auto;aspect-ratio:560/559;overflow:visible;transform:rotate(-3deg);
+  filter:drop-shadow(0 3px 8px rgba(207,21,29,.12));pointer-events:none;user-select:none;-webkit-user-drag:none}
 .stampmark.show{animation:stampFade 2.4s ease forwards}
 .stampmark.show.hold{animation:none;opacity:.95}   /* 자동 넘김을 멈추면 다음 문제까지 동그라미 유지 */
-@keyframes stampDraw{from{stroke-dashoffset:459}to{stroke-dashoffset:0}}
 @keyframes stampFade{0%,85%{opacity:1}100%{opacity:0}}
 
 /* ---------- 단계·단원 만점 측하: 선생님 빨간펜 손글씨 100 + 밑줄 두 줄 ---------- */
@@ -120,15 +116,13 @@
 .order-item .idx{width:30px;height:30px;flex:0 0 auto;border-radius:50%;background:var(--sage-50);display:grid;place-items:center;font-size:14px;font-weight:900;color:var(--ink2)}
 @media (max-width:520px){.match-cols{grid-template-columns:1fr 1fr;gap:7px}.match-btn{font-size:12.5px;min-height:58px}}
 
-/* ---------- 오답·시간 초과: 색연필 오각별 도장 (문제를 가리지 않게 번호 옆) ---------- */
-.missstar{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:52px;height:52px;
-  margin:-9px 2px -9px -4px;vertical-align:middle}
-.missstar svg{width:100%;height:auto;overflow:visible;transform:rotate(-8deg)}
-.missstar path{fill:none;stroke:#e8734f;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;
-  stroke-dasharray:100;stroke-dashoffset:100;animation:missDraw .5s cubic-bezier(.4,.05,.3,1) forwards}
-.missstar .p2{stroke-width:1.5;opacity:.45;transform:translate(.7px,.6px);animation-delay:.12s}
-@keyframes missDraw{to{stroke-dashoffset:0}}
-@media (max-width:430px){.missstar{width:44px;height:44px;margin-top:-7px;margin-bottom:-7px}}
+/* ---------- 오답·시간 초과: 빨간 색연필 손그림 별 (문제를 가리지 않게 번호 옆) ----------
+   2026-12-20 원장님이 그려 보낸 assets/red_pencil_star.png 로 교체 */
+.missstar{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:46px;height:46px;
+  margin:-6px 2px -6px -4px;vertical-align:middle}
+.missstar img{width:100%;height:100%;object-fit:contain;display:block;transform:rotate(-8deg);
+  pointer-events:none;user-select:none;-webkit-user-drag:none}
+@media (max-width:430px){.missstar{width:40px;height:40px;margin-top:-5px;margin-bottom:-5px}}
 
 /* ---------- 원장님·선생님 미리보기 ---------- */
 .linkbtn{border:0;background:none;padding:0;color:var(--acc);font-weight:800;font-size:12.5px;

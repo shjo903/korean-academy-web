@@ -207,8 +207,12 @@ def run(pg, label, vw, vh):
     if mark["circle"]:
         cw = float(mark["w"].replace("px", "") or 0)
         ch = float(mark["h"].replace("px", "") or 0)
-        ok("[%s] 동그라미는 1.52:1 가로 타원(최대 290×192)" % label,
-           190 <= cw <= 320 and ch > 0 and 1.45 <= (cw / ch) <= 1.6, mark)
+        ok("[%s] 동그라미는 1:1 손그림(최대 240×240)" % label,
+           150 <= cw <= 245 and ch > 0 and 0.95 <= (cw / ch) <= 1.05, mark)
+        img = pg.evaluate("""()=>{var i=document.querySelector('#lessonBody .pencil-mark img');
+            return i?{src:i.getAttribute('src'), ok:i.complete && i.naturalWidth>0}:null;}""")
+        ok("[%s] 동그라미 그림 = red_pencil_circle.png 로드됨" % label,
+           bool(img and img["src"] == "assets/red_pencil_circle.png" and img["ok"]), img)
     ok("[%s] 채점하면 화면 맨 위로" % label, pg.evaluate("window.scrollY") <= 4, pg.evaluate("window.scrollY"))
     shot(pg, "05-mc-graded-%s" % label)
 
@@ -225,6 +229,10 @@ def run(pg, label, vw, vh):
     if star:
         sw = float(pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#lessonBody .star-mark')).width)") or 0)
         ok("[%s] 별표는 정사각(최대 210)" % label, 140 <= sw <= 225, sw)
+        simg = pg.evaluate("""()=>{var i=document.querySelector('#lessonBody .star-mark img');
+            return i?{src:i.getAttribute('src'), ok:i.complete && i.naturalWidth>0}:null;}""")
+        ok("[%s] 별표 그림 = red_pencil_star.png 로드됨" % label,
+           bool(simg and simg["src"] == "assets/red_pencil_star.png" and simg["ok"]), simg)
     ok("[%s] 오답이면 색연필 별표" % label, star, pg.evaluate("document.querySelector('#lessonBody').innerHTML.slice(0,120)"))
     shot(pg, "06-mc-wrong-%s" % label)
 

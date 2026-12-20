@@ -117,8 +117,11 @@ runMain(async function(){
   answerCurrentBlank();
   await settle(5);
   T('4-6 정답이면 큰 빨간 동그라미', App.stampShown() && $('stampMark').className.indexOf('show') >= 0, $('stampMark').className);
-  T('4-7 동그라미 SVG 두 겹 붓선', $('stampMark').querySelectorAll('.brush').length + $('stampMark').querySelectorAll('.brush2').length === 2,
-    $('stampMark').querySelectorAll('.brush').length + ' / ' + $('stampMark').querySelectorAll('.brush2').length);
+  T('4-7 동그라미 = 손그림 PNG(red_pencil_circle.png)', (function(){
+    var i = $('stampMark').querySelector('img');
+    return !!i && String(i.getAttribute('src')).indexOf('red_pencil_circle.png') >= 0 &&
+      $('stampMark').querySelectorAll('.brush').length === 0;
+  })(), $('stampMark').innerHTML.slice(0, 80));
   T('4-8 정답이면 오각별 없음', !App.missStarShown());
   T('4-9 자동 넘김 예약', App.autoPending());
   T('4-10 0.9초 뒤', App.autoDelay() === 900, App.autoDelay());

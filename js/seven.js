@@ -1,17 +1,18 @@
 /* ==========================================================================
    국어끝판왕 · 세븐 파스텔 공통 스크립트 (2026-12-15 원장님 최종 확정)
    기준: `work/demo-seven-english/index.html` · 영어끝판왕 `js/seven.js` (같은 표준)
-   - 채점 표시: 정답 = 크라우드픽 손글씨 색연필 동그라미(290×192·선 3.6),
-                오답 = 같은 색연필 별표(220×220·선 3.4)
+   - 채점 표시: 정답 = 빨간 색연필 손그림 동그라미, 오답 = 빨간 색연필 손그림 별표
+     (2026-12-20 원장님이 직접 그려 보낸 손그림 PNG — assets/red_pencil_circle.png · assets/red_pencil_star.png 로 교체)
    - 채점하면 화면 맨 위로 부드럽게 올라가 표시·결과를 바로 보게 한다
    - 숫자 키패드: 평소 감춰 두고 숫자 칸을 눌렀을 때만 올라온다
    ========================================================================== */
 (function () {
   'use strict';
 
-  /* 수학 앱 tools/make_stamp.py · tools/make_star.py 원본 궤적 */
-  var CIRCLE_D = 'M 122 186 C 148 164, 192 136, 215 112 C 242 82, 248 45, 196 28 C 145 12, 62 22, 38 56 C 18 84, 35 112, 82 118 C 122 122, 168 120, 202 118';
-  var STAR_D = 'M 152 54 L 114 184 Q 90 120, 66 56 Q 128 84, 184 120 Q 112 128, 42 134 Q 106 86, 168 20';
+  /* 손그림 채점 표시 — 원장님 빨간 색연필 그림 그대로 (downloads/red_pencil_*.png → 560px) */
+  var CIRCLE_SRC = 'assets/red_pencil_circle.png';
+  var STAR_SRC = 'assets/red_pencil_star.png';
+  var CIRCLE_RATIO = 559 / 560;      /* 원본 560×559 */
 
   var TONES = ['lavender', 'sky', 'green', 'orange', 'yellow', 'pink', 'blueberry', 'sage', 'rose'];
   var markSeq = 0;
@@ -27,39 +28,21 @@
 
   function svgEl(name) { return document.createElementNS('http://www.w3.org/2000/svg', name); }
 
-  /* 정답 — 색연필 질감의 가로로 긴 타원 동그라미 (크라우드픽 사진과 같은 모양) */
+  /* 정답 — 빨간 색연필 손그림 동그라미 (560×559) */
   function circleMark() {
-    var id = 'crayonTex' + (++markSeq);
     var wrap = document.createElement('span');
     wrap.className = 'pencil-mark';
     wrap.setAttribute('aria-hidden', 'true');
-    wrap.innerHTML =
-      '<svg viewBox="0 0 300 200" focusable="false">' +
-      '<defs><filter id="' + id + '" x="-5%" y="-5%" width="110%" height="110%">' +
-      '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" result="noise"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>' +
-      '</filter></defs>' +
-      '<path class="pen" filter="url(#' + id + ')" d="' + CIRCLE_D + '" fill="none" stroke="#eb1c24"' +
-      ' stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.94"/>' +
-      '</svg>';
+    wrap.innerHTML = '<img src="' + CIRCLE_SRC + '" alt="" draggable="false" focusable="false">';
     return wrap;
   }
 
-  /* 오답 — 크라우드픽 손글씨 빨간펜 별표 (동그라미와 같은 색연필 질감) */
+  /* 오답 — 빨간 색연필 손그림 별표 (534×560) */
   function starMark() {
-    var id = 'crayonTex' + (++markSeq);
     var wrap = document.createElement('span');
     wrap.className = 'star-mark';
     wrap.setAttribute('aria-hidden', 'true');
-    wrap.innerHTML =
-      '<svg viewBox="0 0 220 220" focusable="false">' +
-      '<defs><filter id="' + id + '" x="-5%" y="-5%" width="110%" height="110%">' +
-      '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" result="noise"/>' +
-      '<feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>' +
-      '</filter></defs>' +
-      '<path class="pen" filter="url(#' + id + ')" d="' + STAR_D + '" fill="none" stroke="#eb1c24"' +
-      ' stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.94"/>' +
-      '</svg>';
+    wrap.innerHTML = '<img src="' + STAR_SRC + '" alt="" draggable="false" focusable="false">';
     return wrap;
   }
 
@@ -73,15 +56,6 @@
 
     var el = (ok === false) ? starMark() : circleMark();
     host.appendChild(el);
-    /* 선 길이를 실제로 재어 dasharray 를 맞춘다 — 어떤 크기로 그려도 한 번에 쓱 그려진다 */
-    var pen = el.querySelector ? el.querySelector('.pen') : null;
-    if (pen && pen.getTotalLength) {
-      try {
-        var len = Math.ceil(pen.getTotalLength());
-        pen.setAttribute('stroke-dasharray', String(len));
-        pen.setAttribute('stroke-dashoffset', String(len));
-      } catch (e) {}
-    }
     void el.getBoundingClientRect();
     el.classList.add('show');
     if (mode !== 'none') reveal(host, mode);
@@ -95,7 +69,7 @@
     var maxW = Math.max(160, h.width - 16);
     var w, hh;
     if (isStar) { w = Math.min(Math.max(t.width * 0.62, 150), Math.min(210, maxW)); hh = w; }
-    else { w = Math.min(Math.max(t.width * 0.74, 200), Math.min(320, maxW)); hh = w / 1.52; }
+    else { w = Math.min(Math.max(t.width * 0.5, 160), Math.min(240, maxW)); hh = w * CIRCLE_RATIO; }
     var left = t.left - h.left + t.width / 2 - w / 2;
     var top = t.top - h.top + t.height / 2 - hh / 2;
     left = Math.max(-8, Math.min(left, h.width - w + 8));
@@ -236,4 +210,12 @@
     openPad: openPad,
     closePad: closePad
   };
+
+  /* 손그림 채점 PNG 두 장을 미리 받아 둔다 — 채점하는 순간 바로 뜨게 (2026-12-20) */
+  try {
+    if (typeof Image !== 'undefined') {
+      var pre1 = new Image(); pre1.src = CIRCLE_SRC;
+      var pre2 = new Image(); pre2.src = STAR_SRC;
+    }
+  } catch (e) {}
 })();
