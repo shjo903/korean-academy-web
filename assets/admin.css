@@ -96,3 +96,6 @@
   .rank-card .rr{grid-template-columns:22px 1fr 64px;row-gap:2px}
   .rank-card .rr .cs{grid-column:2 / -1;text-align:left}
 }
+
+/* 2026-12-20 — 금빛 세잎매듭 심볼(이미지) 머리 아이콘 */
+img.mark{background:transparent !important;box-shadow:none !important;object-fit:contain;padding:0}

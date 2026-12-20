@@ -138,6 +138,10 @@ body {
   background: linear-gradient(180deg, #FBFAFF 0%, var(--p1-bg) 100%);
   border-radius: 22px; text-align: center;
 }
+.sev-hero .sev-hero-logo {
+  width: min(100%, 300px); height: auto; object-fit: contain; display: block;
+  border-radius: 8px; margin-bottom: 4px;
+}
 .sev-hero .sev-coka {
   width: 88px; height: 88px; object-fit: contain; display: block;
 }
@@ -148,6 +152,8 @@ body {
 .login-brand { gap: 10px; margin: 2px 2px 6px; justify-content: center; }
 .login-brand .mascot { display: none; }
 .login-brand h1 { font-size: 24px; letter-spacing: -.03em; color: var(--sev-ink); }
+/* 2026-12-20 — 머리 아이콘은 금빛 세잎매듭 심볼(이미지) */
+img.mark { background: transparent !important; box-shadow: none !important; object-fit: contain; padding: 0; }
 .login-card .field { margin: 10px 0; }
 .login-card .field label { font-size: 13px; font-weight: 800; color: var(--sev-sub); margin-bottom: 5px; }
 .login-card .input {

@@ -62,7 +62,7 @@ def run(pg, label, vw, vh):
     pg.goto(BASE, wait_until="load")
     pg.wait_for_timeout(900)
     ok("[%s] 로그인 화면" % label, pg.evaluate("window.KorApp.state().view") == "login")
-    ok("[%s] 코카 인트로 그림" % label, bool(pg.query_selector("#loginView .sev-hero .sev-coka")))
+    ok("[%s] 금빛 로고 그림" % label, bool(pg.query_selector("#loginView .sev-hero .sev-hero-logo")))
     # 2026-12-16 원장님 #85089 — 인트로는 둥근 라운드 대신 각진 사각(영어끝판왕 커밋 2d57076과 같은 톤)
     ok("[%s] 인트로 카드 각진 사각(4px 이하)" % label,
        pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.login-card')).borderRadius)") <= 4,
