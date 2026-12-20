@@ -139,8 +139,9 @@ body {
   border-radius: 22px; text-align: center;
 }
 .sev-hero .sev-hero-logo {
-  width: min(100%, 300px); height: auto; object-fit: contain; display: block;
-  border-radius: 8px; margin-bottom: 4px;
+  /* 2026-12-20 둥근 정사각형 로고 배지 — 기존 로고와 세로 길이 같은 78×78 */
+  width: 78px; height: 78px; aspect-ratio: 1 / 1; object-fit: contain; display: block;
+  border-radius: 16%; margin-bottom: 4px;
 }
 .sev-hero .sev-coka {
   width: 88px; height: 88px; object-fit: contain; display: block;
