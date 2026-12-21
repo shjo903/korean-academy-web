@@ -3,7 +3,7 @@
    --------------------------------------------------------------------------
    · 로그인 카드 대표 제목 · 홈 머리: 투명 PNG(brush_title_korean.png)를 글자 자리에 겹쳐 보여 준다.
      (요소의 글자는 그대로 두고 font-size:0 으로 숨긴다 — 스크린리더·검색에는 앱 이름이 남는다)
-   · 서랍(≡·⋯) 제목 · 선생님 화면 제목: 로컬 붓글씨 웹폰트 BrushTitle(East Sea Dokdo, SIL OFL) — 외부 CDN 없음.
+   · 서랍(≡·⋯) 제목 · 선생님 화면 제목: 로컬 붓글씨 웹폰트 BrushTitle(연성 Yeon Sung, SIL OFL) — 외부 CDN 없음.
    본문·문제·보기·수식·숫자 글꼴은 건드리지 않는다.
    ========================================================================== */
 @font-face{
@@ -32,16 +32,16 @@
 
 /* 3) 서랍(≡·⋯) 제목 — 오늘 · 내 정보 · 더 보기 */
 .msheet-h b{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:22px; letter-spacing:0; color:#7A4B06; line-height:1.1;
 }
 
 /* 4) 선생님 화면(admin.html) 대표 제목 — 국어끝판왕 · 선생님 (붓글씨) */
 .login-brand h1{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:28px; letter-spacing:0; line-height:1.12; color:#7A4B06;
 }
 #adminView .top .brand .unit{
-  font-family:'BrushTitle','East Sea Dokdo',cursive; font-weight:400;
+  font-family:'BrushTitle','YeonSung',cursive; font-weight:400;
   font-size:19px; letter-spacing:0; line-height:1.1; color:#7A4B06;
 }
