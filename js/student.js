@@ -548,7 +548,7 @@
       var lockedSub = !!forced && s.id !== forced;
       return '<button class="stab' + (s.id === subject ? ' on' : '') + (lockedSub ? ' locked' : '') + '" data-sub="' + s.id + '"' +
         ' style="--sc:' + s.color + ';--sc-soft:' + s.soft + ';--sc-deep:' + (s.deep || s.color) + '">' +
-        '<span class="mk">' + (lockedSub ? '🔒' : s.mark) + '</span><span class="nm">' + esc(s.name) + '</span>' +
+        '<span class="mk">' + (lockedSub ? '🔒' : (CG_SUB_ICON[s.id] ? cgIcon(CG_SUB_ICON[s.id]) : s.mark)) + '</span><span class="nm">' + esc(s.name) + '</span>' +
         '<span class="tg">' + esc(lockedSub ? '오늘 진도 아님' : (s.tagline || '')) + '</span></button>';
     }).join('');
     n.querySelectorAll('[data-sub]').forEach(function (b) {
@@ -6568,6 +6568,11 @@
     return b === null ? n : n + (b ? '아' : '야');
   }
   function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  /* 2026-12-24 차콜×골드 홈 — 픽사풍 3D 아이콘 (assets/cg-icons/*.webp · 320px 투명 WebP) */
+  function cgIcon(name) {
+    return '<img class="cg3d" src="assets/cg-icons/' + name + '.webp?v=20261224a" alt="" aria-hidden="true" draggable="false">';
+  }
+  var CG_SUB_ICON = { ele: 'sprout', mid: 'notebook', hig: 'trophy' };
   function miniRow(o) {
     var tag = o.tag || 'button';
     return '<' + tag + ' class="mrow' + (o.cls ? ' ' + o.cls : '') + '" ' + (o.attr || '') +
@@ -6686,7 +6691,7 @@
     var long = String(badge).length > 2;
     /* 줄 전체가 누르는 자리(div) — 안에 인쇄 단추를 따로 둘 수 있게 버튼 대신 div */
     return miniRow({
-      tag: 'div',
+      tag: 'div', cls: 'cg-unit',
       attr: 'data-unit="' + esc(id) + '"',
       icon: esc(badge), ic2: 'badge' + (long ? ' long' : ''),
       style: '--sc:' + esc(s.color || '#2C4478'),
@@ -6828,6 +6833,9 @@
   function miniRender() {
     var grid = $('courseGrid');
     if (!grid) return;
+    /* 2026-12-24 — 목록을 바꾸면 맨 위부터 (큰 가로 타일 홈에서 아래 타일을 누르면 새 목록도 맨 위부터) */
+    var _rk = [mini.lv, mini.cat || '', mini.book || '', mini.area || '', mini.grade || '', subject].join('|');
+    if (mini._rk !== _rk) { mini._rk = _rk; if (window.scrollTo) window.scrollTo(0, 0); }
     if (!mini.grade) mini.grade = miniGradeDefault(subject);
     miniWelcome();
     miniTermStep();
@@ -6849,24 +6857,25 @@
       if (crumbs) crumbs.innerHTML = '';
       var due = mini.due < 0 ? 0 : mini.due;
       grid.innerHTML =
-        miniRow({ attr: 'data-cat="book"', icon: '📖', title: '교과서 단원',
+        /* 2026-12-24 — 차콜×골드 큰 가로 타일(.cg-big) + 픽사풍 3D 아이콘 */
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="book"', icon: cgIcon('textbook'), title: '교과서 단원',
           desc: nBook ? nBook + '단원 · 내신 교과서 진도(' + esc(Object.keys(books).filter(function (b) { return b !== '공통'; }).join(' · ') || '교과서') + ')'
                       : '이 교재에는 교과서 단원이 없습니다' }) +
-        miniRow({ attr: 'data-cat="common"', icon: '🧠', title: '개념·유형 단원',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="common"', icon: cgIcon('concept'), title: '개념·유형 단원',
           desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 교재에는 개념 단원이 없습니다' }) +
         /* 2026-12-18 원장님 — 모의고사는 교과서 → 문제집 다음 자리 */
-        miniRow({ attr: 'data-cat="mock"', icon: '📝', title: '모의고사',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="mock"', icon: cgIcon('mock'), title: '모의고사',
           desc: '고1·고2·고3 88회차 · 2023~2026 학평·모평·수능 · EBSi 해설강의·쌍둥이' }) +
-        miniRow({ attr: 'data-cat="all"', icon: '🗂️', title: '전체 단원',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="all"', icon: cgIcon('all'), title: '전체 단원',
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
-        miniRow({ attr: 'data-cat="area"', icon: '🧭', title: '영역별',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
           desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
-        '<div style="height:4px"></div>' +
-        miniRow({ attr: 'data-cat="due"', icon: '🔁', title: '누적오답',
+        '<div class="cg-gap" style="height:4px"></div>' +
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="due"', icon: cgIcon('due'), title: '누적오답',
           desc: mini.due < 0 ? '확인 중…' : (due ? '오늘 복습 ' + due + '문항' : '오늘 복습할 오답이 없어요') }) +
-        miniRow({ attr: 'data-cat="ency"', icon: '💡', title: '암기법 대백과',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="ency"', icon: cgIcon('ency'), title: '암기법 대백과',
           desc: '두문자 · 연상 · 비교표로 한 번에' }) +
-        miniRow({ attr: 'data-cat="game"', icon: '🎮', title: '게임',
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="game"', icon: cgIcon('game'), title: '게임',
           desc: '단원을 골라 ' + esc(s.name) + ' 게임으로 복습' });
       $all('#courseGrid [data-cat]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -6906,7 +6915,7 @@
       grid.innerHTML = MINI_AREAS.map(function (a) {
         var n = a.ids.filter(function (id) { return UNITS[id]; }).length;
         var sb0 = subjectOf(UNITS[a.ids[0]] ? UNITS[a.ids[0]].subject : subject);
-        return miniRow({ attr: 'data-area="' + a.key + '"', icon: a.icon, ic2: 'dot',
+        return miniRow({ cls: 'cg-big', attr: 'data-area="' + a.key + '"', icon: a.icon, ic2: 'cg-emoji',
           style: '--sc:' + esc(sb0.color || '#2C4478'),
           title: a.name, desc: esc(a.desc || '') + ' · ' + n + '단원' });
       }).join('');
@@ -6940,7 +6949,7 @@
       if (crumbs) crumbs.innerHTML = miniCrumb(['누적오답']);
       if (cnt) cnt.textContent = mini.due < 0 ? '' : mini.due + '문항';
       grid.innerHTML =
-        miniRow({ cls: (mini.due > 0) ? '' : 'off', attr: 'data-due="start"', icon: '🔁', title: '오늘 복습 시작',
+        miniRow({ cls: 'cg-big' + ((mini.due > 0) ? '' : ' off'), ic2: 'cg-ic', attr: 'data-due="start"', icon: cgIcon('due'), title: '오늘 복습 시작',
           desc: '망각곡선 1 · 3 · 7 · 14일 — 예정 문항 전부' }) +
         miniRow({ tag: 'div', icon: '📅', title: mini.due < 0 ? '확인 중…' : '지금 복습할 문항 ' + mini.due + '개',
           desc: '수업을 시작할 때도 같은 복습이 먼저 나옵니다' });

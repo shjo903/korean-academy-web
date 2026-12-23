@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FAF8F5">
+<meta name="theme-color" content="#1B1B1E" id="metaThemeColor">
 <title>국어끝판왕 · 국어 학습</title>
+<script>/* 2026-12-24 차콜×골드 홈 — 저장해 둔 테마를 첫 그림 전에 적용(깜빡임 방지). 기본은 다크(A안). */
+(function(){try{var t=localStorage.getItem('gongbu.home.theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');document.documentElement.classList.add('cg-on');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="국어끝판왕">
@@ -34,6 +37,8 @@
   #dirTrialBtn { margin-top:6px; }
   button.chip { font: inherit; cursor: pointer; }
 </style>
+<!-- 2026-12-24 홈·첫 화면 차콜×골드 (맨 마지막에 덮어쓰기 — #loginView·#homeView 안만) -->
+<link rel="stylesheet" href="assets/chagold-home.css?v=20261224a">
 </head>
 <body>
 <div class="shell">
@@ -47,6 +52,12 @@
 
   <!-- ================= 로그인 ================= -->
   <div id="loginView" class="login-wrap">
+    <!-- 차콜×골드 다크 ↔ 라이트 전환 (기본 다크) -->
+    <button type="button" class="cg-toggle cg-login-toggle" data-cg-toggle aria-label="라이트 모드로 바꾸기" title="라이트 모드로 바꾸기" aria-pressed="true">
+      <svg class="cg-tt-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8 8 0 019.8 4 8.2 8.2 0 1020 14.2z"/></svg>
+      <svg class="cg-tt-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
+      <span class="cg-tt-t">라이트</span>
+    </button>
     <div class="login-card">
       <!-- 2026-12-15 세븐 파스텔 — 첫 화면부터 인트로처럼: 금빛 세잎매듭 로고 + 큼직한 인사 -->
       <div class="sev-hero">
@@ -140,17 +151,25 @@
        계정·도움말·하원·선생님 호출은 ≡(오늘) · ⋯(내 정보) 서랍으로 접었다.
        본문은 {이름}의 오늘의 학습 → [초등][중등][고등] 색 알약 → [− 교재 +] → 한 줄 메뉴만. -->
   <div id="homeView" hidden>
-    <header class="top mtop">
-      <button class="mtool" id="homeMenuBtn" type="button" aria-expanded="false"
-        aria-controls="menuSheet" title="오늘 — 오늘의 진도 · 출결">≡</button>
-      <div class="brand">
-        <img class="mark" src="assets/icon-192.png" alt="공부끝판王" width="30" height="30">
-        <div>
-          <div class="unit" id="homeTitle">국어끝판왕</div>
+    <header class="top mtop cg-top">
+      <div class="cg-eb"><span>수학을풀다학원</span><i>·</i><b id="cgScope">국어끝판王</b></div>
+      <div class="cg-toprow">
+        <button class="mtool" id="homeMenuBtn" type="button" aria-expanded="false"
+          aria-controls="menuSheet" title="오늘 — 오늘의 진도 · 출결">≡</button>
+        <div class="brand">
+          <img class="mark" src="assets/icon-192.png" alt="공부끝판王" width="40" height="40">
+          <div>
+            <div class="unit" id="homeTitle">국어끝판왕</div>
+          </div>
         </div>
+        <button type="button" class="cg-toggle" data-cg-toggle aria-label="라이트 모드로 바꾸기" title="라이트 모드로 바꾸기" aria-pressed="true">
+          <svg class="cg-tt-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8 8 0 019.8 4 8.2 8.2 0 1020 14.2z"/></svg>
+          <svg class="cg-tt-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
+          <span class="cg-tt-t">라이트</span>
+        </button>
+        <button class="mtool" id="homeMoreBtn" type="button" aria-expanded="false"
+          aria-controls="moreSheet" title="내 정보 · 암기법 · 선생님 화면 · 하원">⋯</button>
       </div>
-      <button class="mtool" id="homeMoreBtn" type="button" aria-expanded="false"
-        aria-controls="moreSheet" title="내 정보 · 암기법 · 선생님 화면 · 하원">⋯</button>
     </header>
 
     <!-- ≡ 서랍 — 오늘 (오늘의 진도 · 출결) -->
@@ -493,8 +512,9 @@ window.KOR_DEMO_PREVIEW = (window.KOR_DIRECTOR_DEVICE || window.KOR_LOCAL_DEV) &
 <script src="js/gamefx.js?v=20261216a"></script>
 <script src="js/games.js?v=20261209k3"></script>
 <script src="js/review.js?v=20261209k3"></script>
-<script src="js/student.js?v=20261220rp1"></script>
+<script src="js/student.js?v=20261224a"></script>
 <script src="js/mock.js?v=20261220a"></script>
 <script src="js/pad-bridge.js?v=20261209k3"></script>
+<script src="js/cg-home.js?v=20261224a"></script>
 </body>
 </html>
