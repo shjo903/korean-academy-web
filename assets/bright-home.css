@@ -1,0 +1,473 @@
+/* ==========================================================================
+   국어끝판왕 — 홈·첫 화면 '영어끝판왕식 밝은 홈' (2026-12-24)
+   --------------------------------------------------------------------------
+   · 원장님 지시: "개별 과목은 영어처럼 바꿔라" · "복사하진 말고 색깔은 원래
+     과목별로 주색깔이 은연중에 보이게"
+   · 구조·질감 = 영어끝판왕 assets/redesign.css 의 .htile 그대로
+       — 새하얀 바탕 · 연한 파스텔 가로 큰 타일(2열) · 왼쪽 끝 줄맞춤
+       — 왼쪽 광택 둥근사각 3D 아이콘 배지 · 진한 큰 제목 + 잔잔한 회색 부제
+       — 맨 아래 보조 항목은 영어의 '시험 대비'처럼 얇은 흰 한 줄 카드
+   · 색 = 영어의 무지개 색을 베끼지 않고, 이 앱의 과목 주색깔(팔레트)을
+     타일마다 아주 연하게 돌려 쓴다(초등=살구 · 중등=코랄 · 고등=테라코타 (한 식구인 따뜻한 주홍빛)).
+   · 이 파일은 맨 마지막에 덮어쓰기만 한다 — 범위는 #loginView · #homeView 안.
+     수업·문제풀이·게임·모의고사 화면은 한 줄도 건드리지 않는다.
+   ========================================================================== */
+
+:root {
+  --bh-clay-hi: inset 0 2px 0 rgba(255, 255, 255, .94);
+  --bh-ink: #1F2A33;
+  --bh-ink2: #46535E;
+  --bh-sub: #7C8894;
+  --bh-bg: #FFFFFF;
+  --bh-page: linear-gradient(180deg, #FFFFFF 0%, #FCFDFD 60%, #FAFBFC 100%);
+  --bh-shadow: 0 10px 24px rgba(55, 75, 85, .09);
+}
+
+/* ───────────── 바탕 — 로그인·홈 화면일 때만 (html.bh-on) ───────────── */
+html.bh-on { background: var(--bh-page) !important; }
+html.bh-on body { background: transparent !important; color: var(--bh-ink); }
+#loginView, #homeView { color: var(--bh-ink); }
+
+/* 기본(로그인 등) = 이 앱의 대표 과목 주색깔 */
+#loginView, #homeView {
+  --bh-hue: #E07A5F; --bh-deep: #B2523A; --bh-line: #FBCBBE; --bh-rim: #FCD8CE; --bh-wash: #FFF5F1;
+  --tc-bg: var(--bh-wash); --tc-line: var(--bh-line); --tc-rim: var(--bh-rim);
+  --tc-a: #F6A993; --tc-b: __bh-hue; --tc-lip: var(--bh-deep); --tc-sub: var(--bh-deep);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   1. 첫 화면(로그인) — 새하얀 카드 + 주색깔 연한 물결
+   ═══════════════════════════════════════════════════════════════════════ */
+#loginView .login-card {
+  background: #FFFFFF !important;
+  border: 2px solid var(--bh-line) !important;
+  box-shadow: var(--bh-clay-hi), 0 6px 0 var(--bh-rim), 0 18px 38px rgba(55, 75, 85, .10) !important;
+}
+#loginView .sev-hero {
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--bh-wash) 100%) !important;
+  border: 1.5px solid var(--bh-line) !important;
+  box-shadow: inset 0 2px 0 #fff, 0 3px 0 var(--bh-rim) !important;
+}
+#loginView .sev-hero .sev-hero-logo { filter: drop-shadow(0 8px 14px rgba(55, 75, 85, .18)); }
+#loginView .sev-hero .sev-hello { color: var(--bh-deep) !important; }
+#loginView .sev-hero .sev-sub { color: #7E8A96 !important; }
+#loginView .login-brand p { color: var(--bh-sub) !important; }
+#loginView .login-card .field label { color: var(--bh-ink2) !important; }
+#loginView .login-card .input {
+  background: #F7F9FB !important; border: 1.5px solid #E6ECF1 !important; color: var(--bh-ink) !important;
+}
+#loginView .login-card .input:focus { background: #fff !important; border-color: var(--bh-hue) !important; box-shadow: 0 0 0 3px var(--bh-wash) !important; }
+#loginView .pin-dots span { background: var(--bh-wash); box-shadow: inset 0 0 0 2px var(--bh-line); }
+#loginView .pin-dots span.on { background: var(--bh-hue); box-shadow: 0 0 0 3px var(--bh-wash); }
+#loginView .keypad .key { background: #F5F8FA !important; color: var(--bh-ink) !important; }
+#loginView .keypad .key.fn { background: #EDF2F5 !important; color: var(--bh-sub) !important; }
+#loginView .keypad .key:active { background: var(--bh-wash) !important; color: var(--bh-deep) !important; }
+#loginView .login-card .btn.primary.lg {
+  background: linear-gradient(180deg, var(--tc-a) 0%, var(--bh-hue) 55%, var(--bh-deep) 100%) !important;
+  color: #FFFFFF !important; border: 0 !important;
+  box-shadow: 0 4px 0 var(--tc-lip), 0 10px 20px rgba(55, 75, 85, .18), inset 0 2px 0 rgba(255, 255, 255, .45) !important;
+}
+#loginView .login-card .btn.primary.lg[disabled] { background: #E6ECF1 !important; color: #96A2AD !important; box-shadow: none !important; }
+#loginView .trialbox { background: var(--bh-wash) !important; border: 0 !important; }
+#loginView .trial-h b { color: var(--bh-deep) !important; }
+#loginView .trial-h span { color: #7E8A96 !important; }
+#loginView .trialbox .btn { background: linear-gradient(180deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important; color: #fff !important; box-shadow: 0 3px 0 var(--tc-lip) !important; }
+#loginView .trialbox .btn[disabled] { background: #DDE5EB !important; color: #98A4AE !important; box-shadow: none !important; }
+#loginView .tp-step { background: #fff !important; color: var(--bh-deep) !important; }
+#loginView .tp-fix, #loginView .tp-dash { color: var(--bh-deep) !important; }
+#loginView .tp-sub { background: #fff !important; color: var(--bh-deep) !important; border: 1.5px solid var(--bh-line) !important; }
+#loginView .tp-sub.on { background: linear-gradient(180deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important; color: #fff !important; border-color: transparent !important; }
+#loginView .staff-entry .linkbtn, #loginView .linkbtn { color: var(--bh-deep) !important; }
+#loginView .login-foot a { color: var(--bh-deep) !important; }
+#loginView .err { color: #C0392B !important; }
+
+/* 숫자 키패드 시트 — 홈·로그인일 때만 흰 카드 */
+html.bh-on .numpad { background: #FFFFFF; border-top: 1.5px solid var(--bh-line); box-shadow: 0 -14px 40px rgba(55, 75, 85, .16); }
+html.bh-on .numpad .np-h { color: var(--bh-sub); }
+html.bh-on .numpad .np-h b { color: var(--bh-ink); }
+html.bh-on .numpad .np-x, html.bh-on .numpad .np-k { background: #F5F8FA; color: var(--bh-ink); }
+html.bh-on .numpad .np-k.fn { background: #EDF2F5; color: var(--bh-sub); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2. 홈 머리 — 영어끝판왕처럼 새하얗고 얇은 한 줄 (차콜 밴드 없음)
+   ═══════════════════════════════════════════════════════════════════════ */
+html.bh-on #homeView .top.mtop {
+  background: #FFFFFF !important;
+  color: var(--bh-ink) !important;
+  border-bottom: 1.5px solid var(--bh-line) !important;
+  box-shadow: 0 4px 14px rgba(55, 75, 85, .05) !important;
+  margin: 0 -12px !important;
+  padding: calc(9px + env(safe-area-inset-top)) 14px 9px !important;
+}
+#homeView .top.mtop .brand { min-width: 0; gap: 9px; }
+#homeView .top.mtop .brand .mark { width: 34px !important; height: 34px !important; border-radius: 11px !important; flex: 0 0 auto; }
+#homeView .top.mtop .mtool {
+  width: 38px; height: 38px; border-radius: 999px !important;
+  border: 1.5px solid var(--bh-line) !important;
+  background: #FFFFFF !important; color: var(--bh-deep) !important;
+  box-shadow: 0 3px 0 var(--bh-rim), 0 6px 12px rgba(55, 75, 85, .07) !important;
+  font-weight: 900;
+}
+#homeView .top.mtop .mtool[aria-expanded="true"] { background: var(--bh-hue) !important; border-color: transparent !important; color: #fff !important; }
+@media (min-width: 820px) {
+  html.bh-on #homeView .top.mtop { padding: calc(12px + env(safe-area-inset-top)) 22px 12px !important; margin: 0 -22px !important; }
+  #homeView .top.mtop .brand .mark { width: 42px !important; height: 42px !important; border-radius: 13px !important; }
+  #homeView .top.mtop .mtool { width: 42px; height: 42px; font-size: 18px; }
+}
+
+/* 홈 본문 여백 */
+html.bh-on #homeView .home { padding: 12px 12px 44px !important; }
+@media (min-width: 820px) { html.bh-on #homeView .home { padding: 18px 22px 52px !important; } }
+@media (max-width: 480px) { html.bh-on #homeView .top.mtop { margin: 0 -8px !important; } }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   3. 환영 카드 — 흰 카드 + 주색깔 연한 테두리
+   ═══════════════════════════════════════════════════════════════════════ */
+#homeView #welcomeCard { margin: 2px 0 12px; }
+#homeView #welcomeCard .wcard {
+  position: relative;
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--bh-wash) 100%) !important;
+  border: 2px solid var(--bh-line) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--bh-clay-hi), 0 5px 0 var(--bh-rim), var(--bh-shadow) !important;
+  padding: 15px 16px 14px !important;
+  color: var(--bh-ink);
+}
+#homeView .wcard .wc-h .wc-ic {
+  width: 36px; height: 36px; border-radius: 12px; font-size: 18px;
+  background: linear-gradient(160deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important;
+  color: #fff !important; border: 0;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 3px 0 var(--bh-deep), 0 6px 10px rgba(55, 75, 85, .14);
+}
+#homeView .wcard .wc-h b { color: var(--bh-ink) !important; font-size: 18px !important; font-weight: 900; letter-spacing: -.03em; }
+#homeView .wcard .wc-hello { color: var(--bh-ink2); margin-top: 6px; }
+#homeView .wcard .wc-flow { gap: 6px; margin-top: 11px; max-width: 640px; }
+#homeView .wcard .wc-flow .fb {
+  border: 1.5px solid var(--bh-line) !important;
+  border-radius: 14px !important;
+  background: #FFFFFF !important;
+  color: var(--bh-ink2) !important;
+  box-shadow: 0 2px 0 var(--bh-rim) !important;
+  padding: 9px 4px 8px;
+}
+#homeView .wcard .wc-flow .fb b { font-size: 13.5px; font-weight: 800; }
+#homeView .wcard .wc-flow .fb small { color: var(--bh-sub) !important; }
+#homeView .wcard .wc-flow .fb.on {
+  background: linear-gradient(180deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important;
+  border-color: transparent !important; color: #fff !important;
+  box-shadow: 0 3px 0 var(--tc-lip), 0 8px 14px rgba(55, 75, 85, .14) !important;
+}
+#homeView .wcard .wc-flow .fb.on small { color: rgba(255, 255, 255, .88) !important; }
+#homeView .wcard .wc-flow .fa { color: #C7D0D8; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   4. 과목·학년 탭 — 흰 알약 + 고른 과목은 그 과목 색으로 (원래 과목 색 유지)
+   ═══════════════════════════════════════════════════════════════════════ */
+#homeView #subjectTabs { display: flex; gap: 8px; margin: 0 0 11px; padding: 2px 1px 4px; overflow-x: auto; }
+#homeView #subjectTabs .stab {
+  flex: 0 0 auto; min-width: 0;
+  display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px;
+  padding: 8px 15px 8px 10px !important;
+  border-radius: 999px !important;
+  border: 2px solid var(--bh-line) !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 3px 0 var(--bh-rim), 0 6px 12px rgba(55, 75, 85, .06) !important;
+  color: var(--bh-ink2);
+}
+#homeView #subjectTabs .stab .mk { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; font-size: 19px; line-height: 1; flex: 0 0 auto; }
+#homeView #subjectTabs .stab .mk img.cg3d { width: 100%; height: 100%; object-fit: contain; display: block; }
+#homeView #subjectTabs .stab .nm { font-size: 14px !important; font-weight: 800; letter-spacing: -.3px; color: var(--bh-ink2) !important; }
+#homeView #subjectTabs .stab .tg { display: none; }
+#homeView #subjectTabs .stab.on {
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--sc-soft, var(--bh-wash)) 100%) !important;
+  border-color: var(--sc, var(--bh-hue)) !important;
+  box-shadow: 0 3px 0 var(--sc-soft, var(--bh-rim)), 0 8px 16px rgba(55, 75, 85, .10) !important;
+}
+#homeView #subjectTabs .stab.on .nm { color: var(--sc-deep, var(--bh-deep)) !important; }
+#homeView #subjectTabs .stab.locked { opacity: .5; }
+@media (min-width: 820px) {
+  #homeView #subjectTabs .stab { padding: 10px 18px 10px 12px !important; gap: 10px; }
+  #homeView #subjectTabs .stab .mk { width: 34px; height: 34px; }
+  #homeView #subjectTabs .stab .nm { font-size: 15.5px !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   5. 과정·학년 스테퍼 [− 중1 +] — 흰 알약 + 주색깔 동그란 단추
+   ═══════════════════════════════════════════════════════════════════════ */
+#homeView #termStep { margin: 0 0 12px !important; background: none !important; box-shadow: none !important; }
+#homeView #termStep .termstep {
+  background: #FFFFFF !important;
+  border: 2px solid var(--bh-line) !important;
+  box-shadow: var(--bh-clay-hi), 0 4px 0 var(--bh-rim), 0 10px 20px rgba(55, 75, 85, .08) !important;
+  border-radius: 999px !important;
+  padding: 4px 7px !important;
+  gap: 8px !important;
+}
+#homeView #termStep .termstep .tsb {
+  width: 34px !important; height: 34px !important; border-radius: 999px !important;
+  background: linear-gradient(160deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important;
+  color: #fff !important; border: 0 !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), 0 3px 0 var(--tc-lip), 0 5px 10px rgba(55, 75, 85, .14) !important;
+  font-size: 18px !important; font-weight: 900;
+}
+#homeView #termStep .termstep .tsb:disabled { opacity: .35; box-shadow: none !important; }
+#homeView #termStep .termstep .tsv b { color: var(--bh-ink) !important; font-size: 17px !important; font-weight: 900; letter-spacing: -.02em; padding: 0 4px; }
+#homeView #termStep .termstep .tsv small { color: var(--bh-sub) !important; }
+@media (min-width: 820px) {
+  #homeView #termStep .termstep .tsb { width: 38px !important; height: 38px !important; }
+  #homeView #termStep .termstep .tsv b { font-size: 19px !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   6. 안으로 들어간 목록의 위치 줄 — [나가기] · 경로 · 개수
+   ═══════════════════════════════════════════════════════════════════════ */
+#homeView #pickBox { margin: 0 0 10px; }
+#homeView .pickbar { margin: 0 0 10px; }
+#homeView .pickbar #pickBack {
+  background: #FFFFFF !important; color: var(--bh-deep) !important;
+  border: 2px solid var(--bh-line) !important;
+  box-shadow: 0 3px 0 var(--bh-rim), 0 6px 12px rgba(55, 75, 85, .06) !important;
+  font-weight: 800;
+}
+#homeView .pickcrumb { color: var(--bh-sub) !important; }
+#homeView .pickcrumb .cur { color: var(--bh-deep) !important; font-weight: 900; }
+#homeView .pickcrumb .sep { color: #C7D0D8 !important; }
+#homeView .pickcnt {
+  font-size: 11.5px; font-weight: 900; color: var(--bh-deep);
+  background: var(--bh-wash); border: 1.5px solid var(--bh-line); border-radius: 999px;
+  padding: 3px 9px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   7. 타일 목록 — 영어끝판왕 .htile 그대로 (큰 가로 타일 2열 · 왼쪽 끝 줄맞춤)
+   ═══════════════════════════════════════════════════════════════════════ */
+html.bh-on #homeView #courseGrid { display: flex; flex-direction: column; gap: 10px; }
+#homeView #courseGrid > .cg-gap { display: none; }
+#homeView #courseGrid > .catemptybox { grid-column: 1 / -1; }
+#homeView #courseGrid .mrow { text-align: left; }
+
+/* ── 큰 가로 타일 (.cg-big) ── */
+#homeView #courseGrid .mrow.cg-big {
+  --tc-bg: #FFF5F1; --tc-line: #FBCBBE; --tc-rim: #FCD8CE;
+  --tc-a: #F6A993; --tc-b: #E07A5F; --tc-lip: #B2523A; --tc-sub: #B2523A;
+  position: relative; width: 100%; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 12px 13px 12px !important; min-height: 96px; box-sizing: border-box;
+  border-radius: 22px !important;
+  border: 2px solid var(--tc-line) !important;
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--tc-bg) 100%) !important;
+  box-shadow: var(--bh-clay-hi), 0 5px 0 var(--tc-rim), 0 12px 22px rgba(55, 75, 85, .09) !important;
+  transition: transform .12s ease, box-shadow .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+#homeView #courseGrid .mrow.cg-big:hover {
+  border-color: var(--tc-line) !important;
+  box-shadow: var(--bh-clay-hi), 0 5px 0 var(--tc-rim), 0 16px 28px rgba(55, 75, 85, .12) !important;
+}
+#homeView #courseGrid .mrow.cg-big:active {
+  transform: translateY(4px);
+  box-shadow: var(--bh-clay-hi), 0 1px 0 var(--tc-rim), 0 5px 12px rgba(55, 75, 85, .10) !important;
+}
+/* 왼쪽 광택 둥근사각 3D 아이콘 배지 */
+#homeView #courseGrid .mrow.cg-big .ic.cg-ic,
+#homeView #courseGrid .mrow.cg-sub .ic.cg-ic {
+  width: 58px; height: 58px; flex: 0 0 58px; box-sizing: border-box;
+  display: grid; place-items: center; padding: 6px;
+  border-radius: 18px !important;
+  background: linear-gradient(160deg, #FFFFFF 0%, var(--tc-bg) 62%, var(--tc-rim) 100%) !important;
+  border: 2px solid var(--tc-line) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .96), 0 4px 0 var(--tc-rim), 0 8px 14px rgba(55, 75, 85, .12) !important;
+  color: transparent !important; font-size: 0 !important; overflow: hidden !important;
+}
+#homeView #courseGrid .mrow.cg-big .ic.cg-ic img.cg3d,
+#homeView #courseGrid .mrow.cg-sub .ic.cg-ic img.cg3d {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  filter: drop-shadow(0 3px 4px rgba(90, 70, 25, .22));
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+#homeView #courseGrid .mrow.cg-big .ic.cg-emoji { font-size: 30px; align-self: auto; }
+#homeView #courseGrid .mrow.cg-big .mt { flex: 1 1 auto; min-width: 0; display: block; }
+#homeView #courseGrid .mrow.cg-big .mt b {
+  display: block; font-size: 20px; font-weight: 900; letter-spacing: -.04em; line-height: 1.14;
+  color: var(--bh-ink) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#homeView #courseGrid .mrow.cg-big .md {
+  display: block; font-size: 12.8px; font-weight: 700; margin-top: 4px;
+  color: var(--tc-sub) !important; white-space: normal; line-height: 1.35; word-break: keep-all;
+  opacity: .92;
+}
+#homeView #courseGrid .mrow.cg-big.off { opacity: .55; }
+
+/* ── 맨 아래 보조 한 줄 (.cg-sub) — 영어의 '시험 대비'처럼 얇고 깔끔한 흰 줄 ── */
+#homeView #courseGrid .mrow.cg-sub {
+  --tc-bg: #FFF5F1; --tc-line: #FBCBBE; --tc-rim: #FCD8CE;
+  --tc-a: #F6A993; --tc-b: #E07A5F; --tc-lip: #B2523A; --tc-sub: #B2523A;
+  display: flex; align-items: center; gap: 11px; box-sizing: border-box;
+  padding: 8px 12px !important; min-height: 0;
+  border-radius: 16px !important;
+  border: 1.5px solid var(--bh-line) !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 2.5px 0 var(--bh-rim), 0 6px 12px rgba(55, 75, 85, .05) !important;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+#homeView #courseGrid .mrow.cg-sub:active { transform: translateY(3px); box-shadow: 0 0 0 var(--bh-rim) !important; }
+#homeView #courseGrid .mrow.cg-sub .ic.cg-ic { width: 38px; height: 38px; flex: 0 0 38px; padding: 4px; border-radius: 12px !important; box-shadow: inset 0 1.5px 0 #fff, 0 2.5px 0 var(--tc-rim) !important; }
+#homeView #courseGrid .mrow.cg-sub .mt { flex: 1 1 auto; min-width: 0; display: block; }
+#homeView #courseGrid .mrow.cg-sub .mt b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -.025em; color: var(--bh-ink) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#homeView #courseGrid .mrow.cg-sub .md { display: block; font-size: 11.8px; font-weight: 600; margin-top: 1px; color: var(--bh-sub) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#homeView #courseGrid .mrow.cg-sub.off { opacity: .55; }
+
+/* ── 안쪽 목록의 한 줄 카드(단원 등) — 깔끔한 흰 카드 + 주색깔 번호 배지 ── */
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) {
+  position: relative; width: 100%; min-width: 0;
+  display: flex; align-items: center; gap: 12px;
+  background: #FFFFFF !important;
+  color: var(--bh-ink) !important;
+  border: 1.5px solid var(--bh-line) !important;
+  border-radius: 18px !important;
+  padding: 11px 14px !important;
+  box-shadow: 0 2.5px 0 var(--bh-rim), 0 8px 16px rgba(55, 75, 85, .06) !important;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub):active { transform: translateY(3px); box-shadow: 0 0 0 var(--bh-rim) !important; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic {
+  width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center;
+  border-radius: 14px; font-size: 19px; font-weight: 900;
+  background: var(--bh-wash) !important; color: var(--bh-deep) !important;
+  box-shadow: inset 0 2px 0 #fff, 0 2.5px 0 var(--bh-rim);
+}
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic.badge,
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic.dot {
+  background: linear-gradient(160deg, var(--tc-a, var(--bh-hue)) 0%, var(--sc, var(--bh-hue)) 100%) !important;
+  color: #fff !important; border: 0;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 2.5px 0 var(--sc-deep, var(--bh-deep));
+}
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt { flex: 1 1 auto; min-width: 0; display: block; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.03em; line-height: 1.28; color: var(--bh-ink) !important; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .md { display: block; font-size: 12.5px; font-weight: 600; margin-top: 2px; color: var(--bh-sub) !important; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mprint {
+  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--bh-wash) !important; color: var(--bh-deep) !important;
+  border: 1.5px solid var(--bh-line) !important; font-size: 16px;
+}
+
+/* ── PC·태블릿(≥700): 영어끝판왕 타일 규격 그대로 — 2열 · 가로 배치 · 왼쪽 끝 줄맞춤 ── */
+@media (min-width: 700px) {
+  html.bh-on #homeView #courseGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-content: start; }
+  #homeView #courseGrid > .mrow.cg-big {
+    min-height: 156px; padding: 20px 28px 20px 36px !important; gap: 26px;
+    border-radius: 30px !important;
+    flex-direction: row; align-items: center; justify-content: flex-start; text-align: left;
+  }
+  #homeView #courseGrid > .mrow.cg-big.cg-wide { grid-column: 1 / -1; }
+  #homeView #courseGrid > .mrow.cg-big .ic.cg-ic { width: 84px; height: 84px; flex: 0 0 84px; padding: 9px; border-radius: 28px !important; }
+  #homeView #courseGrid > .mrow.cg-big .mt { flex: 1 1 auto; }
+  #homeView #courseGrid > .mrow.cg-big .mt b { font-size: 40px; letter-spacing: -.045em; line-height: 1.05; }
+  #homeView #courseGrid > .mrow.cg-big .md { font-size: 19px; font-weight: 700; margin-top: 6px; line-height: 1.32; }
+  #homeView #courseGrid > .mrow.cg-sub { grid-column: 1 / -1; padding: 11px 18px !important; gap: 14px; border-radius: 18px !important; }
+  #homeView #courseGrid > .mrow.cg-sub .ic.cg-ic { width: 46px; height: 46px; flex: 0 0 46px; padding: 5px; border-radius: 14px !important; }
+  #homeView #courseGrid > .mrow.cg-sub .mt b { font-size: 19px; }
+  #homeView #courseGrid > .mrow.cg-sub .md { font-size: 14.5px; margin-top: 2px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) { grid-column: 1 / -1; padding: 13px 20px 13px 18px !important; border-radius: 22px !important; min-height: 80px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .ic { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 17px; font-size: 22px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .mt b { font-size: 21px; letter-spacing: -.035em; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .md { font-size: 14px; }
+}
+@media (min-width: 1024px) {
+  html.bh-on #homeView #courseGrid { gap: 16px; }
+  #homeView #courseGrid > .mrow.cg-big { min-height: 168px; padding: 22px 32px 22px 48px !important; gap: 28px; }
+  #homeView #courseGrid > .mrow.cg-big .ic.cg-ic { width: 96px; height: 96px; flex: 0 0 96px; padding: 10px; border-radius: 32px !important; }
+  #homeView #courseGrid > .mrow.cg-big .mt b { font-size: 46px; }
+  #homeView #courseGrid > .mrow.cg-big .md { font-size: 20px; margin-top: 7px; }
+}
+/* 폰 — 타일 아이콘·제목을 조금 더 크게 */
+@media (max-width: 520px) {
+  #homeView #courseGrid .mrow.cg-big { padding: 11px 13px !important; min-height: 90px; gap: 7px; }
+  #homeView #courseGrid .mrow.cg-big .ic.cg-ic { width: 54px; height: 54px; flex: 0 0 54px; padding: 5px; }
+  #homeView #courseGrid .mrow.cg-big .mt b { font-size: 19.5px; }
+  #homeView #courseGrid .mrow.cg-big .md { font-size: 12.2px; }
+}
+
+/* 준비 중 안내 상자 */
+#homeView #courseGrid .catemptybox {
+  background: var(--bh-wash) !important;
+  border: 1.5px dashed var(--bh-line) !important;
+  border-radius: 22px !important; box-shadow: none !important; color: var(--bh-ink);
+}
+#homeView #courseGrid .catemptybox .ceb-t { color: var(--bh-ink); }
+#homeView #courseGrid .catemptybox .ceb-d { color: var(--bh-sub); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   8. ≡ · ⋯ 서랍 — 흰 카드
+   ═══════════════════════════════════════════════════════════════════════ */
+#homeView .msheet {
+  background: #FFFFFF !important;
+  border: 1.5px solid var(--bh-line) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 22px 50px rgba(55, 75, 85, .18) !important;
+  color: var(--bh-ink);
+}
+#homeView .msheet-x { background: var(--bh-wash) !important; color: var(--bh-sub) !important; border: 1.5px solid var(--bh-line) !important; border-radius: 999px !important; }
+#homeView .macc { background: var(--bh-wash) !important; border: 1.5px solid var(--bh-line) !important; border-radius: 16px !important; }
+#homeView .macc b { color: var(--bh-ink); }
+#homeView .macc span { color: var(--bh-sub); }
+#homeView .macc .avatar { background: linear-gradient(160deg, var(--tc-a) 0%, var(--bh-hue) 100%) !important; color: #fff !important; }
+#homeView .mchips .chip, #homeView .mchips .ver, #homeView .mchips .sync { background: var(--bh-wash); color: var(--bh-sub); border: 1.5px solid var(--bh-line); }
+#homeView .mactrow {
+  background: #FFFFFF !important; color: var(--bh-ink) !important;
+  border: 1.5px solid var(--bh-line) !important; border-radius: 14px !important;
+  box-shadow: 0 2px 0 var(--bh-rim) !important;
+}
+#homeView .mactrow span { color: var(--bh-sub) !important; }
+#homeView .mactrow:hover { background: var(--bh-wash) !important; }
+#homeView .msheet .plan, #homeView .msheet .attline {
+  background: linear-gradient(160deg, var(--bh-wash), #fff); color: var(--bh-ink);
+  border: 1.5px solid var(--bh-line); border-radius: 16px;
+}
+#homeView .msheet .plan b { color: var(--bh-ink); }
+#homeView .msheet .plan p, #homeView .msheet .attline { color: var(--bh-sub); }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   9. 과목·학년별 주색깔 팔레트 (타일 4가지 톤을 돌려 쓴다)
+   ═══════════════════════════════════════════════════════════════════════ */
+/* #homeView[data-sub="ele"] — 주색 #EB9553 */
+#homeView[data-sub="ele"] {
+  --bh-hue: #EB9553; --bh-deep: #B5652B; --bh-line: #FBD3B4; --bh-rim: #FCDDC4; --bh-wash: #FFF7EF;
+  --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub);
+  --t1-bg: #FFF3E8; --t1-line: #FBD3B4; --t1-rim: #FCDDC4; --t1-a: #F8BC90; --t1-b: #EE9555; --t1-lip: #B5652B; --t1-sub: #96603A;
+  --t2-bg: #FFF6EC; --t2-line: #FCDCC0; --t2-rim: #FCE4CE; --t2-a: #FAC79E; --t2-b: #F0A268; --t2-lip: #B9723B; --t2-sub: #9A6A45;
+  --t3-bg: #FFF1E6; --t3-line: #F9CDAA; --t3-rim: #FBD8BE; --t3-a: #F6B483; --t3-b: #E98A44; --t3-lip: #AC5C1E; --t3-sub: #925A33;
+  --t4-bg: #FFF4EC; --t4-line: #FBD7BC; --t4-rim: #FCDFC9; --t4-a: #F9BF96; --t4-b: #ED9A5E; --t4-lip: #B46732; --t4-sub: #96643F;
+}
+#homeView[data-sub="ele"] #courseGrid > .cg-big:nth-of-type(4n+1),#homeView[data-sub="ele"] #courseGrid > .cg-sub:nth-of-type(4n+1) { --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub); }
+#homeView[data-sub="ele"] #courseGrid > .cg-big:nth-of-type(4n+2),#homeView[data-sub="ele"] #courseGrid > .cg-sub:nth-of-type(4n+2) { --tc-bg: var(--t2-bg); --tc-line: var(--t2-line); --tc-rim: var(--t2-rim); --tc-a: var(--t2-a); --tc-b: var(--t2-b); --tc-lip: var(--t2-lip); --tc-sub: var(--t2-sub); }
+#homeView[data-sub="ele"] #courseGrid > .cg-big:nth-of-type(4n+3),#homeView[data-sub="ele"] #courseGrid > .cg-sub:nth-of-type(4n+3) { --tc-bg: var(--t3-bg); --tc-line: var(--t3-line); --tc-rim: var(--t3-rim); --tc-a: var(--t3-a); --tc-b: var(--t3-b); --tc-lip: var(--t3-lip); --tc-sub: var(--t3-sub); }
+#homeView[data-sub="ele"] #courseGrid > .cg-big:nth-of-type(4n+4),#homeView[data-sub="ele"] #courseGrid > .cg-sub:nth-of-type(4n+4) { --tc-bg: var(--t4-bg); --tc-line: var(--t4-line); --tc-rim: var(--t4-rim); --tc-a: var(--t4-a); --tc-b: var(--t4-b); --tc-lip: var(--t4-lip); --tc-sub: var(--t4-sub); }
+
+/* #homeView[data-sub="mid"] — 주색 #E07A5F */
+#homeView[data-sub="mid"] {
+  --bh-hue: #E07A5F; --bh-deep: #B2523A; --bh-line: #FBCBBE; --bh-rim: #FCD8CE; --bh-wash: #FFF5F1;
+  --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub);
+  --t1-bg: #FFF1EC; --t1-line: #FBCBBE; --t1-rim: #FCD8CE; --t1-a: #F6A993; --t1-b: #E07A5F; --t1-lip: #B2523A; --t1-sub: #96583F;
+  --t2-bg: #FFF2ED; --t2-line: #FCCFC1; --t2-rim: #FCDBD0; --t2-a: #F7AF9B; --t2-b: #E48268; --t2-lip: #B65943; --t2-sub: #975C46;
+  --t3-bg: #FFEFEA; --t3-line: #F9C5B6; --t3-rim: #FBD2C6; --t3-a: #F4A38C; --t3-b: #DC7157; --t3-lip: #AC4C35; --t3-sub: #93543D;
+  --t4-bg: #FFF4EF; --t4-line: #FCD6CA; --t4-rim: #FCE0D7; --t4-a: #F8B6A3; --t4-b: #E78A70; --t4-lip: #BA5E47; --t4-sub: #9A614C;
+}
+#homeView[data-sub="mid"] #courseGrid > .cg-big:nth-of-type(4n+1),#homeView[data-sub="mid"] #courseGrid > .cg-sub:nth-of-type(4n+1) { --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub); }
+#homeView[data-sub="mid"] #courseGrid > .cg-big:nth-of-type(4n+2),#homeView[data-sub="mid"] #courseGrid > .cg-sub:nth-of-type(4n+2) { --tc-bg: var(--t2-bg); --tc-line: var(--t2-line); --tc-rim: var(--t2-rim); --tc-a: var(--t2-a); --tc-b: var(--t2-b); --tc-lip: var(--t2-lip); --tc-sub: var(--t2-sub); }
+#homeView[data-sub="mid"] #courseGrid > .cg-big:nth-of-type(4n+3),#homeView[data-sub="mid"] #courseGrid > .cg-sub:nth-of-type(4n+3) { --tc-bg: var(--t3-bg); --tc-line: var(--t3-line); --tc-rim: var(--t3-rim); --tc-a: var(--t3-a); --tc-b: var(--t3-b); --tc-lip: var(--t3-lip); --tc-sub: var(--t3-sub); }
+#homeView[data-sub="mid"] #courseGrid > .cg-big:nth-of-type(4n+4),#homeView[data-sub="mid"] #courseGrid > .cg-sub:nth-of-type(4n+4) { --tc-bg: var(--t4-bg); --tc-line: var(--t4-line); --tc-rim: var(--t4-rim); --tc-a: var(--t4-a); --tc-b: var(--t4-b); --tc-lip: var(--t4-lip); --tc-sub: var(--t4-sub); }
+
+/* #homeView[data-sub="hig"] — 주색 #D2694F */
+#homeView[data-sub="hig"] {
+  --bh-hue: #D2694F; --bh-deep: #A0432E; --bh-line: #F7C2B6; --bh-rim: #F9D0C6; --bh-wash: #FFF3EE;
+  --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub);
+  --t1-bg: #FFEFEA; --t1-line: #F7C2B6; --t1-rim: #F9D0C6; --t1-a: #F19E8B; --t1-b: #D2694F; --t1-lip: #A0432E; --t1-sub: #8F4C3A;
+  --t2-bg: #FFF1EB; --t2-line: #F9C8B8; --t2-rim: #FAD4C9; --t2-a: #F3A794; --t2-b: #D67258; --t2-lip: #A64C36; --t2-sub: #925041;
+  --t3-bg: #FFECE6; --t3-line: #F5B9AA; --t3-rim: #F8C8BC; --t3-a: #EE9580; --t3-b: #C95C42; --t3-lip: #973C28; --t3-sub: #8A4635;
+  --t4-bg: #FFF3ED; --t4-line: #FACDBC; --t4-rim: #FBD9CD; --t4-a: #F4AC99; --t4-b: #DA7A60; --t4-lip: #AB533D; --t4-sub: #955847;
+}
+#homeView[data-sub="hig"] #courseGrid > .cg-big:nth-of-type(4n+1),#homeView[data-sub="hig"] #courseGrid > .cg-sub:nth-of-type(4n+1) { --tc-bg: var(--t1-bg); --tc-line: var(--t1-line); --tc-rim: var(--t1-rim); --tc-a: var(--t1-a); --tc-b: var(--t1-b); --tc-lip: var(--t1-lip); --tc-sub: var(--t1-sub); }
+#homeView[data-sub="hig"] #courseGrid > .cg-big:nth-of-type(4n+2),#homeView[data-sub="hig"] #courseGrid > .cg-sub:nth-of-type(4n+2) { --tc-bg: var(--t2-bg); --tc-line: var(--t2-line); --tc-rim: var(--t2-rim); --tc-a: var(--t2-a); --tc-b: var(--t2-b); --tc-lip: var(--t2-lip); --tc-sub: var(--t2-sub); }
+#homeView[data-sub="hig"] #courseGrid > .cg-big:nth-of-type(4n+3),#homeView[data-sub="hig"] #courseGrid > .cg-sub:nth-of-type(4n+3) { --tc-bg: var(--t3-bg); --tc-line: var(--t3-line); --tc-rim: var(--t3-rim); --tc-a: var(--t3-a); --tc-b: var(--t3-b); --tc-lip: var(--t3-lip); --tc-sub: var(--t3-sub); }
+#homeView[data-sub="hig"] #courseGrid > .cg-big:nth-of-type(4n+4),#homeView[data-sub="hig"] #courseGrid > .cg-sub:nth-of-type(4n+4) { --tc-bg: var(--t4-bg); --tc-line: var(--t4-line); --tc-rim: var(--t4-rim); --tc-a: var(--t4-a); --tc-b: var(--t4-b); --tc-lip: var(--t4-lip); --tc-sub: var(--t4-sub); }

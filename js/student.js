@@ -565,6 +565,9 @@
       });
     });
     setAccent(subjectOf(subject));           /* 홈에 들어올 때도 고른 과목 색으로 맞춘다 */
+    /* 2026-12-24 밝은 홈 — 지금 고른 학년군(data-sub)의 주색깔을 홈 타일에 은은하게 */
+    var _hv = $('homeView');
+    if (_hv && _hv.setAttribute) _hv.setAttribute('data-sub', subject);
   }
 
   function unitStats(id) {
@@ -6868,14 +6871,14 @@
           desc: '고1·고2·고3 88회차 · 2023~2026 학평·모평·수능 · EBSi 해설강의·쌍둥이' }) +
         miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="all"', icon: cgIcon('all'), title: '전체 단원',
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
+        miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
           desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
         '<div class="cg-gap" style="height:4px"></div>' +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="due"', icon: cgIcon('due'), title: '누적오답',
+        miniRow({ cls: 'cg-sub', ic2: 'cg-ic', attr: 'data-cat="due"', icon: cgIcon('due'), title: '누적오답',
           desc: mini.due < 0 ? '확인 중…' : (due ? '오늘 복습 ' + due + '문항' : '오늘 복습할 오답이 없어요') }) +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="ency"', icon: cgIcon('ency'), title: '암기법 대백과',
+        miniRow({ cls: 'cg-sub', ic2: 'cg-ic', attr: 'data-cat="ency"', icon: cgIcon('ency'), title: '암기법 대백과',
           desc: '두문자 · 연상 · 비교표로 한 번에' }) +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="game"', icon: cgIcon('game'), title: '게임',
+        miniRow({ cls: 'cg-sub', ic2: 'cg-ic', attr: 'data-cat="game"', icon: cgIcon('game'), title: '게임',
           desc: '단원을 골라 ' + esc(s.name) + ' 게임으로 복습' });
       $all('#courseGrid [data-cat]').forEach(function (b) {
         b.addEventListener('click', function () {
