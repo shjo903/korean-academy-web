@@ -375,11 +375,11 @@ T('7-5 간식 감점은 −20(간식 하나 잃는 벌점에 더해)', h.missPen
 /* ---------- 8. ⭕ 코카와 틱택토 — 3판 2선승 · 회차 안 중복 문항 없음 ---------- */
 var tt = G.tictactoe(u);
 T('8-1 3판 2선승 회차(boards 3 · winsNeeded 2)', tt.boards === 3 && tt.winsNeeded === 2, tt.boards + '판 / ' + tt.winsNeeded + '승');
-T('8-2 한 판 9칸 · 회차 27칸 문제가 중복되지 않는다', tt.state.quizzes.length === 9 && tt.state.board.length === 9 &&
+T('8-2 한 판 9칸 · 회차 문제 풀은 그 단원 자료에서만(정답 중복 없음)', tt.state.quizzes.length === 9 && tt.state.board.length === 9 &&
   (function () {
-    var pool = G.tttPool(u), seen = {}, dup = 0;
-    pool.forEach(function (q) { var k = U.norm(q.a); if (seen[k]) dup += 1; seen[k] = 1; });
-    return dup === 0 && pool.length >= 27;
+    var pool = G.tttPool(u), seen = {}, dup = 0, from = 0;
+    pool.forEach(function (q) { var k = U.norm(q.a); if (seen[k]) dup += 1; seen[k] = 1; if (q.from) from += 1; });
+    return dup === 0 && from === 0 && pool.length >= 9;
   })(), tt.state.quizzes.length + '칸');
 T('8-3 틀리면 그 칸에 바로 ❌(코카 추가 턴 없음)', (function () {
   var g = G.tictactoe(u);

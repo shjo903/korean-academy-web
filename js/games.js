@@ -130,7 +130,7 @@ window.KorGames = (function () {
      🎴 문항 덱 — 2026-12-04 사용자 지정
      "2분이면 스피드는 중복될 수밖에 없다. 그런 경우에도 최대한 한 바퀴를 다 돌고
       중복 문제가 나오게 해 달라."
-     → 모든 게임의 문항은 **덱 소진 방식**으로 낸다. 단원(보충 포함) 문항을 한 번 섞어
+     → 모든 게임의 문항은 **덱 소진 방식**으로 낸다. 그 단원 문항을 한 번 섞어
        앞에서부터 하나씩 꺼내고, 한 바퀴를 전부 쓴 뒤에야 다시 섞는다.
        새 바퀴의 첫 문제는 앞 바퀴 마지막 문제와 겹치지 않게 자리를 바꾼다.
      ===================================================================== */
@@ -1535,11 +1535,12 @@ window.KorGames = (function () {
      칸을 선택하면 개념 설명(문제)이 나오고 정답 개념어의 초성만 입력해도 정답 처리"
      → 보기 없이 **자음 14개 버튼으로 초성만** 친다(폰 시스템 키보드도 필요 없다).
      초성으로 칠 수 있도록 순한글 2~6자 정답만 쓴다.
-     2026-12-04 사용자 지정 — "한 회차(3판 2선승) 동안 이미 나온 문제가 다시 나오지 않게 하고,
-     문항 풀이 부족한 단원은 보충 문항을 확보해 유사 문항 반복 없이 다양하게".
-     → 단원의 빈칸·OX 고치기·암기·짝짓기 + 개념어 뜻풀이까지 모아 **정답이 겹치지 않는** 문제를
-       만들고(tttUnitItems), 27문제(3판×9칸)에 모자라면 같은 과목의 인접 단원에서 보충한다(tttPool).
-       보충 문제에는 그 단원 이름(from)을 붙여 화면에 작게 표시한다. */
+     2026-12-24 사용자 지시 — "게임을 하면 배운(방금 학습한) 단원의 문제가 나와야 되는데 다른 단원의
+     게임 문제가 나온다. 배운 단원의 문제들 안에서 게임 문제를 만들어야 된다."
+     → 틱택토 문제는 **그 단원 자료 안에서만** 만든다. 다른 단원에서 가져오지 않는다.
+       단원의 OX 고치기·암기·짝짓기·빈칸에 모자라면 그 단원의 실전 문제(mc)·힌트·개념어 뜻풀이에서
+       초성으로 답할 수 있는 짧은 개념어를 더 모아(tttItems), 그래도 9칸(한 판)을 못 채우면
+       게임을 열지 않고 메뉴에서 뺀다(tictactoe → null). */
   function tttItems(unit, seen, out, from) {
     seen = seen || {};
     out = out || [];
@@ -1557,7 +1558,10 @@ window.KorGames = (function () {
         if ('ㄲㄸㅃㅆㅉ'.indexOf(c) >= 0) return false;
         cho.push(c);
       }
-      seen[k] = 1;
+      /* 초성이 같은 답('있었다'·'없었다' = ㅇㅇㄷ)이 둘 다 들어오면 어느 쪽을 쳐도 하나는 오답이 된다 — 먼저 온 하나만 쓴다 */
+      var ck = 'cho:' + cho.join('');
+      if (seen[ck]) return false;
+      seen[k] = 1; seen[ck] = 1;
       out.push({ i: out.length, q: String(q || '').replace(/\s+/g, ' ').trim(), a: ans, letters: letters, cho: cho, from: String(from || '') });
       return true;
     }
@@ -1571,51 +1575,40 @@ window.KorGames = (function () {
        칸 문제는 단원의 빈칸 문장(가장 짧고 익숙한 문장)을 먼저 쓴다. */
     (unit.blanks || []).slice().sort(function (a, b) { return String(a.text || '').length - String(b.text || '').length; })
       .forEach(function (b) { push(b.text, b.answer); });
+    /* 2026-12-24 — 위 자료만으로 9칸이 모자라면 **이 단원의** 실전 문제·힌트·개념어 뜻풀이에서
+       초성으로 답할 수 있는 짧은 개념어를 더 모은다(다른 단원은 쓰지 않는다). */
+    (unit.mc || []).forEach(function (m) {
+      if (!m) return;
+      if (m.choices && m.choices[m.answerIndex] !== undefined) push(m.stem, m.choices[m.answerIndex]);
+      if (m.twin && m.twin.choices && m.twin.choices[m.twin.answerIndex] !== undefined) push(m.twin.stem, m.twin.choices[m.twin.answerIndex]);
+      ['hint1', 'hint2', 'whatIf', 'recall'].forEach(function (hk) {
+        var h = m[hk];
+        if (h && h.options && h.options[h.answer] !== undefined) push(h.q, h.options[h.answer]);
+      });
+    });
+    (unit.concepts || []).forEach(function (c) {
+      (c.terms || []).forEach(function (t) { if (t && t.mean) push(t.mean, t.t); });
+    });
     return out;
-  }
-  /* 같은 과목의 인접 단원 — KOR_SUBJECTS 단원 순서에서 앞뒤로 번갈아 */
-  function tttAdjacentUnits(unit) {
-    var all = window.KOR_UNITS || {}, subs = window.KOR_SUBJECTS || [], i;
-    var ids = [], order = [], mine = -1;
-    for (i = 0; i < subs.length; i++) if (subs[i] && subs[i].id === unit.subject) order = (subs[i].units || []).slice();
-    mine = order.indexOf(unit.id);
-    var seq = [];
-    if (mine >= 0) {
-      for (var d = 1; d < order.length; d++) {
-        if (order[mine + d]) seq.push(order[mine + d]);
-        if (order[mine - d]) seq.push(order[mine - d]);
-      }
-    }
-    for (i = 0; i < order.length; i++) if (seq.indexOf(order[i]) < 0 && order[i] !== unit.id) seq.push(order[i]);
-    for (var id in all) if (id !== unit.id && all[id].subject === unit.subject && seq.indexOf(id) < 0) ids.push(id);
-    seq = seq.concat(ids).filter(function (x) { return x !== unit.id && all[x]; });
-    return seq.map(function (x) { return all[x]; });
   }
   var TTT_BOARDS = GAME_DEFAULTS.tttBoards;                  /* 2026-12-04 사용자 지정 — 3판 2선승 */
   var TTT_WINS = GAME_DEFAULTS.tttWins;
   var TTT_CELLS = 9;
   var TTT_NEED = TTT_BOARDS * TTT_CELLS;
-  /* 회차 문제 풀 — 단원 문제로 채우고, 모자라면 같은 과목 인접 단원에서 보충한다 */
+  /* 회차 문제 풀 — **그 단원 자료 안에서만** 만든다(다른 단원에서 끌어오지 않는다) */
   function tttPool(unit) {
     var out = [], seen = {};
     tttItems(unit, seen, out, '');
-    if (out.length < TTT_NEED) {
-      var sib = tttAdjacentUnits(unit);
-      for (var i = 0; i < sib.length && out.length < TTT_NEED; i++) tttItems(sib[i], seen, out, sib[i].title || '보충');
-    }
     return out;
   }
   function tictactoe(unit, opts) {
     var pool = tttPool(unit);
-    if (pool.length < 4) return null;
-    /* 2026-12-03 z7 — 개별 2판째는 1판에 쓴 문제를 뒤로. 회차(3판) 안에서는 정답이 겹치지 않는다.
-       2026-12-04 — 이 단원 문제를 먼저 내고, 모자란 칸만 인접 단원 보충 문제로 채운다 */
+    /* 한 판 9칸을 이 단원 문제로만(같은 답 없이) 채울 수 없으면 게임을 열지 않는다 — 메뉴에서도 빠진다 */
+    if (pool.length < TTT_CELLS) return null;
+    /* 2026-12-03 z7 — 개별 2판째는 1판에 쓴 문제를 뒤로. 회차(3판) 안에서는 이 단원 문제를
+       한 바퀴 다 쓸 때까지 같은 문제를 다시 내지 않는다. */
     var keyOf = function (q) { return U.norm(q.a); };
-    var own = [], extra = [];
-    pool.forEach(function (q) { (q.from ? extra : own).push(q); });
-    var order = roundPick(own, own.length, keyOf, prevKeys(opts))
-      .concat(roundPick(extra, extra.length, keyOf, prevKeys(opts)));
-    var deck = makeDeck(order, keyOf);
+    var order = roundPick(pool, pool.length, keyOf, prevKeys(opts));
     var state = {
       board: ['', '', '', '', '', '', '', '', ''],
       quizzes: [], used: [], quizKeys: {},
@@ -1628,18 +1621,25 @@ window.KorGames = (function () {
       /* 2026-12-04 — 판·칸마다 걸린 시간을 남긴다(나중에 제한시간 자동 조정의 근거 자료) */
       cellStartAt: 0, boardStartedAt: Date.now(), records: [], cellTimes: []
     };
-    /* 다음 판 9문제 배분 — 덱에서 앞에서부터 꺼낸다(한 바퀴를 다 쓴 뒤에야 다시 섞인다).
-       같은 회차 안에서는 이미 낸 문제를 다시 내지 않는다. */
+    /* 한 바퀴(회차 안에서 이 단원 문제를 한 번씩) — 다 쓰면 이 단원 문제를 다시 섞어 새 바퀴.
+       다른 단원 문제는 절대 넣지 않는다. */
+    var cycle = order.slice(), cycleAt = 0;
+    /* 다음 판 9문제 — 한 판(9칸) 안에는 같은 답을 두 번 넣지 않고, 같은 회차 안에서는
+       이 단원 문제를 한 바퀴 다 쓸 때까지 같은 문제를 다시 내지 않는다. */
     function deal() {
-      var picks = [], i, k, guard = 0;
-      while (picks.length < TTT_CELLS && guard++ < TTT_CELLS * 4) {
-        var q = deck.next();
-        if (!q) break;
+      var picks = [], have = {}, i, k, guard = 0;
+      while (picks.length < TTT_CELLS && guard++ < pool.length * 4 + TTT_CELLS * 2) {
+        if (cycleAt >= cycle.length) {
+          cycle = roundPick(pool, pool.length, keyOf, null);     /* 이 단원 문제로 새 바퀴 */
+          cycleAt = 0;
+          state.quizKeys = {};
+        }
+        var q = cycle[cycleAt++];
         k = U.norm(q.a);
-        if (state.quizKeys[k] && deck.left() > 0) continue;
+        if (have[k] || state.quizKeys[k]) continue;
+        have[k] = 1;
         picks.push(q);
       }
-      while (picks.length < TTT_CELLS) picks.push(pool[picks.length % pool.length]);
       state.quizzes.length = 0;
       for (i = 0; i < picks.length; i++) {
         var q = picks[i];
@@ -1776,6 +1776,8 @@ window.KorGames = (function () {
         state.boardsDone = 0;
         state.result = '';
         state.quizKeys = {};                  /* 회차가 바뀌면 문제를 다시 쓸 수 있다(회차 안에서만 중복 금지) */
+        cycle = roundPick(pool, pool.length, keyOf, null);
+        cycleAt = 0;
       } else {
         state.round += 1;
       }
@@ -1967,7 +1969,7 @@ window.KorGames = (function () {
     { type: 'timeline', ico: '📜', tone: 'sand', name: '연표 순서', desc: '사건을 시간 순서로',
       need: function (u) { return (u.timeline || []).length >= 3; }, build: function (u, o) { return timeline(u, o); } },
     { type: 'tictactoe', ico: '⭕', tone: 'sage', name: '코카와 틱택토', desc: '3판 2선승 초성 대결',
-      need: function (u) { return true; }, build: function (u, o) { return tictactoe(u, o); } }
+      need: function (u) { return tttPool(u).length >= TTT_CELLS; }, build: function (u, o) { return tictactoe(u, o); } }
   ];
 
 
@@ -1975,13 +1977,16 @@ window.KorGames = (function () {
     for (var i = 0; i < REGISTRY.length; i++) if (REGISTRY[i].type === type) return REGISTRY[i];
     return null;
   }
-  /* 메뉴·끝판왕 공통 순서 — 데이터가 있는 게임만 */
+  /* 메뉴·끝판왕 공통 순서 — 데이터가 있는 게임만.
+     2026-12-24 — 그 단원 자료만으로 실제로 만들 수 있는 게임만 싣는다(자료가 모자란 게임은 메뉴에서 뺀다). */
   function gamesFor(unit) {
     var out = [];
     unit = unit || {};
     for (var i = 0; i < REGISTRY.length; i++) {
       if (!REGISTRY[i].need(unit)) continue;
-      out.push(REGISTRY[i].type);
+      var g = null;
+      try { g = REGISTRY[i].build(unit); } catch (e) { g = null; }
+      if (g) out.push(REGISTRY[i].type);
     }
     return out;
   }

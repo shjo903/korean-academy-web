@@ -5269,10 +5269,9 @@
       }
       var slotSpan = '<span class="ttt-slots">' + slotHtml + '</span>';
       var parts = String(quiz.q || '').split('@@');
-      var fromTag = quiz.from ? '<i class="ttt-from">보충 · ' + esc(quiz.from) + '</i> ' : '';
-      var qHtml = fromTag + (parts.length > 1
+      var qHtml = parts.length > 1
         ? esc(parts[0]) + slotSpan + esc(parts.slice(1).join(' '))
-        : esc(quiz.q || '') + ' ' + slotSpan);
+        : esc(quiz.q || '') + ' ' + slotSpan;
       var keys = game.jamo.map(function (j) {
         return '<button type="button" class="ttt-key" data-ttj="' + j + '"' + (tttFb ? ' disabled' : '') + '>' + j + '</button>';
       }).join('');
