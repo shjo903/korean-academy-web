@@ -239,7 +239,13 @@ def fix_f000(t, where=''):
         prev = t[i - 1] if i > 0 else '\n'
         rest = t[i + 1:i + 8]
         nxt = rest[:1]
-        # 1) 하이픈: 어미·조사 앞
+        # 1) 하이픈: 어미·조사 앞 — ‘-(으)ㄹ’ · ‘-’ · ‘기쁘-+-ㅁ’
+        if rest.startswith('(으)'):
+            out.append('-'); i += 1; continue
+        if prev == '‘' and nxt == '’':
+            out.append('-'); i += 1; continue
+        if prev and '가' <= prev <= '힣' and nxt in ('+', '–'):
+            out.append('-'); i += 1; continue
         if nxt and ('가' <= nxt <= '힣' or 'ㄱ' <= nxt <= 'ㅣ') and (
                 rest.startswith(HYPHEN_NEXT) or ('ㄱ' <= nxt <= 'ㅣ') or (nxt in '았었')) and prev not in '가-힣' and prev not in 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz':
             out.append('-'); i += 1; continue
