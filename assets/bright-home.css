@@ -317,34 +317,54 @@ html.bh-on #homeView #courseGrid { display: flex; flex-direction: column; gap: 1
 #homeView #courseGrid .mrow.cg-sub .md { display: block; font-size: 11.8px; font-weight: 600; margin-top: 1px; color: var(--bh-sub) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #homeView #courseGrid .mrow.cg-sub.off { opacity: .55; }
 
-/* ── 안쪽 목록의 한 줄 카드(단원 등) — 깔끔한 흰 카드 + 주색깔 번호 배지 ── */
+/* ── 안쪽 목록의 한 줄 카드(단원 등) — 2026-12-24 영어끝판왕 단원 카드 그대로 ──
+   기준: work/english-academy-web/assets/grammar.css .gg-chap (천일문 문법 단원 카드)
+   · 왼쪽 학년군 주색 세로 띠(둥근 모서리에 자연스럽게 곡선 마감 border-radius: 4px 18px 18px 18px)
+   · 연한 과목색 번호 박스 · 진한 제목 + 부제 · 오른쪽 알약(시작 / N% / 완료) + 인쇄 단추 */
 #homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) {
   position: relative; width: 100%; min-width: 0;
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 10px;
   background: #FFFFFF !important;
   color: var(--bh-ink) !important;
-  border: 1.5px solid var(--bh-line) !important;
-  border-radius: 18px !important;
-  padding: 11px 14px !important;
-  box-shadow: 0 2.5px 0 var(--bh-rim), 0 8px 16px rgba(55, 75, 85, .06) !important;
+  border: 0 !important;
+  border-left: 5px solid var(--bh-hue) !important;
+  border-radius: 4px 18px 18px 18px !important;
+  padding: 13px 13px 13px 14px !important;
+  box-shadow: 0 6px 16px rgba(55, 75, 85, .07) !important;
   transition: transform .12s ease, box-shadow .12s ease;
 }
-#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub):active { transform: translateY(3px); box-shadow: 0 0 0 var(--bh-rim) !important; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub):active { transform: scale(.99); }
 #homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic {
   width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center;
-  border-radius: 14px; font-size: 19px; font-weight: 900;
+  border-radius: 14px; font-size: 15px; font-weight: 900; line-height: 1; letter-spacing: 0;
   background: var(--bh-wash) !important; color: var(--bh-deep) !important;
-  box-shadow: inset 0 2px 0 #fff, 0 2.5px 0 var(--bh-rim);
+  box-shadow: none !important; border: 0 !important; overflow: hidden;
 }
 #homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic.badge,
 #homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic.dot {
-  background: linear-gradient(160deg, var(--tc-a, var(--bh-hue)) 0%, var(--sc, var(--bh-hue)) 100%) !important;
-  color: #fff !important; border: 0;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), 0 2.5px 0 var(--sc-deep, var(--bh-deep));
+  background: var(--bh-wash) !important;
+  color: var(--bh-deep) !important; border: 0 !important; box-shadow: none !important;
 }
-#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt { flex: 1 1 auto; min-width: 0; display: block; }
-#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.03em; line-height: 1.28; color: var(--bh-ink) !important; }
-#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .md { display: block; font-size: 12.5px; font-weight: 600; margin-top: 2px; color: var(--bh-sub) !important; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .ic.badge.long { width: auto; min-width: 44px; padding: 0 5px; font-size: 11.5px; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mt b {
+  display: block; font-size: 16.5px; font-weight: 900; letter-spacing: -.025em; line-height: 1.28;
+  color: var(--bh-ink) !important;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
+}
+#homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .md {
+  display: block; font-size: 12.5px; font-weight: 800; line-height: 1.35; margin: 0;
+  color: var(--bh-sub) !important;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible; text-overflow: clip;
+}
+/* 오른쪽 알약 — 시작 / N% / 완료(초록) */
+#homeView #courseGrid .cg-go {
+  flex: 0 0 auto; align-self: center; white-space: nowrap;
+  font-size: 12.5px; font-weight: 900; letter-spacing: -.01em;
+  color: var(--bh-deep); background: var(--bh-wash);
+  border-radius: 999px; padding: 6px 10px;
+}
+#homeView #courseGrid .cg-go.done { background: #EFF8EC; color: #2B7A3D; }
 #homeView #courseGrid .mrow:not(.cg-big):not(.cg-sub) .mprint {
   flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px;
   background: var(--bh-wash) !important; color: var(--bh-deep) !important;
@@ -368,10 +388,10 @@ html.bh-on #homeView #courseGrid { display: flex; flex-direction: column; gap: 1
   #homeView #courseGrid > .mrow.cg-sub .ic.cg-ic { width: 46px; height: 46px; flex: 0 0 46px; padding: 5px; border-radius: 14px !important; }
   #homeView #courseGrid > .mrow.cg-sub .mt b { font-size: 19px; }
   #homeView #courseGrid > .mrow.cg-sub .md { font-size: 14.5px; margin-top: 2px; }
-  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) { grid-column: 1 / -1; padding: 13px 20px 13px 18px !important; border-radius: 22px !important; min-height: 80px; }
-  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .ic { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 17px; font-size: 22px; }
-  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .mt b { font-size: 21px; letter-spacing: -.035em; }
-  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .md { font-size: 14px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) { grid-column: 1 / -1; padding: 15px 18px 15px 16px !important; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .ic { width: 46px; height: 46px; flex: 0 0 46px; font-size: 16px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .mt b { font-size: 18.5px; }
+  #homeView #courseGrid > .mrow:not(.cg-big):not(.cg-sub) .md { font-size: 13.5px; }
 }
 @media (min-width: 1024px) {
   html.bh-on #homeView #courseGrid { gap: 16px; }

@@ -6686,12 +6686,37 @@
     if (st.attempts) return '기록 ' + st.attempts + '문제';
     return '새 단원';
   }
+  /* ================= 2026-12-24 영어끝판왕식 단원 카드 =================
+     원장님: "카드 디자인은 영어가 좋네 수학과 다른 과목들 영어처럼 바꿔줘"
+     · 왼쪽 학년군 주색 세로 띠 + 연한 번호 박스(Ⅰ · 01 …) + 진한 제목/부제 + 오른쪽 알약(시작 · N% · 완료)
+     · 진행률 = 이 단원의 본문 문항(빈칸·OX·객관식·서술형) 중 한 번이라도 푼 문항 비율 */
+  function miniDonePctOf(id) {
+    var u = UNITS[id];
+    if (!u) return 0;
+    var total = itemCount(u);
+    if (!total) return 0;
+    var mine = {};
+    myAttempts.forEach(function (a) { if (a.course_id === id && a.item_id) mine[a.item_id] = 1; });
+    var n = 0;
+    ['blanks', 'ox', 'mc', 'essay'].forEach(function (k) {
+      (u[k] || []).forEach(function (it) { if (it && mine[it.id]) n += 1; });
+    });
+    return Math.min(100, Math.round(n * 100 / total));
+  }
+  function miniGoOf(id) {
+    var p = progOf(id);
+    if (p && p.lesson) return { text: '완료', done: true };
+    var pct = miniDonePctOf(id);
+    if (pct <= 0) return { text: '시작', done: false };
+    return { text: pct + '%', done: pct >= 100 };
+  }
   function miniUnitRow(id) {
     var u = UNITS[id];
     if (!u) return '';
     var s = subjectOf(u.subject);
     var badge = u.no || '·';
     var long = String(badge).length > 2;
+    var go = miniGoOf(id);
     /* 줄 전체가 누르는 자리(div) — 안에 인쇄 단추를 따로 둘 수 있게 버튼 대신 div */
     return miniRow({
       tag: 'div', cls: 'cg-unit',
@@ -6699,8 +6724,9 @@
       icon: esc(badge), ic2: 'badge' + (long ? ' long' : ''),
       style: '--sc:' + esc(s.color || '#2C4478'),
       title: esc(u.title),
-      desc: esc(u.grade || '') + ' · ' + itemCount(u) + '문항 · ' + esc(miniProgressOf(id)) + (miniBookOf(id) !== '공통' ? ' · ' + esc(miniBookOf(id)) : ''),
-      extra: '<button class="mprint" type="button" data-print="' + esc(id) + '" title="이 단원 연습장 인쇄" aria-label="연습장 인쇄">🖨</button>'
+      desc: esc(u.grade || '') + ' · ' + itemCount(u) + '문항' + (miniBookOf(id) !== '공통' ? ' · ' + esc(miniBookOf(id)) : ''),
+      extra: '<span class="cg-go' + (go.done ? ' done' : '') + '">' + go.text + '</span>' +
+        '<button class="mprint" type="button" data-print="' + esc(id) + '" title="이 단원 연습장 인쇄" aria-label="연습장 인쇄">🖨</button>'
     });
   }
   function miniBindUnits(mode) {
