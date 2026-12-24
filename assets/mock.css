@@ -88,6 +88,23 @@
 .mk-ptext p { margin: 0 0 .55em; font-size: 19px; line-height: 1.72; color: var(--sev-ink); letter-spacing: -.01em; }
 .mk-ptext p:last-child { margin-bottom: 0; }
 
+/* ---- 1단계(2026-12-25): <보기> 글상자 · (가)/(나) 묶음 상자 · [A]~[E] 표시 · <u> 밑줄 ---- */
+#mockView u { text-decoration: underline; text-decoration-color: #E8590C; text-decoration-thickness: .13em; text-underline-offset: .2em; }
+.mk-box { margin: 10px 0 4px; padding: 12px 14px 10px; border: 2px solid #C8D1E3; border-radius: 16px; background: #FCFDFF; }
+.mk-box-tag { display: inline-block; margin: 0 0 6px; padding: 2px 12px; border-radius: 999px; background: var(--p1-bg, #F3EEFF); color: var(--p1-ink, #5B3CC4);
+  font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+.mk-qt .mk-box { margin-top: 10px; }
+.mk-qt .mk-box p { margin: 0 0 .35em; font-weight: 600; font-size: clamp(17px, 1.55vw, 22px); line-height: 1.62; }
+.mk-box p:last-child { margin-bottom: 0; }
+.mk-ptext .mk-box { margin: 8px 0 6px; padding: 10px 12px 8px; }
+.mk-pbox { margin: 12px 0 4px; padding: 12px 14px 8px; border: 2px solid #D5DDEE; border-radius: 16px; background: #fff; }
+.mk-pbox-tag { display: inline-block; margin: 0 0 6px; padding: 2px 12px; border-radius: 999px; background: var(--p1-bg, #F3EEFF); color: var(--p1-ink, #5B3CC4);
+  font-size: 15px; font-weight: 800; }
+.mk-mark { margin: 6px 0; padding: 2px 0 2px 12px; border-left: 4px solid var(--p1, #845EF7); }
+.mk-mark-tag { display: inline-block; margin: 0 0 2px; padding: 0 8px; border-radius: 7px; background: var(--p1, #845EF7); color: #fff;
+  font-size: 13px; font-weight: 900; line-height: 1.55; vertical-align: 2px; }
+.mk-mark > p:first-of-type { display: inline; }
+
 .mk-q { border-radius: 22px; margin-bottom: 10px; }
 .mk-qtop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .mk-no { margin-left: auto; font-size: 13px; font-weight: 800; color: var(--sev-sub); }

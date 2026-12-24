@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261219a', 3: 'data/mock_kor_g3.js?v=20261220a' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261225a', 3: 'data/mock_kor_g3.js?v=20261225a' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -55,13 +55,82 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  /* 글 안의 <u>…</u> 밑줄 태그만 허용한다 — 나머지 태그는 글자 그대로 안전하게 이스케이프 (2026-12-25)
+     (고1 쌍둥이의 <u>인정된다</u> 가 그대로 노출되던 버그) */
+  function escRich(s) {
+    return esc(s).replace(/&lt;(\/?)u&gt;/g, '<$1u>');
+  }
   function loadAll() { try { rec = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { rec = {}; } }
   function saveAll() { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) {} }
   function recOf(e) { return rec[e.id] || (rec[e.id] = {}); }
+  /* ---------------------- 1단계 렌더 개편(2026-12-25) ----------------------
+     · <보기> 글상자 — ‘<보기>’ 한 줄(또는 ‘< 보 기 > 내용’으로 시작하는 줄)부터 문장 끝까지를
+       테두리 상자 + ‘보기’ 라벨로 그린다.
+     · (가)/(나)/(다) 묶음 상자 — 지문의 (가)/(나)/(다) 라벨 블록마다 테두리 상자.
+     · [A]~[E] 묶음 표시 — 독립 줄 [A]~[E] 로 시작하는 구간에 라벨 배지 + 왼쪽 세로선. */
+  var RE_BOGI = /^<\s*보\s*기\s*(\d)?\s*>(.*)$/;
+  var RE_PLABEL = /^\(\s*([가-힣])\s*\)$/;
+  var RE_MARK = /^(?:…{1,}|\.{2,})?\s*\[\s*([A-E])\s*\]\s*([\s\S]*)$/;
+  var RE_REF_PARTICLE = /^[를는의에와과로서도만을가]/;
+  function bogiStart(line) {
+    var m = String(line || '').match(RE_BOGI);
+    if (!m) return null;
+    var rest = m[2] || '';
+    if (rest && !/^\s/.test(rest) && RE_REF_PARTICLE.test(rest)) return null;   /* <보기>는 · <보기>를 … = 본문 속 참조 */
+    if (rest && !/^\s/.test(rest) && /^[가-힣]/.test(rest)) return null;
+    return { label: m[1] ? ('보기 ' + m[1]) : '보기', rest: rest.trim() };
+  }
   function paraHtml(text) {
-    return String(text || '').split('\n').filter(function (x) { return x.trim(); }).map(function (x) {
-      return '<p>' + esc(x) + '</p>';
-    }).join('');
+    var lines = String(text || '').split('\n');
+    var out = [], i = 0;
+    while (i < lines.length) {
+      var ln = lines[i];
+      if (!ln.trim()) { i++; continue; }
+      var bg = bogiStart(ln);
+      if (bg) {
+        var inner = [];
+        if (bg.rest) inner.push('<p>' + escRich(bg.rest) + '</p>');
+        i++;
+        while (i < lines.length && !bogiStart(lines[i])) {
+          if (lines[i].trim()) inner.push('<p>' + escRich(lines[i].trim()) + '</p>');
+          i++;
+        }
+        out.push('<div class="mk-box"><span class="mk-box-tag">' + esc(bg.label) + '</span>' + inner.join('') + '</div>');
+        continue;
+      }
+      out.push('<p>' + escRich(ln.trim()) + '</p>');
+      i++;
+    }
+    return out.join('');
+  }
+  /* 지문 — (가)/(나)/(다) 묶음 상자 안에 [A]~[E] 표시 구간 */
+  function passageHtml(text) {
+    var lines = String(text || '').split('\n');
+    var groups = [];
+    var cur = null;
+    function newGroup(label) { cur = { label: label, subs: [{ mark: '', lines: [] }] }; groups.push(cur); }
+    newGroup('');
+    lines.forEach(function (raw) {
+      var s = raw.trim();
+      if (!s) return;
+      var ml = s.match(RE_PLABEL);
+      if (ml) { newGroup(ml[1]); return; }
+      var mm = s.match(RE_MARK);
+      if (mm) { cur.subs.push({ mark: mm[1], lines: (mm[2] || '').trim() ? [mm[2].trim()] : [] }); return; }
+      cur.subs[cur.subs.length - 1].lines.push(s);
+    });
+    var html = '';
+    groups.forEach(function (g) {
+      var body = '';
+      g.subs.forEach(function (sub) {
+        var inner = sub.lines.length ? paraHtml(sub.lines.join('\n')) : '';
+        if (sub.mark) body += '<div class="mk-mark"><span class="mk-mark-tag">' + esc(sub.mark) + '</span>' + inner + '</div>';
+        else body += inner;
+      });
+      if (g.label) html += '<div class="mk-pbox"><span class="mk-pbox-tag">(' + esc(g.label) + ')</span>' + body + '</div>';
+      else html += body;
+    });
+    return html;
   }
   function examById(id) {
     var pools = [mocks, gradeData[1], gradeData[2], gradeData[3], window.KOR_MOCKS, window.KOR_MOCKS_G2, window.KOR_MOCKS_G3];
@@ -483,7 +552,7 @@
         html += '<section class="card pad mk-passage" data-tone="lavender">' +
           '<div class="mk-ptag">지문 ' + esc(p.id) + ' · ' + esc(p.area || '') + '</div>' +
           (p.header ? '<div class="mk-phead">' + esc(p.header) + '</div>' : '') +
-          '<div class="mk-ptext">' + paraHtml(p.text) + '</div></section>';
+          '<div class="mk-ptext">' + passageHtml(p.text) + '</div></section>';
       });
       html += renderQuestion(q, x, false);
       if (x && x.ok !== undefined) html += renderExplain(q, x);
@@ -586,6 +655,7 @@
     var h = '<section class="card pad mk-q">' +
       '<div class="mk-qtop"><span class="mk-chip">쌍둥이 ' + m + '</span><span class="mk-chip">' + q.area + '</span><span class="mk-no">' + q.no + '번 변형</span></div>' +
       '<div class="qtext mk-qt">' + paraHtml(t.q) + '</div>' +
+      (t.qimg && !t.qimg_conflict ? '<figure class="qfig"><img src="' + esc(t.qimg) + '" alt="보기 자료" loading="lazy"></figure>' : '') +
       '<div class="mk-choices' + (graded ? ' graded' : '') + '" role="group" aria-label="쌍둥이 선지">';
     (t.choices || []).forEach(function (c, i) {
       var cls = 'mk-choice';
@@ -683,7 +753,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20261218a';
+    s.src = 'data/mock_kor_g1.js?v=20261225a';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];

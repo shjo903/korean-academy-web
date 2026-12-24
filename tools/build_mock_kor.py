@@ -6,6 +6,7 @@
 """
 import fitz, json, glob, os, re, sys
 from collections import defaultdict
+import mock_line_rules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
@@ -81,15 +82,18 @@ SENT_END = ('.', '?', '!')
 
 PARA_START = re.compile(r'^(?:<[^>]*>|[ㄱ-ㅎ]\.|[①-⑤]|[◦•\-]|\[[^\]]*\]|\([가-힣]\)|[〔(]|…|※|▷|▶|\d+\))')
 
-def join_lines(text, matcher, prefer_para=True):
+def join_lines(text, matcher, prefer_para=True, area=None):
     """줄바꿈으로 찢어진 본문을 공백 규칙에 맞게 잇는다.
        - PDF에서 그 줄 끝에 공백이 있었다면 공백을 넣고, 없었다면 붙인다.
-       - 새 문단/보기/선지는 문단으로 나눈다."""
+       - 새 문단/보기/선지는 문단으로 나눈다.
+       - (2026-12-25 1단계) 시(운문)·대화(이름: …)·[A]~[E]·<보기>·(가)/(나) 라벨 줄은
+         문단으로 합치지 않고 줄을 살린다 — mock_line_rules.break_flags 참고."""
     lines = str(text or '').split('\n')
+    ex = mock_line_rules.break_flags(lines, area=area)
     paras = []
     cur = None
     prev_flag = False
-    for raw in lines:
+    for i, raw in enumerate(lines):
         s = raw.strip()
         if not s:
             if cur is not None:
@@ -98,6 +102,8 @@ def join_lines(text, matcher, prefer_para=True):
         flag = matcher.flag(s)
         newpara = False
         if cur is None:
+            newpara = True
+        elif prefer_para and ex[i]:
             newpara = True
         elif re.match(r'^\s{2,}', raw):
             newpara = True
@@ -114,8 +120,8 @@ def join_lines(text, matcher, prefer_para=True):
     if cur is not None:
         paras.append(cur)
     out = '\n'.join(paras)
-    # 원문에서 꺾쇠가 빠진 '보 기' 표시를 되살린다
-    out = re.sub(r'(^|\n)보\s*기(\n|$)', lambda m: m.group(1) + '< 보 기 >' + m.group(2), out)
+    # 원문에서 꺾쇠가 빠진 '보 기' 표시를 <보기> 로 통일한다 (2026-12-25)
+    out = re.sub(r'(^|\n)<?\s*보\s*기\s*(\d)?\s*>?\s*(?=\n|$)', lambda m: m.group(1) + '<보기%s>' % (m.group(2) or ''), out)
     out = re.sub(r'(?<=[가-힣\)\]])([◦•])', r'\n\1', out)   # '도입◦…' 처럼 붙은 줄머리 표시
     return out
 
@@ -161,7 +167,7 @@ def _build_from_raw(raw, exams):
 
         passages = []
         for p in d.get('passages', []):
-            txt = join_lines(p.get('text', ''), matcher)
+            txt = join_lines(p.get('text', ''), matcher, area=p.get('area', ''))
             passages.append({'id': p['id'], 'qs': p.get('questions', []), 'header': p.get('header', ''), 'text': txt, 'area': p.get('area', '')})
 
         qs = []
