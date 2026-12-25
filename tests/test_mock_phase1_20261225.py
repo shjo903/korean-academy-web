@@ -50,14 +50,16 @@ def data_tests():
        and sum(len(e["passages"]) for e in d) == 969
        and sum(1 for e in d for q in e["questions"] for t in ("t1", "t2") if q.get(t)) == 7920)
     qs = [q for e in d for q in e["questions"]]
-    ok("P1-2 qimg 259문항 · 쌍둥이 518 에 qimg 연결 · 파일 누락 0",
-       sum(1 for q in qs if q.get("qimg")) == 259
-       and sum(1 for q in qs for t in ("t1", "t2") if (q.get(t) or {}).get("qimg")) == 518
+    # 2단계(2026-12-26) 표 크롭 6문항 추가 → qimg 259+6=265 · 쌍둥이 518+12=530
+    ok("P1-2 qimg 265문항(1단계 259 + 2단계 표 6) · 쌍둥이 530 에 qimg 연결 · 파일 누락 0",
+       sum(1 for q in qs if q.get("qimg")) == 265
+       and sum(1 for q in qs for t in ("t1", "t2") if (q.get(t) or {}).get("qimg")) == 530
        and all(os.path.exists(os.path.join(APP, q["qimg"])) for q in qs if q.get("qimg")))
     bogi_line = sum(1 for q in qs if any(re.fullmatch(r"<\s*보\s*기\s*(\d)?\s*>", l.strip()) for l in q["q"].split("\n")))
     glued = sum(1 for q in qs if re.search(r"[^\n<]\s*보\s+기[\s\n]|[\]점)]\s*보\s*기", q["q"]))
-    ok("P1-3 <보기> 라벨 독립 줄 965문항(보기 962 + 보기1·2 3) · 본문에 붙은 ‘보 기’ 0",
-       bogi_line == 965 and glued == 0, (bogi_line, glued))
+    # 2단계(2026-12-26) 표 문항 4개는 발문을 그림(qimg)만 남기고 정리 → <보기> 라벨 줄 965 → 961
+    ok("P1-3 <보기> 라벨 독립 줄 961문항(1단계 965 − 2단계 표 문항 4) · 본문에 붙은 ‘보 기’ 0",
+       bogi_line == 961 and glued == 0, (bogi_line, glued))
     br = sum(len(re.findall(r"\[[A-E]\]", p["text"])) for e in d for p in e["passages"])
     br_stand = 0
     for e in d:

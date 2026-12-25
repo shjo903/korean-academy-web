@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261225a', 3: 'data/mock_kor_g3.js?v=20261225a' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261226a', 3: 'data/mock_kor_g3.js?v=20261226a' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -552,7 +552,10 @@
         html += '<section class="card pad mk-passage" data-tone="lavender">' +
           '<div class="mk-ptag">지문 ' + esc(p.id) + ' · ' + esc(p.area || '') + '</div>' +
           (p.header ? '<div class="mk-phead">' + esc(p.header) + '</div>' : '') +
-          '<div class="mk-ptext">' + passageHtml(p.text) + '</div></section>';
+          '<div class="mk-ptext">' + passageHtml(p.text) + '</div>' +
+          (p.figs && p.figs.length ? '<div class="mk-pfigs">' + p.figs.map(function (f) {
+            return '<figure class="mk-pfig"><img src="' + esc(f) + '" alt="지문 자료" loading="lazy"></figure>';
+          }).join('') + '</div>' : '') + '</section>';
       });
       html += renderQuestion(q, x, false);
       if (x && x.ok !== undefined) html += renderExplain(q, x);
@@ -590,8 +593,8 @@
         if (i !== pick && i !== q.answer - 1) cls += ' dim';
       }
       h += '<button class="' + cls + '" type="button" data-pick="' + i + '"' + (graded ? ' disabled' : '') + '>' +
-        '<span class="mk-ctext">' + paraHtml(c) + '</span>' +
-        '<span class="mk-num">' + (graded ? CIRC[i] : '') + '</span></button>';
+        '<span class="mk-num" aria-hidden="true">' + (i + 1) + '</span>' +
+        '<span class="mk-ctext">' + paraHtml(c) + '</span></button>';
     });
     h += '</div>';
     if (graded) {
@@ -665,7 +668,8 @@
         if (i !== pick && i !== t.answer - 1) cls += ' dim';
       }
       h += '<button class="' + cls + '" type="button" data-tpick="' + i + '"' + (graded ? ' disabled' : '') + '>' +
-        '<span class="mk-ctext">' + paraHtml(c) + '</span><span class="mk-num">' + (graded ? CIRC[i] : '') + '</span></button>';
+        '<span class="mk-num" aria-hidden="true">' + (i + 1) + '</span>' +
+        '<span class="mk-ctext">' + paraHtml(c) + '</span></button>';
     });
     h += '</div>';
     if (graded) h += '<div class="mk-fb ' + (tr.ok ? 'ok' : 'no') + '">' + (tr.ok ? '✅ 정답이에요!' : '❌ 정답은 ' + CIRC[t.answer - 1] + '번이에요.') + '</div>';
@@ -753,7 +757,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20261225a';
+    s.src = 'data/mock_kor_g1.js?v=20261226a';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];

@@ -3,7 +3,7 @@
    세븐 파스텔 토큰(--tone · --tone-bg · --tone-ink · --p8/--p9)만 쓴다.
    ========================================================================== */
 #mockView { background: var(--sev-bg, #FAF8F5); min-height: 100vh; }
-#mockView .mk-body { max-width: none; margin: 0; padding: 10px 12px 110px; }
+#mockView .mk-body { max-width: none; margin: 0; padding: 10px 12px calc(152px + env(safe-area-inset-bottom)); }
 #mockView .mk-top .brand .mark { background: var(--p5-bg, #FFF9DB); }
 
 .mk-intro { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; margin: 6px 0 10px; border-radius: 20px; }
@@ -88,6 +88,11 @@
 .mk-ptext p { margin: 0 0 .55em; font-size: 19px; line-height: 1.72; color: var(--sev-ink); letter-spacing: -.01em; }
 .mk-ptext p:last-child { margin-bottom: 0; }
 
+/* ---- 2단계(2026-12-26): 지문 그림·표(passage.figs) — 지문 본문 아래에 반응형으로 ---- */
+.mk-pfigs { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.mk-pfig { margin: 0; padding: 8px; border-radius: 14px; background: #fff; border: 1.5px solid #E3E7F1; text-align: center; }
+.mk-pfig img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 8px; }
+
 /* ---- 1단계(2026-12-25): <보기> 글상자 · (가)/(나) 묶음 상자 · [A]~[E] 표시 · <u> 밑줄 ---- */
 #mockView u { text-decoration: underline; text-decoration-color: #E8590C; text-decoration-thickness: .13em; text-underline-offset: .2em; }
 .mk-box { margin: 10px 0 4px; padding: 12px 14px 10px; border: 2px solid #C8D1E3; border-radius: 16px; background: #FCFDFF; }
@@ -121,16 +126,18 @@
 .mk-choice .mk-ctext { flex: 1; min-width: 0; }
 .mk-choice .mk-ctext p { margin: 0 0 .35em; }
 .mk-choice .mk-ctext p:last-child { margin-bottom: 0; }
-.mk-choice .mk-num { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 16px; font-weight: 900; background: transparent; color: var(--sev-sub); }
-.mk-choice:not(.graded):not([disabled]) .mk-num::before { content: ''; width: 18px; height: 18px; border-radius: 50%;
-  border: 2px solid #C9D2E3; }
+/* 선지 번호 — 카드 왼쪽 앞 원형 배지 (2026-12-26 사용자: 번호가 앞으로 가야 돼) */
+.mk-choice .mk-num { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  margin-top: 1px; font-size: 18px; font-weight: 900; line-height: 1; background: #fff; color: var(--sev-ink2, #3D4859);
+  box-shadow: inset 0 0 0 2px #C9D2E3; }
+.mk-choice:hover .mk-num { box-shadow: inset 0 0 0 2px var(--tone, #4C6EF5); color: var(--tone-ink, #3450C8); }
 .mk-choices.graded .mk-choice { cursor: default; }
 .mk-choice.ok { background: var(--p8-bg, #EEF5ED); color: var(--p8-ink, #2D6A4F); }
-.mk-choice.ok .mk-num { background: var(--p8, #40916C); color: #fff; }
+.mk-choice.ok .mk-num { background: var(--p8, #40916C); color: #fff; box-shadow: none; }
 .mk-choice.no { background: var(--p9-bg, #FCECF2); color: var(--p9-ink, #B01E57); }
-.mk-choice.no .mk-num { background: var(--p9, #E64980); color: #fff; }
-.mk-choice.dim { opacity: .55; }
+.mk-choice.no .mk-num { background: var(--p9, #E64980); color: #fff; box-shadow: none; }
+.mk-choice.dim { opacity: .5; }
+.mk-choice.dim .mk-num { background: var(--sev-soft, #F6F5FB); color: var(--sev-sub); box-shadow: inset 0 0 0 2px #DCE2EE; }
 
 .mk-fb { margin-top: 12px; padding: 11px 14px; border-radius: 14px; font-weight: 800; font-size: 16px; }
 .mk-fb.ok { background: var(--p8-bg, #EEF5ED); color: var(--p8-ink, #2D6A4F); }
