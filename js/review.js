@@ -475,12 +475,23 @@ window.KorReview = (function () {
       }).join('');
       return html;
     }
+    /* 🎤 마이크 닮은 소리 보정(js/ko-mic-fuzzy.js) — 서술형 핵심어만 문장 속에서 보정한다 */
+    function rvKoKeywordsAttr(keywords) {
+      var list = [];
+      (keywords || []).forEach(function (k) {
+        if (k && typeof k === 'object') {
+          if (k.k) list.push(String(k.k));
+          (k.aliases || []).forEach(function (a) { if (a) list.push(String(a)); });
+        } else if (k) list.push(String(k));
+      });
+      return list.length ? ' data-ko-keywords="' + esc(JSON.stringify(list)) + '"' : '';
+    }
     function essayHtml(cur, it, ans) {
       var html = '<div class="rv-q">' + esc(it.prompt || '') + '</div>';
       if (it.conditions && it.conditions.length) {
         html += '<div class="rv-cond"><b>조건</b><br>' + it.conditions.map(function (c) { return '· ' + esc(c); }).join('<br>') + '</div>';
       }
-      html += '<textarea class="rv-ta" id="rvEssay" placeholder="답 쓰기"' + (ans ? ' disabled' : '') + '>' +
+      html += '<textarea class="rv-ta" id="rvEssay" placeholder="답 쓰기"' + rvKoKeywordsAttr(it.keywords) + (ans ? ' disabled' : '') + '>' +
         esc(ans && ans.text ? ans.text : '') + '</textarea>';
       if (!ans) html += '<div style="margin-top:10px"><button type="button" class="rv-foot-next btn" id="rvGrade" ' +
         'style="width:100%;font-size:18px;font-weight:800;padding:15px;border:none;border-radius:16px;background:#E07A5F;color:#fff">채점하기</button></div>';

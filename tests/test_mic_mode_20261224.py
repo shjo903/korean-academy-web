@@ -106,7 +106,7 @@ def wire(pg):
 src = read("js/mic-mode.js")
 idx = read("index.html")
 cfg = read("config.js")
-ok("S1 js/mic-mode.js 로드 · student.js 앞", 'src="js/mic-mode.js?v=20261224a"' in idx and
+ok("S1 js/mic-mode.js 로드 · student.js 앞", 'src="js/mic-mode.js?v=20261226a"' in idx and
    idx.index('js/mic-mode.js') < idx.index('js/student.js'))
 ok("S2 ko-KR · localStorage 키 koMicMode", "rec.lang = 'ko-KR'" in src and "KEY = 'koMicMode'" in src)
 ok("S3 SpeechRecognition / webkitSpeechRecognition 둘 다", "SpeechRecognition" in src and "webkitSpeechRecognition" in src)

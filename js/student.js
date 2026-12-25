@@ -241,6 +241,28 @@
     return u;
   }
   function esc(v) { return U.esc(v); }
+  /* 🎤 마이크 닮은 소리 보정(js/ko-mic-fuzzy.js) — 정답 후보를 입력칸에 붙여 둔다(제출 전 직접 수정 가능) */
+  function koTargetsAttr() {
+    var list = [], i, j, s;
+    for (i = 0; i < arguments.length; i++) {
+      var v = arguments[i];
+      if (v === null || v === undefined) continue;
+      if (Object.prototype.toString.call(v) === '[object Array]') {
+        for (j = 0; j < v.length; j++) { s = String(v[j] === null || v[j] === undefined ? '' : v[j]).trim(); if (s) list.push(s); }
+      } else { s = String(v).trim(); if (s) list.push(s); }
+    }
+    return list.length ? ' data-ko-targets="' + esc(JSON.stringify(list)) + '"' : '';
+  }
+  function koKeywordsAttr(keywords) {
+    var list = [];
+    (keywords || []).forEach(function (k) {
+      if (k && typeof k === 'object') {
+        if (k.k) list.push(String(k.k));
+        (k.aliases || []).forEach(function (a) { if (a) list.push(String(a)); });
+      } else if (k) list.push(String(k));
+    });
+    return list.length ? ' data-ko-keywords="' + esc(JSON.stringify(list)) + '"' : '';
+  }
   function toast(msg, kind) {
     var t = $('toast');
     if (!t) return;
@@ -2825,7 +2847,8 @@
         '</div>';
     }
     if (!last) {
-      html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답">' +
+      html += '<div class="blank-input"><input class="input" id="blankInput" type="text" autocomplete="off" placeholder="답"' +
+        koTargetsAttr(it.answer, it.accept) + '>' +
         '<button class="btn primary" data-act="blank-submit">확인</button></div>' +
         wordBankHtml(it, 'blank-pick') +
         /* 2026-12-11 원장님 지시 — 모르는 게 있으면 [본문 보기]: 원문을 보고, 빈칸은 처음부터 다시 */
@@ -2884,7 +2907,8 @@
     if (cur.phase === 'fix') {
       var fix = it.fix || {};
       html += '<div class="fixbox"><div class="fixq">' + esc(fix.text || '').replace('@@', '<span class="blank-slot">　　　</span>') + '</div>' +
-        '<div class="blank-input"><input class="input" id="fixInput" type="text" placeholder="바른 답을 채워요">' +
+        '<div class="blank-input"><input class="input" id="fixInput" type="text" placeholder="바른 답을 채워요"' +
+        koTargetsAttr(fix.answer, fix.accept) + '>' +
         '<button class="btn primary" data-act="fix-submit">확인</button></div>' +
         wordBankHtml(it, 'fix-pick', fix.answer) + '</div>';
     }
@@ -3142,7 +3166,7 @@
       '<div class="card pad"><div class="qtext">' + esc(it.prompt) + '</div>' +
       '<div class="essay-cond"><b>조건</b><br>' + (it.conditions || []).map(function (c) { return '· ' + esc(c); }).join('<br>') +
       '<div class="kwlist">' + (it.keywords || []).map(function (k) { return '<span class="kw">' + esc(k.k) + '</span>'; }).join('') + '</div></div>' +
-      '<textarea class="input" id="essayInput" placeholder="답 쓰기">' + esc(essayDraft) + '</textarea>' +
+      '<textarea class="input" id="essayInput" placeholder="답 쓰기"' + koKeywordsAttr(it.keywords) + '>' + esc(essayDraft) + '</textarea>' +
       '<div class="row" style="margin-top:10px"><button class="btn primary grow" data-act="essay-submit">채점하기</button></div>';
     if (last) html += fbHtml(last.feedback);
     html += '</div>';

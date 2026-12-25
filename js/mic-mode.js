@@ -15,6 +15,12 @@
      - AI 다듬기는 서버 엔드포인트(window.MIC_POLISH_ENDPOINT 또는 config 의 MIC_POLISH_ENDPOINT)가
        연결돼 있을 때만 POST 로 시도한다. 프론트에 API 키를 절대 넣지 않는다.
      - AI 가 돌려준 글이 뜻이 달라 보이면(길이·유사도·숫자 가드) 버리고 규칙 결과를 유지한다.
+   · 3단계 · 닮은 소리 보정(js/ko-mic-fuzzy.js 공용 모듈 · 2026-12-26 원장님 확정):
+     정답 후보가 붙은 입력칸에만 적용한다 — data-ko-targets(빈칸·바른 답의 정답·인정 답안 JSON) ·
+     data-ko-keywords(서술형 핵심어 JSON). 항문→학문처럼 소리만 닮은 오인식만 고치고,
+     개념이 다른 오답(증가↔감소·고구려↔백제·양성자↔중성자·일차↔이차·찬성↔반대 등)은 절대 고치지 않는다.
+     정답이 숫자·숫자+단위면 '십오→15 · 이천이십사년→2024년 · 셋→3 · one→1' 수사도 숫자로 바꾼다.
+     마이크 결과는 칸에 글자만 채운다 — 자동 제출 금지(학생이 직접 고치고 제출한다).
    · 미지원 브라우저 / 권한 거부는 부드러운 1줄 토스트로만 알린다.
    ========================================================================== */
 (function () {
@@ -368,7 +374,47 @@
     try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
   }
 
+  /* ======================================================================
+     3단계 · 닮은 소리 보정 — 정답 후보(data-ko-targets · data-ko-keywords)가 있는 칸에만
+     ====================================================================== */
+  function attrList(el, name) {
+    try {
+      var raw = el && el.getAttribute ? el.getAttribute(name) : '';
+      if (!raw) return [];
+      var v = JSON.parse(raw);
+      if (!Array.isArray(v)) v = [v];
+      var out = [], i, s;
+      for (i = 0; i < v.length; i++) {
+        s = String(v[i] === null || v[i] === undefined ? '' : v[i]).trim();
+        if (s) out.push(s);
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+
+  /* 말한 글자 → 답안에 맞게 보정. 고친 것이 있으면 1줄 안내(제출은 학생이 직접 누른다) */
+  function fuzzyVoice(el, voice) {
+    var F = window.KoMicFuzzy;
+    if (!F || !voice || !el || !el.getAttribute) return voice;
+    var out = voice, i, t;
+    var kws = attrList(el, 'data-ko-keywords');
+    if (kws.length && F.normalizeInText) {
+      t = F.normalizeInText(out, kws);
+      if (t && t !== out) out = t;
+    }
+    var tg = attrList(el, 'data-ko-targets');
+    if (tg.length && F.match) {
+      var m = F.match(out, tg);
+      if (m && m.changed && m.text) out = m.text;
+    }
+    if (out !== voice) {
+      toast('🎤 소리를 보정했어요: “' + voice + '” → “' + out + '” · 제출 전에 직접 고칠 수 있어요');
+    }
+    return out;
+  }
+
   function applyVoice(el, voice) {
+    voice = fuzzyVoice(el, voice);
     var cur = String(el.value == null ? '' : el.value);
     var vs = Math.max(0, Math.min(S.voiceStart, cur.length));
     var ve = Math.max(vs, Math.min(S.voiceEnd, cur.length));
@@ -732,6 +778,7 @@
     polish: polish,
     polishAsync: polishAsync,
     guardSameMeaning: guardSameMeaning,
+    fuzzyVoice: fuzzyVoice,
     state: function () {
       return { on: !!S.on, listening: !!S.listening, inputId: S.input && S.input.id ? S.input.id : '',
         voiceStart: S.voiceStart, voiceEnd: S.voiceEnd, lastApplied: S.lastApplied };
