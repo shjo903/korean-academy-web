@@ -128,16 +128,16 @@
 .mk-choice .mk-ctext p:last-child { margin-bottom: 0; }
 /* 선지 번호 — 카드 왼쪽 앞 원형 배지 (2026-12-26 사용자: 번호가 앞으로 가야 돼) */
 .mk-choice .mk-num { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
-  margin-top: 1px; font-size: 18px; font-weight: 900; line-height: 1; background: #fff; color: var(--sev-ink2, #3D4859);
-  box-shadow: inset 0 0 0 2px #C9D2E3; }
-.mk-choice:hover .mk-num { box-shadow: inset 0 0 0 2px var(--tone, #4C6EF5); color: var(--tone-ink, #3450C8); }
+  margin-top: 1px; font-size: 20px; font-weight: 900; line-height: 1; background: #E6EFF9; color: #1E3A8A;
+  box-shadow: none; border: 0; }
+.mk-choice:hover .mk-num { box-shadow: none; color: #1E3A8A; }
 .mk-choices.graded .mk-choice { cursor: default; }
 .mk-choice.ok { background: var(--p8-bg, #EEF5ED); color: var(--p8-ink, #2D6A4F); }
-.mk-choice.ok .mk-num { background: var(--p8, #40916C); color: #fff; box-shadow: none; }
+.mk-choice.ok .mk-num { background: #D3EBDE; color: #4C7A66; box-shadow: none; }
 .mk-choice.no { background: var(--p9-bg, #FCECF2); color: var(--p9-ink, #B01E57); }
-.mk-choice.no .mk-num { background: var(--p9, #E64980); color: #fff; box-shadow: none; }
+.mk-choice.no .mk-num { background: #F6D7DB; color: #A25F6A; box-shadow: none; }
 .mk-choice.dim { opacity: .5; }
-.mk-choice.dim .mk-num { background: var(--sev-soft, #F6F5FB); color: var(--sev-sub); box-shadow: inset 0 0 0 2px #DCE2EE; }
+.mk-choice.dim .mk-num { background: #E6EFF9; color: #1E3A8A; box-shadow: none; }
 
 .mk-fb { margin-top: 12px; padding: 11px 14px; border-radius: 14px; font-weight: 800; font-size: 16px; }
 .mk-fb.ok { background: var(--p8-bg, #EEF5ED); color: var(--p8-ink, #2D6A4F); }

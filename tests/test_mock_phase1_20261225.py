@@ -71,7 +71,8 @@ def data_tests():
                     br_stand += 1
     ok("P1-4 [A]~[E] 611개 중 독립 줄 608 (인라인 참조 3개만 본문)", br == 611 and br_stand == 608, (br, br_stand))
     lit = sum(len([l for l in p["text"].split("\n") if l.strip()]) for e in d for p in e["passages"] if p.get("area") == "문학")
-    ok("P1-5 문학 줄 수 3,255 → 11,238 (시행 복원)", lit == 11238, lit)
+    # 2026-12-26 사용자 #125434 — 2023-03 고1 손택수 「밥물 눈금」 ㉡<u>문\n현동</u> 한 줄로 붙임 → 문학 줄 11,238 → 11,237
+    ok("P1-5 문학 줄 수 3,255 → 11,237 (시행 복원 · 문현동 한 줄 붙임 −1)", lit == 11237, lit)
     e = [x for x in d if x["id"] == "g3-2026-07-hwa"][0]
     p8 = [p for p in e["passages"] if p["id"] == "P8"][0]["text"].split("\n")
     ok("P1-6 2026 07월 P8 시 — 첫 줄 ‘어딜 가나,’ · [A]~[E] 각 줄 · (가)/(나) 라벨 줄",

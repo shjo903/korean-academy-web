@@ -149,7 +149,7 @@ def data_tests():
     # round2 — 미적용 618개 재진단 뒤 추가 복원(48) · 부분 밑줄 늘림(98)
     pp = lambda eid, pid: [p for p in byid[eid]["passages"] if p["id"] == pid][0]["text"]
     r2s = [
-        ("2023-03", "P5", "㉡<u>문\n현동</u>"),                                     # 기호+1글자 + 줄 이어짐(off-by-one)
+        ("2023-03", "P5", "㉡<u>문현동</u>"),                                      # 기호+1글자 + 줄 이어짐 → 2026-12-26 한 줄로 붙임(사용자 #125434)
         ("2025-10", "P4", "㉠<u>‘실존은 본질에 앞선다.’</u>"),                       # 같은 줄 조각 이음 + 부분 <u> 늘림
         ("2025-10", "P10", "㉤<u>집 넘어가는 거야 그냥 내버려둬두 넘어가는 거 아니겠습니까?”</u>"),
         ("g2-2026-03", "P4", "㉮<u>접촉면에 균일한 높낮이를 갖는 미세한 나노 패턴을 만든다면</u>"),  # 페이지 경계 누락
@@ -240,8 +240,8 @@ def browser_tests():
             ok("[%s] 선지 번호가 왼쪽 앞 원형 배지(1~5) — 첫 자식 · 번호 왼쪽 < 글자 왼쪽 · 크기 34px" % label,
                info["first"] and info["nums"] == ["1", "2", "3", "4", "5"] and info["numRight"] <= info["textLeft"]
                and info["numW"] >= 30 and info["numH"] >= 30, info)
-            ok("[%s] 고르기 전 번호 배지 = 흰 바탕 + 테두리 · 가로 넘침 없음" % label,
-               info["bg"] == "rgb(255, 255, 255)" and info["sw"] <= vw, info)
+            ok("[%s] 고르기 전 번호 배지 = 수학 스타일 연파랑(#E6EFF9)·남색 숫자(#1E3A8A) · 가로 넘침 없음" % label,
+               info["bg"] == "rgb(230, 239, 249)" and info["color"] == "rgb(30, 58, 138)" and info["sw"] <= vw, info)
             ok("[%s] 하단 고정 버튼 여백(padding-bottom ≥ 120px)" % label, info["pad"] >= 120, info["pad"])
 
             # 고르기 전(해설 없음) 맨 아래로 스크롤 — 5번 선지가 하단 버튼줄에 걸치지 않는다
@@ -255,10 +255,10 @@ def browser_tests():
             pg.wait_for_timeout(600)
             st = pg.evaluate("""()=>[...document.querySelectorAll('.mk-choice')].map(c=>{const n=c.querySelector('.mk-num'); const s=getComputedStyle(n);
                                   return {cls:c.className, num:n.innerText, bg:s.backgroundColor, color:s.color}})""")
-            ok("[%s] 고르면 정답 배지=초록 채움 · 고른 오답 배지=분홍 채움 · 나머지 흐림" % label,
-               "ok" in st[1]["cls"] and st[1]["bg"] == "rgb(64, 145, 108)" and st[1]["color"] == "rgb(255, 255, 255)"
-               and "no picked" in st[2]["cls"] and st[2]["bg"] == "rgb(230, 73, 128)"
-               and all("dim" in st[i]["cls"] for i in (0, 3, 4)), st)
+            ok("[%s] 고르면 정답 배지=연초록(#D3EBDE) · 고른 오답 배지=연분홍(#F6D7DB) · 나머지 연파랑 흐림" % label,
+               "ok" in st[1]["cls"] and st[1]["bg"] == "rgb(211, 235, 222)" and st[1]["color"] == "rgb(76, 122, 102)"
+               and "no picked" in st[2]["cls"] and st[2]["bg"] == "rgb(246, 215, 219)" and st[2]["color"] == "rgb(162, 95, 106)"
+               and all("dim" in st[i]["cls"] and st[i]["bg"] == "rgb(230, 239, 249)" and st[i]["color"] == "rgb(30, 58, 138)" for i in (0, 3, 4)), st)
             ok("[%s] 고른 뒤에도 가로 넘침 없음(1번)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw)
 
             # 지문 그림(passage.figs) — 2025-03 P5 한계 효용 표 · 2023-06 P10 선호 순위 표
