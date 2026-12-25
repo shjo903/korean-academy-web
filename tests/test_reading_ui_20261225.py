@@ -107,6 +107,42 @@ def run_reading(pg, label, vw, vh, shots):
     if shots:
         pg.screenshot(path=os.path.join(SHOTS, "01-shelf-%s.png" % label), full_page=True)
 
+    # ---------- 👀 1분 시선 워밍업 ----------
+    ok("[%s] E1 책장 위 1분 시선 워밍업 버튼" % label,
+       pg.is_visible("#rdEyeOpen") and "1분 시선 워밍업" in pg.inner_text("#rdEyeOpen"))
+    pg.click("#rdEyeOpen")
+    pg.wait_for_timeout(200)
+    ok("[%s] E2 워밍업 창 열림 · 60초 · 좌우 단계" % label,
+       pg.is_visible("#rdEyeMask") and pg.inner_text("#rdEyeTime") == "60초" and
+       "lr" in (pg.get_attribute("#rdEyeDot", "class") or "") and
+       pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).animationName") == "rd-eye-lr",
+       (pg.inner_text("#rdEyeTime"), pg.get_attribute("#rdEyeDot", "class")))
+    tf1 = pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).transform")
+    pg.wait_for_timeout(3000)
+    tf2 = pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).transform")
+    ok("[%s] E3 점이 실제로 움직인다 (좌우 · 변환값이 바뀜)" % label, tf1 != tf2, (tf1, tf2))
+    pg.wait_for_timeout(1200)
+    ok("[%s] E4 타이머가 줄어든다 (60 → 58 이하)" % label,
+       int(pg.inner_text("#rdEyeTime").replace("초", "")) <= 58, pg.inner_text("#rdEyeTime"))
+    ok("[%s] E5 워밍업 창 떠 있어도 가로 넘침 없음" % label,
+       pg.evaluate("document.documentElement.scrollWidth") <= vw, pg.evaluate("document.documentElement.scrollWidth"))
+    if shots:
+        pg.screenshot(path=os.path.join(SHOTS, "09-warmup-%s.png" % label))
+    pg.evaluate("window.ReadingApp.eye.left = 31")
+    pg.wait_for_timeout(1300)
+    ok("[%s] E6 30초 뒤 상하 단계로 바뀜" % label,
+       "ud" in (pg.get_attribute("#rdEyeDot", "class") or "") and "위아래" in pg.inner_text("#rdEyeGuide"),
+       (pg.get_attribute("#rdEyeDot", "class"), pg.inner_text("#rdEyeGuide")))
+    pg.click("#rdEyeRestart")
+    pg.wait_for_timeout(200)
+    ok("[%s] E7 처음부터 다시 — 60초·좌우" % label,
+       pg.inner_text("#rdEyeTime") == "60초" and "lr" in (pg.get_attribute("#rdEyeDot", "class") or ""))
+    pg.click("#rdEyeClose")
+    pg.wait_for_timeout(200)
+    ok("[%s] E8 건너뛰기 → 창 닫힘 · 타이머 멈춤" % label,
+       pg.evaluate("document.getElementById('rdEyeMask').hidden") is True and
+       pg.evaluate("window.ReadingApp.eye.running") is False)
+
     # 필터
     pg.click('.rd-filter[data-filter="e1"]')
     pg.wait_for_timeout(150)
@@ -151,6 +187,10 @@ def run_reading(pg, label, vw, vh, shots):
     ok("[%s] Q1 퀴즈 화면 · 4지선다" % label, len(pg.query_selector_all("#rdOpts .rd-opt")) == 4)
     ok("[%s] Q2 문제 1/5 표시" % label, "문제 1 / 5" in pg.inner_text(".rd-qtag"), pg.inner_text(".rd-qtag"))
     ok("[%s] Q3 퀴즈 종류 배지 (사실 확인)" % label, "사실 확인" in pg.inner_text(".rd-qkind"), pg.inner_text(".rd-qkind"))
+    ok("[%s] Q3-1 4영역 태그 (📌 사실)" % label,
+       pg.is_visible(".rd-domain") and "사실" in pg.inner_text(".rd-domain") and
+       pg.get_attribute(".rd-domain", "data-domain") == "fact",
+       (pg.inner_text(".rd-domain") if pg.query_selector(".rd-domain") else "none"))
 
     # 문제 1: 일부러 오답 → 재도전 안내 → 정답
     d = pg.evaluate("window.READING_BOOKS.books[0].quiz.map(q=>q.answer)")
@@ -184,6 +224,21 @@ def run_reading(pg, label, vw, vh, shots):
        pg.evaluate("window.ReadingApp.state.quiz.firstTry") == [False, True, True, True, True] and
        pg.evaluate("window.ReadingApp.state.quiz.firstTry.filter(function(x){return x===true;}).length") == 4,
        pg.evaluate("window.ReadingApp.state.quiz.firstTry"))
+    # 점수 · 통과 기준 배지 · 4영역 막대
+    ok("[%s] Q10 점수와 통과·노트 배지 (4/5 · 80점 · 둘 다 ✅)" % label,
+       "80점" in pg.inner_text(".rd-score") and
+       len(pg.query_selector_all(".rd-pass.on")) == 2 and
+       "60점↑ 통과" in pg.inner_text(".rd-result") and "70점↑ 독서노트 완성 추천" in pg.inner_text(".rd-result"),
+       pg.inner_text(".rd-result") if pg.query_selector(".rd-result") else "no result panel")
+    bars = pg.eval_on_selector_all(".rd-result .rd-dbar", "e=>e.map(x=>x.getAttribute('data-domain')+'='+x.innerText.replace(/\\n/g,' '))")
+    ok("[%s] Q11 4영역 막대 — 어휘1/1 · 사실0/1 · 추론2/2 · 비판1/1" % label,
+       len(bars) == 4 and any(b.startswith("vocab") and "100%" in b for b in bars) and
+       any(b.startswith("fact") and "0%" in b for b in bars) and
+       any(b.startswith("inference") and "100%" in b for b in bars) and
+       any(b.startswith("critical") and "100%" in b for b in bars), bars)
+    if shots:
+        pg.screenshot(path=os.path.join(SHOTS, "03b-result-%s.png" % label), full_page=True)
+    check_overflow(pg, label + " 퀴즈 결과", vw)
 
     # ---------- ③ 독후감 ----------
     pg.click("#rdQuizNext")
@@ -262,6 +317,10 @@ def run_reading(pg, label, vw, vh, shots):
     ok("[%s] L4 완독 날짜 기본값 오늘" % label, pg.input_value("#rdDate") == "2026-12-25", pg.input_value("#rdDate"))
     pg.click("#rdSave")
     pg.wait_for_timeout(450)
+    ok("[%s] L4-1 완독 기록에 점수·통과 배지·4영역 막대" % label,
+       "80점" in pg.inner_text(".rd-logpanel") and len(pg.query_selector_all(".rd-logpanel .rd-dbar")) == 4 and
+       len(pg.query_selector_all(".rd-logpanel .rd-pass.on")) == 2)
+    ok("[%s] L4-2 📋 코카톡 리포트 복사 버튼 (완독 기록)" % label, pg.is_visible("#rdCopy"))
     ok("[%s] L5 💾 저장 → 안내 문구" % label,
        pg.is_visible("#rdSavedNote") and "내 책장에 저장했어요" in pg.inner_text("#rdSavedNote"), pg.inner_text("#rdSavedNote"))
     shelf = pg.evaluate("JSON.parse(localStorage.getItem('kr.reading.v1.s.김민준')||'null')")
@@ -289,8 +348,30 @@ def run_reading(pg, label, vw, vh, shots):
     ok("[%s] S3 내 책장에 기록 카드 1장(별점·퀴즈·독후감)" % label,
        len(pg.query_selector_all("#rdBookshelf .rd-logcard")) == 1 and
        "첫 시도 4/5" in pg.inner_text("#rdBookshelf .rd-logcard") and "강아지똥이 참 대단하다고" in pg.inner_text("#rdBookshelf .rd-logcard"))
+    mybars = pg.eval_on_selector_all("#rdBookshelf .rd-myreport .rd-dbar", "e=>e.map(x=>x.getAttribute('data-domain')+'='+x.innerText.replace(/\\n/g,' '))")
+    ok("[%s] S3-1 내 책장 4영역 요약 막대 + 기록의 영역 칩" % label,
+       len(mybars) == 4 and all(any(b.startswith(k) for b in mybars) for k in ("vocab", "fact", "inference", "critical")) and
+       any("2/2" in b for b in mybars) and len(pg.query_selector_all("#rdBookshelf .rd-logcard .rd-lc-dom")) == 4, mybars)
+    ok("[%s] S3-2 기록마다 📋 코카톡 리포트 복사 버튼" % label,
+       len(pg.query_selector_all("#rdBookshelf .rd-logcard [data-copy]")) == 1)
     if shots:
         pg.screenshot(path=os.path.join(SHOTS, "06-shelf-done-%s.png" % label), full_page=True)
+
+    # ---------- 📋 코카톡 리포트 복사 ----------
+    pg.click("#rdBookshelf .rd-logcard [data-copy]")
+    pg.wait_for_timeout(400)
+    ok("[%s] C1 복사 → \"코카톡 리포트를 복사했어요\" 안내" % label,
+       pg.is_visible("#rdToast") and "복사" in pg.inner_text("#rdToast"), pg.inner_text("#rdToast"))
+    clip = ""
+    try:
+        clip = pg.evaluate("navigator.clipboard.readText()")
+    except Exception:
+        clip = ""
+    rtxt = pg.evaluate("window.ReadingApp.reportTextOf(window.ReadingStore.allEntries()[0])")
+    ok("[%s] C2 리포트 글 — 책·단계·퀴즈점수·4영역·별점·완독일·독후감" % label,
+       "강아지똥" in rtxt and "1단계" in rtxt and "4/5" in rtxt and "80점" in rtxt and
+       "4영역" in rtxt and "어휘" in rtxt and "5/5" in rtxt and "2026년 12월 25일" in rtxt and "내 독후감:" in rtxt, rtxt)
+    ok("[%s] C3 복사된 글자도 같은 리포트" % label, (not clip) or clip.strip() == rtxt.strip(), clip[:80])
 
     pg.reload(wait_until="load")
     pg.wait_for_timeout(500)

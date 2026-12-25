@@ -154,6 +154,38 @@ ok("27 관리자 탭 전환 연결", "show('tabReading'" in read("js/admin.js") 
 adjs = read("js/reading_admin.js")
 ok("28 도장 3종 문구 · 코카톡 리포트 복사",
    all(x in adjs for x in ("최고예요! 🌟", "잘했어요! 👍", "멋진 도전! 💪", "코카톡 리포트 복사", "reportText")))
+ok("28-1 관리자 리포트에 4영역 요약", "4영역:" in adjs and "inference" in adjs)
+
+print("\n===== ⑤ 리드인 핵심 3가지 (2026-12-25 추가) =====")
+DOMS = [dv["id"] for dv in d.get("domains", [])]
+ok("29 4영역 정의 = vocab·fact·inference·critical (어휘·사실·추론·비판)",
+   DOMS == ["vocab", "fact", "inference", "critical"] and
+   [dv["label"] for dv in d["domains"]] == ["어휘", "사실", "추론", "비판"], d.get("domains"))
+allq = [q for b in books for q in b["quiz"]]
+ok("30 25문항 모두 domain 태그", all(q.get("domain") in DOMS for q in allq),
+   [q.get("domain") for q in allq if q.get("domain") not in DOMS])
+for b in books:
+    ds = [q["domain"] for q in b["quiz"]]
+    ok("[%s] 5문항에 4영역 모두 들어 있음" % b["id"], set(ds) == set(DOMS), ds)
+from collections import Counter
+cnt = Counter(q["domain"] for q in allq)
+ok("31 5권 합계 4영역 고르게 (각 6~7문항, 합 25)", sum(cnt.values()) == 25 and max(cnt.values()) - min(cnt.values()) <= 1,
+   dict(cnt))
+ok("32 통과 기준 60점 · 독서노트 70점", d.get("pass", {}).get("passScore") == 60 and d.get("pass", {}).get("noteScore") == 70 and
+   "60점↑ 통과" in d.get("pass", {}).get("passLabel", "") and "70점↑ 독서노트 완성 추천" in d.get("pass", {}).get("noteLabel", ""))
+ok("33 퀴즈 화면 — 영역 배지 · 점수·통과 배지 · 4영역 막대",
+   "rd-domain" in src_js and "domainBarsHtml" in src_js and "passBadgesHtml" in src_js and "4영역 점수" in src_js)
+ok("34 내 책장 — 영역별 요약 막대 · 기록별 영역 칩",
+   "내 4영역 점수" in src_js and "rd-lc-doms" in src_js and "rd-myreport" in src_css)
+ok("35 코카톡 리포트 복사 (책·단계·점수·4영역·별점·완독일·독후감)",
+   "reportTextOf" in src_js and "코카톡 리포트 복사" in src_js and "4영역:" in src_js and
+   "내 독후감:" in src_js and "dateKo(e.date)" in src_js)
+ok("36 완독 기록에 복사 버튼 · 저장한 기록에 영역 점수",
+   'id="rdCopy"' in src_js and "domains: domainBars(book)" in src_js)
+ok("37 1분 시선 워밍업 — 책장 버튼 · 60초 · 좌우/상하 점",
+   'id="rdEyeOpen"' in src_js and "1분 시선 워밍업" in src_js and "eye.left = 60" in src_js and
+   "'lr'" in src_js and "'ud'" in src_js and 'id="rdEyeMask"' in src_html and 'id="rdEyeDot"' in src_html and
+   "rd-eye-lr" in src_css and "rd-eye-ud" in src_css)
 
 print("\n=== 국어끝판왕 독서 정적 검증 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
 if fails:

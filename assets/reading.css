@@ -269,6 +269,16 @@ body.rd-body {
 /* ==========================================================================
    ② 독서 퀴즈
    ========================================================================== */
+.rd-qtags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 7px; }
+.rd-domain {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: #EEF4FF; color: #1D4ED8; font-size: 11.5px; font-weight: 900; white-space: nowrap;
+}
+.rd-domain[data-domain="vocab"] { background: #FFF4D6; color: #8A5A00; }
+.rd-domain[data-domain="fact"] { background: #EEF7F0; color: #1E7B3C; }
+.rd-domain[data-domain="inference"] { background: #EEF4FF; color: #1D4ED8; }
+.rd-domain[data-domain="critical"] { background: #F7EEFF; color: #7C3AED; }
+
 .rd-qtag { display: flex; align-items: center; gap: 6px; margin: 0 2px 8px; font-size: 13px; font-weight: 900; color: var(--rd-deep); }
 .rd-qtag .dots { display: inline-flex; gap: 4px; margin-left: auto; }
 .rd-qtag .dot { width: 11px; height: 11px; border-radius: 50%; background: #F3DAD2; display: inline-block; }
@@ -307,6 +317,33 @@ body.rd-body {
 .rd-qfeed.no { background: #FFF4D6; color: #7C4A03; }
 .rd-qfeed small { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 800; opacity: .92; }
 .rd-quizdone { margin-top: 9px; }
+/* ---------- 결과 판 — 점수 · 통과 기준 배지 · 4영역 막대 ---------- */
+.rd-result { margin-top: 10px; padding: 12px 13px 11px; border-radius: 20px; background: #FFF9F6; border: 2px solid var(--rd-line); }
+.rd-result-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; margin: 2px 0 8px; font-size: 14.5px; font-weight: 900; color: var(--rd-ink); }
+.rd-result-h small { font-size: 11.5px; font-weight: 800; color: var(--rd-sub); }
+.rd-passrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.rd-score { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: #fff; color: var(--rd-ink2); font-size: 12.5px; font-weight: 900; box-shadow: 0 2px 0 #F3DDD5; }
+.rd-score b { color: var(--rd-deep); font-size: 14px; }
+.rd-pass {
+  display: inline-flex; align-items: center; gap: 3px; padding: 5px 10px; border-radius: 999px;
+  background: #F1EFEE; color: #9A8C86; font-size: 12px; font-weight: 900; white-space: nowrap;
+}
+.rd-pass.on { background: #E7F7EC; color: #14532D; box-shadow: 0 0 0 1.5px #34A853 inset; }
+.rd-pass.note.on { background: #EEF4FF; color: #1D3FA8; box-shadow: 0 0 0 1.5px #3B82F6 inset; }
+.rd-dbars { display: flex; flex-direction: column; gap: 7px; }
+.rd-dbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rd-dbar .rd-db-lb { flex: 0 0 auto; width: 58px; font-size: 12.5px; font-weight: 900; color: var(--rd-ink2); white-space: nowrap; }
+.rd-dbar .rd-db-track { flex: 1 1 auto; min-width: 0; height: 12px; border-radius: 999px; background: #F3E3DC; overflow: hidden; }
+.rd-dbar .rd-db-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F6A993 0%, #E07A5F 100%); transition: width .25s ease; }
+.rd-dbar .rd-db-val { flex: 0 0 auto; min-width: 52px; text-align: right; font-size: 12.5px; font-weight: 900; color: var(--rd-deep); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rd-dbar .rd-db-val small { font-size: 11px; font-weight: 800; color: var(--rd-sub); }
+.rd-dbar[data-domain="fact"] .rd-db-fill { background: linear-gradient(90deg, #A7E0B8 0%, #34A853 100%); }
+.rd-dbar[data-domain="inference"] .rd-db-fill { background: linear-gradient(90deg, #A9C7FF 0%, #3B82F6 100%); }
+.rd-dbar[data-domain="critical"] .rd-db-fill { background: linear-gradient(90deg, #D8B4FE 0%, #8B5CF6 100%); }
+.rd-dbar[data-domain="vocab"] .rd-db-fill { background: linear-gradient(90deg, #FDE68A 0%, #F59E0B 100%); }
+.rd-dbar.sm .rd-db-lb { width: 52px; font-size: 12px; }
+.rd-dbar.sm .rd-db-track { height: 10px; }
+
 
 /* ==========================================================================
    ③ 독후감 — 육하원칙 + 내 생각 7장 → 한 문단
@@ -441,6 +478,16 @@ body.rd-body {
 .rd-lc-stars b { font-size: 12px; color: #8A5A00; letter-spacing: 0; }
 .rd-lc-quiz { font-size: 12.5px; font-weight: 900; color: #1D4ED8; background: #EEF4FF; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .rd-lc-lvl { font-size: 11.5px; font-weight: 900; color: var(--rd-deep); background: var(--rd-bg); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.rd-lc-pass { font-size: 11px; font-weight: 900; color: #9A8C86; background: #F1EFEE; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.rd-lc-pass.on { color: #14532D; background: #E7F7EC; }
+.rd-lc-doms { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 6px; }
+.rd-lc-dom { font-size: 11.5px; font-weight: 900; color: var(--rd-ink2); background: #FFF7F3; border: 1.5px solid var(--rd-line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.rd-lc-copy { display: flex; justify-content: flex-end; margin: 2px 0 0; }
+.rd-lc-copy .rd-btn.sm { min-height: 38px; font-size: 13px; padding: 6px 12px; }
+.rd-myreport { margin: 0 0 12px; padding: 12px 13px 10px; border-radius: 20px; background: #FFF9F6; border: 2px solid var(--rd-line); }
+.rd-myreport-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
+.rd-myline { font-size: 11.5px; font-weight: 800; color: var(--rd-sub); }
+
 .rd-lc-report { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #3B2A24; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .rd-lc-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed var(--rd-line); }
 .rd-stamp { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 900; white-space: nowrap; }
@@ -449,6 +496,54 @@ body.rd-body {
 .rd-st-nice { background: #ECEFFF; color: #3450C8; }
 .rd-comment { font-size: 14px; font-weight: 800; color: var(--rd-ink2); word-break: keep-all; }
 .rd-wait { font-size: 13px; font-weight: 800; color: var(--rd-sub); }
+
+
+/* ==========================================================================
+   👀 1분 시선 워밍업 — 책장 위 버튼 + 움직이는 점 창
+   ========================================================================== */
+.rd-warmup {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 11px 14px;
+  border: 2px solid #CFE3FF; border-radius: 18px; background: linear-gradient(180deg, #FFFFFF 0%, #F2F7FF 100%);
+  color: #1D3FA8; font: inherit; font-size: 14.5px; font-weight: 900; text-align: left; cursor: pointer;
+  box-shadow: inset 0 2px 0 #fff, 0 3px 0 #DCE8FB; -webkit-tap-highlight-color: transparent;
+}
+.rd-warmup small { font-size: 11.5px; font-weight: 800; color: #6B7EA8; }
+.rd-warmup:active { transform: translateY(2px); box-shadow: inset 0 2px 0 #fff, 0 1px 0 #DCE8FB; }
+
+.rd-eyemask {
+  position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center;
+  padding: 14px; background: rgba(24, 18, 16, .58);
+}
+.rd-eyemask[hidden] { display: none !important; }
+.rd-eyebox {
+  width: 100%; max-width: 520px; background: #fff; border-radius: 26px; padding: 16px 16px 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .3); text-align: center;
+}
+.rd-eyehead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rd-eyehead b { font-size: 18px; font-weight: 900; letter-spacing: -.03em; color: var(--rd-ink); }
+.rd-eyetime { font-size: 15px; font-weight: 900; color: var(--rd-deep); font-variant-numeric: tabular-nums; }
+.rd-eyeguide { margin: 0 0 10px; font-size: 13px; font-weight: 800; color: var(--rd-sub); line-height: 1.45; word-break: keep-all; }
+.rd-eyeguide b { color: var(--rd-deep); }
+.rd-eyestage {
+  position: relative; height: 210px; border-radius: 20px; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, #FFF7F3 0%, #FDEDE7 70%);
+  border: 2px solid var(--rd-line);
+}
+.rd-eyedot {
+  position: absolute; top: 50%; left: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFB59F 0%, #E07A5F 60%, #B2523A 100%);
+  box-shadow: 0 0 0 8px rgba(224, 122, 95, .16), 0 6px 14px rgba(178, 82, 58, .3);
+}
+.rd-eyedot.lr { animation: rd-eye-lr 30s ease-in-out infinite alternate; }
+.rd-eyedot.ud { animation: rd-eye-ud 30s ease-in-out infinite alternate; }
+@keyframes rd-eye-lr { from { transform: translateX(-120px); } to { transform: translateX(120px); } }
+@keyframes rd-eye-ud { from { transform: translateY(-62px); } to { transform: translateY(62px); } }
+.rd-eyebar { height: 6px; margin: 12px 2px 10px; border-radius: 999px; background: #F3E3DC; overflow: hidden; }
+.rd-eyebar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--rd-tone); transition: width 1s linear; }
+.rd-eyenav { display: flex; gap: 8px; }
+.rd-eyenav .rd-btn { flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 15.5px; }
+@media (min-width: 760px) { .rd-eyestage { height: 260px; } }
+@media (prefers-reduced-motion: reduce) { .rd-eyedot.lr, .rd-eyedot.ud { animation: none !important; } }
 
 /* ---------- toast ---------- */
 .rd-toast {

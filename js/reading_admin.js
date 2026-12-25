@@ -46,9 +46,20 @@
   function reportText(e) {
     var q = e.quiz || {};
     var lines = [];
+    var total = Number(q.total || 5), first = Number(q.firstTry || 0);
+    var pct = total ? Math.round(first / total * 100) : 0;
     lines.push('[국어끝판왕 독서] ' + (e.studentName || e.studentId) + ' · ' + dateKo(e.date));
     lines.push('📖 ' + (e.title || '') + ' (' + (e.author || '') + ') · ' + (e.levelLabel || '') + ' · ' + starStr(Number(e.rating || 0)) + ' ' + Number(e.rating || 0) + '/5');
-    lines.push('🧠 독서 퀴즈 첫 시도 ' + Number(q.firstTry || 0) + '/' + Number(q.total || 5));
+    lines.push('🧠 독서 퀴즈 첫 시도 ' + first + '/' + total + ' · ' + pct + '점' +
+      (pct >= 60 ? ' (통과)' : '') + (pct >= 70 ? ' · 독서노트 완성 추천' : ''));
+    if (q.domains) {
+      var order = ['vocab', 'fact', 'inference', 'critical'];
+      var names = { vocab: '어휘', fact: '사실', inference: '추론', critical: '비판' };
+      lines.push('📊 4영역: ' + order.map(function (k) {
+        var s = q.domains[k];
+        return s && s.total ? names[k] + ' ' + s.ok + '/' + s.total : names[k] + ' –';
+      }).join(' · '));
+    }
     if (e.report) lines.push('📝 내 독후감: ' + e.report);
     if (e.stamp) lines.push('🏅 ' + (LABEL[e.stamp] || e.stamp) + (e.comment ? ' — ' + e.comment : ''));
     return lines.join('\n');

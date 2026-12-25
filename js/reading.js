@@ -33,6 +33,13 @@
   ];
   var ROLE_BADGE = { who: '누가', when: '언제', where: '어디서', what: '무엇을', how: '어떻게', why: '왜', opinion: '내 생각' };
   var KIND_LABEL = { fact: '사실 확인', infer: '추론', vocab: '어휘', theme: '주제' };
+  var DOMAINS = (DATA && DATA.domains) || [
+    { id: 'vocab', label: '어휘', icon: '🔑' },
+    { id: 'fact', label: '사실', icon: '📌' },
+    { id: 'inference', label: '추론', icon: '🔎' },
+    { id: 'critical', label: '비판', icon: '⚖️' }
+  ];
+  var PASS = (DATA && DATA.pass) || { passScore: 60, noteScore: 70, passLabel: '60점↑ 통과', noteLabel: '70점↑ 독서노트 완성 추천' };
   var STAMP_LABEL = { best: '최고예요! 🌟', great: '잘했어요! 👍', nice: '멋진 도전! 💪' };
 
   var R = {
@@ -103,6 +110,53 @@
     return o;
   }
   function firstTryScore() { return R.quiz.firstTry.filter(function (x) { return x === true; }).length; }
+  function domainOf(q) { return (q && q.domain) || ''; }
+  function domainLabel(id) {
+    for (var i = 0; i < DOMAINS.length; i++) if (DOMAINS[i].id === id) return DOMAINS[i].label;
+    return id;
+  }
+  function domainIcon(id) {
+    for (var i = 0; i < DOMAINS.length; i++) if (DOMAINS[i].id === id) return DOMAINS[i].icon;
+    return '•';
+  }
+  /* 4영역 점수 — 지금 퀴즈 상태(첫 시도 기준)에서 계산 */
+  function domainBars(book) {
+    var qs = (book && book.quiz) || [];
+    var out = {};
+    DOMAINS.forEach(function (d) { out[d.id] = { ok: 0, total: 0 }; });
+    qs.forEach(function (q, i) {
+      var id = domainOf(q);
+      if (!id || !out[id]) return;
+      out[id].total++;
+      if (R.quiz.firstTry[i] === true) out[id].ok++;
+    });
+    return out;
+  }
+  function scorePct(first, total) { return total ? Math.round(first / total * 100) : 0; }
+
+  /* 4영역 막대 — 점수·통과 기준과 함께 */
+  function domainBarsHtml(stat, compact) {
+    var rows = DOMAINS.map(function (d) {
+      var s = stat[d.id] || { ok: 0, total: 0 };
+      var pct = scorePct(s.ok, s.total);
+      return '<div class="rd-dbar' + (compact ? ' sm' : '') + '" data-domain="' + esc(d.id) + '">' +
+        '<span class="rd-db-lb">' + esc(d.icon) + ' ' + esc(d.label) + '</span>' +
+        '<span class="rd-db-track"><i class="rd-db-fill" style="width:' + pct + '%"></i></span>' +
+        '<span class="rd-db-val">' + (s.total ? pct + '%' : '–') + '<small>' + (s.total ? ' ' + s.ok + '/' + s.total : '') + '</small></span>' +
+      '</div>';
+    }).join('');
+    return '<div class="rd-dbars">' + rows + '</div>';
+  }
+  function passBadgesHtml(first, total, withScore) {
+    var pct = scorePct(first, total);
+    var passed = pct >= PASS.passScore;
+    var noted = pct >= PASS.noteScore;
+    return '<div class="rd-passrow">' +
+      (withScore ? '<span class="rd-score">🧠 첫 시도 ' + first + '/' + total + ' · <b>' + pct + '점</b></span>' : '') +
+      '<span class="rd-pass' + (passed ? ' on' : '') + '">' + esc(PASS.passLabel) + (passed ? ' ✅' : '') + '</span>' +
+      '<span class="rd-pass note' + (noted ? ' on' : '') + '">' + esc(PASS.noteLabel) + (noted ? ' ✅' : '') + '</span>' +
+    '</div>';
+  }
   function starStr(n) {
     var out = '';
     for (var i = 1; i <= 5; i++) out += (i <= n ? '★' : '☆');
@@ -158,7 +212,7 @@
   }
 
   function backToShelf() {
-    stopAllSpeech(); stopMic();
+    stopAllSpeech(); stopMic(); closeWarmup();
     flushDraft();
     R.view = 'shelf'; R.bookId = '';
     render();
@@ -228,6 +282,8 @@
         (e.comment ? '<span class="rd-comment">“' + esc(e.comment) + '”</span>' : '') + '</div>'
       : '<div class="rd-lc-foot"><span class="rd-wait">⏳ 선생님 도장을 기다리고 있어요</span></div>';
     var q = e.quiz || {};
+    var dstat = q.domains || {};
+    var inner = DOMAINS.map(function (d) { return '<span class="rd-lc-dom" data-domain="' + esc(d.id) + '">' + esc(d.icon + ' ' + d.label) + ' ' + (dstat[d.id] && dstat[d.id].total ? dstat[d.id].ok + '/' + dstat[d.id].total : '–') + '</span>'; }).join('');
     return '<article class="rd-logcard' + (approved ? ' approved' : '') + '" data-entry="' + esc(e.id) + '" data-book="' + esc(e.bookId) + '" data-status="' + esc(e.status || 'pending') + '">' +
       '<header class="rd-lc-head">' +
         '<span class="rd-lc-em" data-theme="' + esc(e.theme || 'cream') + '" aria-hidden="true">' + esc(e.emoji || '📖') + '</span>' +
@@ -238,8 +294,11 @@
         '<span class="rd-lc-stars" aria-label="별점 ' + Number(e.rating || 0) + '점(5점 만점)">' + starStr(Number(e.rating || 0)) + ' <b>' + Number(e.rating || 0) + '/5</b></span>' +
         '<span class="rd-lc-quiz">🧠 첫 시도 ' + Number(q.firstTry || 0) + '/' + Number(q.total || 5) + '</span>' +
         '<span class="rd-lc-lvl">' + esc(e.levelLabel || '') + '</span>' +
+        '<span class="rd-lc-pass' + (scorePct(Number(q.firstTry || 0), Number(q.total || 5)) >= PASS.passScore ? ' on' : '') + '">' + esc(PASS.passLabel) + '</span>' +
       '</div>' +
+      '<div class="rd-lc-doms">' + inner + '</div>' +
       (e.report ? '<p class="rd-lc-report">' + esc(e.report) + '</p>' : '') +
+      '<div class="rd-lc-copy"><button type="button" class="rd-btn ghost sm" data-copy="' + esc(e.id) + '">📋 코카톡 리포트 복사</button></div>' +
       foot +
     '</article>';
   }
@@ -250,6 +309,18 @@
       return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
     });
     var st = Store ? Store.stats(list) : { total: 0, stars: 0, starAvg: 0, stampCount: 0, quizFirst: 0, quizTotal: 0, quizPct: 0 };
+    /* 완독한 책들의 4영역 합계 */
+    var agg = {};
+    DOMAINS.forEach(function (d) { agg[d.id] = { ok: 0, total: 0 }; });
+    list.forEach(function (e) {
+      var dm = (e.quiz && e.quiz.domains) || {};
+      DOMAINS.forEach(function (d) {
+        var s = dm[d.id];
+        if (!s) return;
+        agg[d.id].ok += Number(s.ok || 0);
+        agg[d.id].total += Number(s.total || 0);
+      });
+    });
     var cards = list.length
       ? '<div class="rd-loglist">' + list.map(shelfEntryHtml).join('') + '</div>'
       : '<div class="rd-empty"><span class="em">📖</span><b>아직 내 책장이 비어 있어요.</b><span>책을 골라 읽고, 독후감을 저장하면 첫 번째 책이 여기에 꽂혀요!</span></div>';
@@ -261,6 +332,8 @@
         '<span class="rd-badge rd-b-stamp">🏅 도장 <b>' + st.stampCount + '</b></span>' +
         '<span class="rd-badge rd-b-quiz">🧠 퀴즈 평균 <b>' + (st.quizTotal ? st.quizPct + '%' : '–') + '</b></span>' +
       '</div>' +
+      (st.quizTotal ? '<div class="rd-myreport"><div class="rd-result-h">📊 내 4영역 점수 <small>완독한 책의 퀴즈 첫 시도 합계</small></div>' + domainBarsHtml(agg, true) +
+        '<div class="rd-myreport-foot"><span class="rd-myline">' + esc(PASS.passLabel + ' · ' + PASS.noteLabel) + '</span></div></div>' : '') +
       cards +
     '</section>';
   }
@@ -285,6 +358,7 @@
         '<b>📖 국어끝판왕 독서</b>' +
         '<span>리드인 스타일 5단계 필독서 5권 · 핵심 어휘 · 독서 퀴즈 · 독후감</span>' +
       '</div>' +
+      '<button type="button" class="rd-warmup" id="rdEyeOpen">👀 1분 시선 워밍업 <small>읽기 전에 눈을 풀어요</small></button>' +
       '<div class="rd-filters" role="tablist" aria-label="단계 고르기">' + fbtn + '</div>' +
       '<p class="rd-levelnote">🎯 내 학년에 맞는 단계를 골라도 좋고, 관심 가는 책부터 읽어도 좋아요. 책을 펴면 ①어휘 → ②퀴즈 → ③독후감 → ④완독 기록 순서대로 언제든 오갈 수 있어요.</p>' +
       '<div class="rd-shelf" id="rdShelf">' + shown.map(function (b) { return shelfCardHtml(b, doneMap); }).join('') + '</div>' +
@@ -305,6 +379,103 @@
     $$('.rd-card').forEach(function (c) {
       c.onclick = function () { openBook(c.getAttribute('data-book')); };
     });
+    bindCopyButtons();
+    bindWarmup();
+  }
+
+  /* 📋 코카톡 리포트 복사 버튼 — 내 책장 기록마다 */
+  function bindCopyButtons() {
+    $$('#rdBookshelf [data-copy]').forEach(function (b) {
+      b.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var id = b.getAttribute('data-copy');
+        var list = entries();
+        var e = null;
+        for (var i = 0; i < list.length; i++) if (list[i].id === id) e = list[i];
+        if (e) copyReport(e);
+      };
+    });
+  }
+
+  /* ================================================================
+     👀 1분 시선 워밍업 — 좌우 30초 → 상하 30초로 부드럽게 움직이는 점
+     · 리드인 수업 전 안구운동 느낌. CSS 애니메이션만 쓰고 소리·비용 0원.
+     ================================================================ */
+  var eye = { t: null, left: 60, phase: 'lr', running: false };
+  function warmupHtml() {
+    return '<div class="rd-eyemask" id="rdEyeMask" hidden role="dialog" aria-modal="true" aria-label="1분 시선 워밍업">' +
+      '<div class="rd-eyebox">' +
+        '<div class="rd-eyehead"><b>👀 1분 시선 워밍업</b><span class="rd-eyetime" id="rdEyeTime">60초</span></div>' +
+        '<p class="rd-eyeguide" id="rdEyeGuide">눈으로 점을 천천히 따라가 보세요. <b>좌우 30초</b> → <b>상하 30초</b></p>' +
+        '<div class="rd-eyestage" id="rdEyeStage"><span class="rd-eyedot" id="rdEyeDot"></span></div>' +
+        '<div class="rd-eyebar"><i id="rdEyeBar"></i></div>' +
+        '<div class="rd-eyenav">' +
+          '<button type="button" class="rd-btn ghost" id="rdEyeRestart">↺ 처음부터</button>' +
+          '<button type="button" class="rd-btn main" id="rdEyeClose">건너뛰기</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  function eyeClean() {
+    eye.running = false;
+    if (eye.t) { clearInterval(eye.t); eye.t = null; }
+  }
+  function eyePaint() {
+    var timeEl = $('#rdEyeTime'), bar = $('#rdEyeBar'), guide = $('#rdEyeGuide');
+    var left = Math.max(0, Math.round(eye.left));
+    if (timeEl) timeEl.textContent = left + '초';
+    if (bar) bar.style.width = ((60 - left) / 60 * 100) + '%';
+    if (guide) {
+      guide.innerHTML = eye.left > 30
+        ? '눈으로 점을 천천히 따라가 보세요. <b>좌우 30초</b> → <b>상하 30초</b>'
+        : '이제 <b>위아래</b>로 움직여요. 고개는 그대로 두고 눈만 움직여요.';
+    }
+  }
+  function eyeStart() {
+    eyeClean();
+    eye.left = 60; eye.phase = 'lr'; eye.running = true;
+    var dot = $('#rdEyeDot');
+    if (dot) {
+      dot.className = 'rd-eyedot lr';
+      dot.style.animationDuration = '30s';
+    }
+    eyePaint();
+    eye.t = setInterval(function () {
+      if (!eye.running) return;
+      eye.left -= 1;
+      if (eye.left <= 30 && eye.phase === 'lr') {
+        eye.phase = 'ud';
+        var d = $('#rdEyeDot');
+        if (d) { d.className = 'rd-eyedot ud'; d.style.animationDuration = '30s'; }
+      }
+      if (eye.left <= 0) {
+        eye.left = 0; eyePaint(); eyeClean();
+        toast('👀 시선 워밍업 끝! 이제 책을 펴 볼까요?', 2600);
+        return;
+      }
+      eyePaint();
+    }, 1000);
+  }
+  function openWarmup() {
+    var mask = $('#rdEyeMask');
+    if (!mask) return;
+    mask.hidden = false;
+    eyeStart();
+  }
+  function closeWarmup() {
+    eyeClean();
+    var mask = $('#rdEyeMask');
+    if (mask) mask.hidden = true;
+  }
+  function bindWarmup() {
+    var open = $('#rdEyeOpen');
+    if (open) open.onclick = openWarmup;
+    var close = $('#rdEyeClose');
+    if (close) close.onclick = closeWarmup;
+    var again = $('#rdEyeRestart');
+    if (again) again.onclick = eyeStart;
+    var mask = $('#rdEyeMask');
+    if (mask) mask.onclick = function (ev) { if (ev.target === mask) closeWarmup(); };
   }
 
   /* ================================================================
@@ -316,7 +487,7 @@
   function openBook(id) {
     var book = bookById(id);
     if (!book) return;
-    stopAllSpeech(); stopMic();
+    stopAllSpeech(); stopMic(); closeWarmup();
     R.view = 'book'; R.bookId = id; R.step = 1;
     R.quiz = { idx: 0, solved: [false, false, false, false, false], firstTry: [null, null, null, null, null], picked: [null, null, null, null, null] };
     R.guided = startersOf(book);
@@ -473,10 +644,16 @@
       '<div class="rd-qtag">문제 ' + (R.quiz.idx + 1) + ' / ' + qs.length + ' · 독서 퀴즈' + quizDotsHtml() + '</div>' +
       '<section class="rd-quizcard">' +
         '<div class="rd-qkind">🧠 ' + esc(KIND_LABEL[q.kind] || q.kind || '퀴즈') + ' · ' + esc(book.title) + '</div>' +
+        (domainOf(q) ? '<div class="rd-qtags"><span class="rd-domain" data-domain="' + esc(domainOf(q)) + '">' + esc(domainIcon(domainOf(q))) + ' ' + esc(domainLabel(domainOf(q))) + '</span></div>' : '') +
         '<h2 class="rd-quizq">' + esc(q.q) + '</h2>' +
         '<div class="rd-opts" id="rdOpts">' + opts + '</div>' +
         feed +
-        (allSolved ? '<div class="rd-qfeed ok rd-quizdone">🎉 퀴즈 완료 — 첫 시도에 ' + firstTryScore() + ' / ' + qs.length + '문항 맞혔어요!</div>' : '') +
+        (allSolved ? '<div class="rd-qfeed ok rd-quizdone">🎉 퀴즈 완료 — 첫 시도에 ' + firstTryScore() + ' / ' + qs.length + '문항 맞혔어요!</div>' +
+          '<div class="rd-result">' +
+            passBadgesHtml(firstTryScore(), qs.length, true) +
+            '<div class="rd-result-h">📊 4영역 점수 <small>첫 시도 기준</small></div>' +
+            domainBarsHtml(domainBars(book), false) +
+          '</div>' : '') +
       '</section>' +
       '<div class="rd-nav">' +
         '<button type="button" class="rd-btn ghost" id="rdQuizPrev">← 핵심 어휘</button>' +
@@ -778,7 +955,11 @@
           '<span class="rd-logrow">🧠 퀴즈 첫 시도 <b id="rdLogQuiz">' + firstTryScore() + ' / ' + qs.length + '</b></span>' +
           '<span class="rd-logrow">📝 내 독후감 <b id="rdLogReport">' + (reportSents().length ? reportSents().length + ' / 7문장' : '아직 비어 있어요') + '</b></span>' +
         '</div>' +
-        '<button type="button" class="rd-btn main block" id="rdSave">' + (saved ? '💾 내 책장에 다시 저장' : '💾 내 책장에 저장') + '</button>' +
+        passBadgesHtml(firstTryScore(), qs.length, true) +
+        '<div class="rd-result-h">📊 4영역 점수 <small>첫 시도 기준</small></div>' +
+        domainBarsHtml(domainBars(book), false) +
+        '<button type="button" class="rd-btn main block" id="rdSave" style="margin-top:12px">' + (saved ? '💾 내 책장에 다시 저장' : '💾 내 책장에 저장') + '</button>' +
+        '<button type="button" class="rd-btn ghost block" id="rdCopy" style="margin-top:8px">📋 코카톡 리포트 복사</button>' +
         '<p class="rd-savednote" id="rdSavedNote"' + (note ? '' : ' hidden') + '>' + esc(note) + '</p>' +
       '</section>' +
       '<div class="rd-nav">' +
@@ -812,6 +993,8 @@
     if (dt) dt.addEventListener('change', function () { R.finishDate = dt.value || todayISO(); R.justSaved = false; saveDraftSoon(); });
     var sv = $('#rdSave');
     if (sv) sv.onclick = function () { saveLog(book, qs); };
+    var cp = $('#rdCopy');
+    if (cp) cp.onclick = function () { copyReport(liveEntry(book, qs)); };
     var pv = $('#rdLogPrev'); if (pv) pv.onclick = function () { goStep(3); };
     var sh = $('#rdLogShelf'); if (sh) sh.onclick = backToShelf;
   }
@@ -830,7 +1013,7 @@
       guided: R.guided.slice(),
       answers: gAns,
       report: mergedText(),
-      quiz: { total: qs.length || 5, firstTry: firstTryScore() },
+      quiz: { total: qs.length || 5, firstTry: firstTryScore(), domains: domainBars(book), score: scorePct(firstTryScore(), qs.length || 5) },
       status: 'pending'
     });
     if (!saved) { toast('저장하지 못했어요. 한 번 더 눌러 주세요!'); return; }
@@ -842,6 +1025,71 @@
     toast('내 책장에 저장했어요! 🎉', 2400);
     render();
     try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+ /* ================================================================
+     읽어 주기 — Web Speech(speechSynthesis) ko-KR · 비용 0원
+     ================================================================ */
+  function domainSummary(stat) {
+    return DOMAINS.map(function (d) {
+      var s = stat[d.id] || { ok: 0, total: 0 };
+      return s.total ? d.label + ' ' + s.ok + '/' + s.total : d.label + ' –';
+    }).join(' · ');
+  }
+  /* 📋 코카톡 리포트 — 책·단계·퀴즈 점수·4영역·별점·완독일·독후감 미리보기 */
+  function reportTextOf(e) {
+    if (!e) return '';
+    var q = e.quiz || {};
+    var total = Number(q.total || 5), first = Number(q.firstTry || 0);
+    var pct = scorePct(first, total);
+    var lines = [];
+    lines.push('[국어끝판왕 독서] ' + (e.studentName || '우리 아이') + ' · ' + dateKo(e.date));
+    lines.push('📖 ' + (e.title || '') + ' (' + (e.author || '') + ') · ' + (e.stepLabel || '') + ' ' + (e.levelLabel || ''));
+    lines.push('🧠 독서 퀴즈 첫 시도 ' + first + '/' + total + ' · ' + pct + '점 (' +
+      (pct >= PASS.passScore ? '통과' : '통과까지 ' + (PASS.passScore - pct) + '점') + ')' +
+      (pct >= PASS.noteScore ? ' · 독서노트 완성 추천' : ''));
+    if (q.domains) lines.push('📊 4영역: ' + domainSummary(q.domains));
+    lines.push('⭐ 별점 ' + Number(e.rating || 0) + '/5' + (e.stamp ? ' · 🏅 ' + (STAMP_LABEL[e.stamp] || e.stamp) : ''));
+    if (e.comment) lines.push('💬 ' + e.comment);
+    if (e.report) lines.push('📝 내 독후감: ' + e.report);
+    lines.push('— 수학을풀다학원 · 국어끝판왕 독서');
+    return lines.join('\n');
+  }
+  /* 아직 저장 전인 지금 화면 상태를 저장 기록 모양으로 */
+  function liveEntry(book, qs) {
+    var saved = Store ? Store.findByBook(R.student.id, book.id) : null;
+    var base = saved || {};
+    return {
+      studentName: R.student.name, date: R.finishDate || todayISO(),
+      title: book.title, author: book.author, stepLabel: book.stepLabel, levelLabel: book.levelLabel,
+      rating: R.rating, report: mergedText(), stamp: base.stamp || '', comment: base.comment || '',
+      quiz: { total: qs.length || 5, firstTry: firstTryScore(), domains: domainBars(book) }
+    };
+  }
+  function copyText(txt, done) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(fallbackCopy(txt)); });
+        return;
+      }
+    } catch (e) {}
+    done(fallbackCopy(txt));
+  }
+  function fallbackCopy(txt) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch (e) { return false; }
+  }
+  function copyReport(e) {
+    if (!e) return;
+    copyText(reportTextOf(e), function (ok) {
+      toast(ok ? '📋 코카톡 리포트를 복사했어요!' : '복사하지 못했어요. 길게 눌러 직접 복사해 주세요.', 2400);
+    });
   }
 
   /* ================================================================
@@ -956,8 +1204,9 @@
 
     var back = $('#rdBack');
     if (back) back.onclick = function (e) { if (e && e.preventDefault) e.preventDefault(); onBack(); };
+    bindWarmup();
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { stopAllSpeech(); stopMic(); if (R.draftTimer) { clearTimeout(R.draftTimer); R.draftTimer = null; } flushDraft(); }
+      if (document.hidden) { stopAllSpeech(); stopMic(); closeWarmup(); if (R.draftTimer) { clearTimeout(R.draftTimer); R.draftTimer = null; } flushDraft(); }
     });
     window.addEventListener('beforeunload', function () { try { stopAllSpeech(); } catch (e) {} try { flushDraft(); } catch (e) {} });
     if (ttsSupported()) { try { window.speechSynthesis.getVoices(); } catch (e) {} }
@@ -984,6 +1233,13 @@
     reportSents: reportSents,
     mergedText: mergedText,
     cleanSpeech: cleanSpeech,
+    domainBars: domainBars,
+    reportTextOf: reportTextOf,
+    openWarmup: openWarmup,
+    closeWarmup: closeWarmup,
+    eye: eye,
+    PASS: PASS,
+    DOMAINS: DOMAINS,
     playSeq: playSeq,
     speakKo: speakKo,
     stopSpeech: stopAllSpeech,

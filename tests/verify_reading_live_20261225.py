@@ -73,6 +73,24 @@ def run(pg, label, vw, vh, shots):
     if shots:
         pg.screenshot(path=os.path.join(SHOTS, "01-shelf-%s.png" % label), full_page=True)
 
+    # 👀 1분 시선 워밍업
+    ok("[%s] L4-1 책장 위 1분 시선 워밍업 버튼" % label, pg.is_visible("#rdEyeOpen"))
+    pg.click("#rdEyeOpen")
+    pg.wait_for_timeout(200)
+    tf1 = pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).transform")
+    ok("[%s] L4-2 워밍업 창 — 60초 · 좌우 애니메이션" % label,
+       pg.is_visible("#rdEyeMask") and pg.inner_text("#rdEyeTime") == "60초" and
+       pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).animationName") == "rd-eye-lr")
+    pg.wait_for_timeout(2600)
+    tf2 = pg.evaluate("getComputedStyle(document.getElementById('rdEyeDot')).transform")
+    ok("[%s] L4-3 점이 움직인다 · 타이머 줄어든다" % label,
+       tf1 != tf2 and int(pg.inner_text("#rdEyeTime").replace("초", "")) <= 58, (tf1, tf2, pg.inner_text("#rdEyeTime")))
+    if shots:
+        pg.screenshot(path=os.path.join(SHOTS, "08-warmup-%s.png" % label))
+    pg.click("#rdEyeClose")
+    pg.wait_for_timeout(200)
+    ok("[%s] L4-4 건너뛰기 → 닫힘" % label, pg.evaluate("document.getElementById('rdEyeMask').hidden") is True)
+
     for fid, expect in (("e1", "강아지똥"), ("e3", "몽실 언니"), ("hig", "소나기")):
         pg.click('.rd-filter[data-filter="%s"]' % fid)
         pg.wait_for_timeout(150)
@@ -107,6 +125,11 @@ def run(pg, label, vw, vh, shots):
         pg.click("#rdQuizNext"); pg.wait_for_timeout(160)
         pg.click('#rdOpts .rd-opt[data-opt="%d"]' % ans[i]); pg.wait_for_timeout(120)
     ok("[%s] L11 퀴즈 완료 — 첫 시도 4 / 5" % label, "첫 시도에 4 / 5" in pg.inner_text(".rd-quizdone"))
+    bars = pg.eval_on_selector_all(".rd-result .rd-dbar", "e=>e.map(x=>x.getAttribute('data-domain')+'='+x.innerText.replace(/\\n/g,' '))")
+    ok("[%s] L11-1 4영역 막대 · 80점 · 60/70 배지 ✅" % label,
+       len(bars) == 4 and "80점" in pg.inner_text(".rd-score") and len(pg.query_selector_all(".rd-pass.on")) == 2 and
+       any(b.startswith("fact") for b in bars) and any(b.startswith("critical") for b in bars), bars)
+    ok("[%s] L11-2 문제의 4영역 태그" % label, pg.is_visible(".rd-domain"))
     if shots:
         pg.screenshot(path=os.path.join(SHOTS, "03-quiz-%s.png" % label), full_page=True)
 
@@ -140,7 +163,13 @@ def run(pg, label, vw, vh, shots):
     pg.click('#rdStars .rd-star[data-star="5"]'); pg.wait_for_timeout(100)
     ok("[%s] L17 ④ 완독 기록 — 별 5 · 퀴즈 4/5" % label,
        len(pg.query_selector_all("#rdStars .rd-star.on")) == 5 and pg.inner_text("#rdLogQuiz").strip() == "4 / 5")
+    ok("[%s] L17-1 완독 기록 — 4영역 막대 · 📋 복사 버튼" % label,
+       len(pg.query_selector_all(".rd-logpanel .rd-dbar")) == 4 and pg.is_visible("#rdCopy"))
     pg.click("#rdSave"); pg.wait_for_timeout(500)
+    rtxt = pg.evaluate("window.ReadingApp.reportTextOf(window.ReadingStore.allEntries()[0])")
+    ok("[%s] L18-1 리포트 글 — 책·단계·점수·4영역·별점·완독일·독후감" % label,
+       "강아지똥" in rtxt and "1단계" in rtxt and "80점" in rtxt and "4영역" in rtxt and "5/5" in rtxt and
+       "2026년 12월 25일" in rtxt and "내 독후감:" in rtxt, rtxt)
     ok("[%s] L18 💾 내 책장에 저장 안내" % label, "내 책장에 저장했어요" in pg.inner_text("#rdSavedNote"))
     shelf = pg.evaluate("JSON.parse(localStorage.getItem('kr.reading.v1.s.김민준')||'null')")
     ok("[%s] L19 localStorage kr.reading.v1.s.김민준 — 강아지똥 · 별 5 · 첫 시도 4 · 7문장 답" % label,
@@ -151,6 +180,14 @@ def run(pg, label, vw, vh, shots):
         pg.screenshot(path=os.path.join(SHOTS, "05-log-%s.png" % label), full_page=True)
 
     pg.click("#rdBack"); pg.wait_for_timeout(300)
+    ok("[%s] L19-1 내 책장 4영역 요약 막대 + 기록 영역 칩 + 복사 버튼" % label,
+       len(pg.query_selector_all("#rdBookshelf .rd-myreport .rd-dbar")) == 4 and
+       len(pg.query_selector_all("#rdBookshelf .rd-logcard .rd-lc-dom")) == 4 and
+       len(pg.query_selector_all("#rdBookshelf .rd-logcard [data-copy]")) == 1)
+    pg.click("#rdBookshelf .rd-logcard [data-copy]")
+    pg.wait_for_timeout(400)
+    ok("[%s] L19-2 코카톡 리포트 복사 안내" % label,
+       pg.is_visible("#rdToast") and "복사" in pg.inner_text("#rdToast"), pg.inner_text("#rdToast"))
     ok("[%s] L20 책장 ✅ 완독 + 통계(완독 1권·별점 5.0·퀴즈 평균 80%%)" % label,
        len(pg.query_selector_all('#rdShelf .rd-card[data-book="gangajittong"] .rd-done')) == 1 and
        "완독 1권" in pg.inner_text("#rdBookshelf .rd-badges").replace("\n", " ") and
