@@ -418,8 +418,8 @@ with sync_playwright() as p:
     ok("H2 기존 첫 타일 순서 유지 (교과서 → 개념·유형 → 모의고사)",
        len(rows) >= 4 and rows[0].startswith("교과서 단원") and rows[1].startswith("개념·유형 단원") and rows[2].startswith("모의고사"), rows[:4])
     ok("H3 📖 독서 진입 카드 (리드인 스타일 필독서 · 퀴즈 · 독후감)",
-       any("📖 독서" in r and "리드인 스타일 필독서 · 퀴즈 · 독후감" in r for r in rows), rows)
-    ok("H4 홈 카드 큰 타일 6번째 (영역별 다음 · 보조 줄 앞)", len(rows) > 5 and "📖 독서" in rows[5] and "리드인" in rows[5], rows[:7])
+       any("📖" in r and "독서" in r and "리드인 스타일 필독서 · 퀴즈 · 독후감" in r for r in rows), rows)
+    ok("H4 홈 카드 큰 타일 6번째 (영역별 다음 · 보조 줄 앞)", len(rows) > 5 and "📖" in rows[5] and "독서" in rows[5] and "리드인" in rows[5], rows[:7])
     pg4.screenshot(path=os.path.join(SHOTS, "08-home-card-390.png"), full_page=True)
     pg4.click('#courseGrid [data-cat="reading"]')
     pg4.wait_for_timeout(700)

@@ -194,7 +194,7 @@ with sync_playwright() as p:
     ok("H2 기존 첫 타일 그대로 (교과서 → 개념·유형 → 모의고사)",
        len(rows) >= 4 and rows[0].startswith("교과서 단원") and rows[1].startswith("개념·유형 단원") and rows[2].startswith("모의고사"), rows[:4])
     ok("H3 📖 독서 진입 카드 (리드인 스타일 필독서 · 퀴즈 · 독후감)",
-       any("📖 독서" in r and "리드인 스타일 필독서 · 퀴즈 · 독후감" in r for r in rows), rows)
+       any("📖" in r and "독서" in r and "리드인 스타일 필독서 · 퀴즈 · 독후감" in r for r in rows), rows)
     pg.screenshot(path=os.path.join(SHOTS, "07-home-card-390.png"), full_page=True)
     pg.click('#courseGrid [data-cat="reading"]')
     pg.wait_for_timeout(900)

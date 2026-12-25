@@ -145,7 +145,7 @@ ok("23 완독 저장 문구 · 별점 · 날짜", all(x in src_js for x in ("내
 idx = read("index.html")
 sjs = read("js/student.js")
 ok("24 홈 진입 카드 — 📖 독서 · 리드인 스타일 필독서 · 퀴즈 · 독후감",
-   'data-cat="reading"' in sjs and "title: '📖 독서'" in sjs and "리드인 스타일 필독서 · 퀴즈 · 독후감" in sjs and "reading.html" in sjs)
+   'data-cat="reading"' in sjs and "title: '독서'" in sjs and "리드인 스타일 필독서 · 퀴즈 · 독후감" in sjs and "reading.html" in sjs)
 ok("25 홈 스크립트 캐시버스터 갱신", "js/student.js?v=20261225rd1" in idx)
 adm = read("admin.html")
 ok("26 관리자 독서 탭(도장·코카톡 복사 스크립트 연결)",

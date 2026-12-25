@@ -6899,7 +6899,7 @@
         miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
           desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
         /* 2026-12-25 — 📖 독서 (리드인 스타일 5단계 필독서 · reading.html 전용 화면) */
-        miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-cat="reading"', icon: '📖', title: '📖 독서',
+        miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-cat="reading"', icon: '📖', title: '독서',
           style: '--tc-bg:#FFF7E6;--tc-line:#FBDDA8;--tc-rim:#F8E3B8;--tc-sub:#A16207;--tc-a:#FBBF24',
           desc: '리드인 스타일 필독서 · 퀴즈 · 독후감' }) +
         '<div class="cg-gap" style="height:4px"></div>' +
