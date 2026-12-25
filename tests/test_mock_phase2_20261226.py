@@ -124,6 +124,29 @@ def data_tests():
        (figs, flat))
 
 
+    u_open = sum(len(re.findall(r"<u>", p["text"])) for e in d for p in e["passages"])
+    u_close = sum(len(re.findall(r"</u>", p["text"])) for e in d for p in e["passages"])
+    u_pass = sum(1 for e in d for p in e["passages"] if "<u>" in p["text"])
+    nested = 0
+    for e in d:
+        for p in e["passages"]:
+            dep = 0
+            for m in re.finditer(r"</?u>", p["text"]):
+                dep += 1 if m.group(0) == "<u>" else -1
+                if dep > 1 or dep < 0:
+                    nested += 1
+            if dep != 0:
+                nested += 1
+    e3 = byid["g3-2026-07-hwa"]
+    p2 = [p for p in e3["passages"] if p["id"] == "P2"][0]["text"]
+    p3 = [p for p in byid["2026-10"]["passages"] if p["id"] == "P3"][0]["text"]
+    ok("P2-6 밑줄 벡터선 복원 <u>…</u> 2,736쌍 / 지문 668개 — 짝 맞음 · 겹침 0 · 기호는 밑줄 밖 · 줄 이어짐",
+       u_open == u_close == 2736 and u_pass == 668 and nested == 0
+       and "ⓐ<u>바라보는</u> 입장과" in p2 and "㉠<u>‘성찰적 실천’이라고</u> 불렀다" in p2
+       and "㉠<u>전동기의 회전 속도를 제한하는 역기전력의 크기도 감소하게 된다.</u>" in p3,
+       (u_open, u_close, u_pass, nested))
+
+
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -157,6 +180,15 @@ def open_q(pg, grade, eid, no, twin=0, pick=0):
         pg.wait_for_timeout(500)
         pg.click("#mkTwin%d" % twin)
         pg.wait_for_timeout(800)
+
+
+def load_imgs(pg, sel):
+    pg.evaluate("document.querySelectorAll('%s').forEach(i=>i.scrollIntoView({block:'center'}))" % sel)
+    try:
+        pg.wait_for_function("document.querySelectorAll('%s').length>0 && [...document.querySelectorAll('%s')].every(i=>i.complete && i.naturalWidth>0)" % (sel, sel), timeout=6000)
+    except Exception:
+        pass
+    pg.wait_for_timeout(150)
 
 
 def back_to_list(pg):
@@ -218,8 +250,7 @@ def browser_tests():
             back_to_list(pg)
             open_q(pg, 1, "2025-03", 16)
             f1 = pg.eval_on_selector_all("#mkBody .mk-pfig img", "e=>e.map(x=>x.getAttribute('src'))")
-            pg.evaluate("document.querySelectorAll('#mkBody .mk-pfig img').forEach(i=>i.scrollIntoView())")
-            pg.wait_for_timeout(700)
+            load_imgs(pg, "#mkBody .mk-pfig img")
             w1 = pg.eval_on_selector("#mkBody .mk-pfig img", "e=>e.naturalWidth")
             ok("[%s] 지문 표 그림(2025 03월 P5) — passage.figs 렌더 · 이미지 로드 · 가로 넘침 0" % label,
                f1 == ["assets/mock/kor/fig_2025_03_P5.webp"] and w1 > 0 and pg.evaluate("document.documentElement.scrollWidth") <= vw,
@@ -227,8 +258,7 @@ def browser_tests():
             back_to_list(pg)
             open_q(pg, 1, "2023-06", 39)
             f2 = pg.eval_on_selector_all("#mkBody .mk-pfig img", "e=>e.map(x=>x.getAttribute('src'))")
-            pg.evaluate("document.querySelectorAll('#mkBody .mk-pfig img').forEach(i=>i.scrollIntoView())")
-            pg.wait_for_timeout(700)
+            load_imgs(pg, "#mkBody .mk-pfig img")
             w2 = pg.eval_on_selector("#mkBody .mk-pfig img", "e=>e.naturalWidth")
             ok("[%s] 지문 표 그림(2023 06월 P10, 39번) — passage.figs 렌더 · 이미지 로드" % label,
                f2 == ["assets/mock/kor/fig_2023_06_P10.webp"] and w2 > 0, (f2, w2))
@@ -238,8 +268,7 @@ def browser_tests():
             open_q(pg, 1, "2025-09", 13)
             q1 = pg.eval_on_selector_all("#mkQcard .qfig img", "e=>e.map(x=>x.getAttribute('src'))")
             qt = pg.inner_text("#mkQcard .mk-qt")
-            pg.evaluate("document.querySelectorAll('#mkQcard .qfig img').forEach(i=>i.scrollIntoView())")
-            pg.wait_for_timeout(700)
+            load_imgs(pg, "#mkQcard .qfig img")
             qw = pg.eval_on_selector("#mkQcard .qfig img", "e=>e.naturalWidth")
             ok("[%s] 표 문항(2025 09월 13번) — qimg 표시 · 뭉갠 표 글자 없음" % label,
                q1 == ["assets/mock/kor/q_2025-09_13.webp"] and qw > 0 and "품사시제" not in qt and qt.strip() == "<학습 활동>을 수행한 결과로 적절하지 않은 것은?",
@@ -258,6 +287,15 @@ def browser_tests():
             ok("[%s] 고3 표 문항(g3-2025-09-hwa 17번 쌍둥이1) — 같은 <보기> 표 그림 표시" % label,
                t3 == ["assets/mock/kor/g3_2025_09_hwa_17.webp"], t3)
             ok("[%s] 가로 넘침 없음(고3 표)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw)
+
+            back_to_list(pg)
+            open_q(pg, 3, "g3-2026-07-hwa", 14)
+            nu = pg.eval_on_selector_all("#mkBody .mk-passage u", "e=>e.length")
+            ut = pg.eval_on_selector_all("#mkBody .mk-passage u", "e=>e.map(x=>x.innerText)")
+            utd = pg.eval_on_selector("#mkBody .mk-passage u", "e=>getComputedStyle(e).textDecorationLine") if nu else ""
+            ok("[%s] 밑줄 복원 — 고3 2026 07월 화작 14번 지문에 <u> 6개 · text-decoration underline · ‘<u>’ 노출 0" % label,
+               nu == 6 and "underline" in utd and "맺고" in ut and "<u>" not in pg.inner_text("#mkBody"), (nu, utd, ut[:5]))
+            ok("[%s] 가로 넘침 없음(밑줄 지문)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw)
 
             ok("[%s] 페이지 오류 0" % label, not errs, errs[:3])
             ctx.close()
