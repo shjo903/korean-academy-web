@@ -778,11 +778,12 @@
         document.querySelectorAll('#adminTabs .tab').forEach(function (x) { x.classList.toggle('on', x === t); });
         show('tabLive', tab === 'live'); show('tabAlerts', tab === 'alerts'); show('tabStudents', tab === 'students');
         show('tabLimits', tab === 'limits'); show('tabAssign', tab === 'assign'); show('tabRank', tab === 'rank');
-        show('tabGames', tab === 'games'); show('tabReview', tab === 'review');
+        show('tabGames', tab === 'games'); show('tabReview', tab === 'review'); show('tabReading', tab === 'reading');
         if (tab === 'assign') renderAssign();
         if (tab === 'games') { gameDraft = null; renderGames(); }
         if (tab === 'rank') renderRank();
         if (tab === 'review') renderReview();
+        if (tab === 'reading' && window.KorReadingAdmin) window.KorReadingAdmin.render();
       });
     });
     var modal = $('detailModal');

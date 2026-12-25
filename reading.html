@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#FFFBF8">
+<title>국어끝판왕 · 독서</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="stylesheet" href="assets/reading.css?v=20261225a">
+</head>
+<body class="rd-body">
+<div class="rd-app" id="rdApp">
+  <!-- 머리글 한 줄 — 뒤로 · 📖 독서 · 학생 이름 · 완독 칩 -->
+  <header class="rd-top">
+    <a class="rd-back" id="rdBack" href="index.html">← 홈</a>
+    <div class="rd-titles">
+      <span class="rd-title-ic" aria-hidden="true">📖</span>
+      <b>독서</b>
+      <span class="rd-name" id="rdName"></span>
+    </div>
+    <div class="rd-tools">
+      <span class="rd-chip" id="rdChip" hidden></span>
+    </div>
+  </header>
+
+  <!-- 4단계 — ① 핵심 어휘 · ② 독서 퀴즈 · ③ 독후감 · ④ 완독 기록 -->
+  <nav class="rd-steps" id="rdSteps" aria-label="독서 4단계" hidden></nav>
+  <div class="rd-prog" id="rdProg" hidden><i id="rdProgBar"></i></div>
+
+  <main class="rd-stage" id="rdStage"></main>
+
+  <div class="rd-toast" id="rdToast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="data/reading_books.js?v=20261225a"></script>
+<script src="js/reading_store.js?v=20261225a"></script>
+<script src="js/reading.js?v=20261225a"></script>
+</body>
+</html>

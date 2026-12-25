@@ -6898,6 +6898,10 @@
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
         miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
           desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
+        /* 2026-12-25 — 📖 독서 (리드인 스타일 5단계 필독서 · reading.html 전용 화면) */
+        miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-cat="reading"', icon: '📖', title: '📖 독서',
+          style: '--tc-bg:#FFF7E6;--tc-line:#FBDDA8;--tc-rim:#F8E3B8;--tc-sub:#A16207;--tc-a:#FBBF24',
+          desc: '리드인 스타일 필독서 · 퀴즈 · 독후감' }) +
         '<div class="cg-gap" style="height:4px"></div>' +
         miniRow({ cls: 'cg-sub', ic2: 'cg-ic', attr: 'data-cat="due"', icon: cgIcon('due'), title: '누적오답',
           desc: mini.due < 0 ? '확인 중…' : (due ? '오늘 복습 ' + due + '문항' : '오늘 복습할 오답이 없어요') }) +
@@ -6910,6 +6914,7 @@
           var c = b.getAttribute('data-cat');
           if (c === 'ency') { openEncy(subject); return; }
           if (c === 'mock') { if (window.KorMock) window.KorMock.open(); return; }
+          if (c === 'reading') { window.location.href = 'reading.html'; return; }
           mini.lv = c; mini.cat = c;
           miniRender();
         });
