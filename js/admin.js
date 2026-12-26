@@ -624,7 +624,8 @@
       var arch = (R && has) ? R.archived(state, { studentStage: term, keepPrev: keep }) : 0;
       var catBoxes = (R && R.CAT_NAMES) ? Object.keys(R.CAT_NAMES).map(function (c) {
         return '<label class="row" style="gap:5px;align-items:center"><input type="checkbox" data-rvt="' + esc(s.id) + '" data-cat="' + esc(c) + '"' +
-          (targets[c] ? ' checked' : '') + '><span class="small">' + esc(R.CAT_NAMES[c]) + '</span></label>';
+          (targets[c] ? ' checked' : '') + '><span class="small">' + esc(R.CAT_NAMES[c]) +
+          (R.CAT_GAP && R.CAT_GAP[c] ? ' <span class="tiny muted">(' + esc(R.CAT_GAP[c]) + ')</span>' : '') + '</span></label>';
       }).join('') : '';
       var termRows = rows.filter(function (r) { return r.total > 0; }).map(function (r) {
         return '<div class="urow"><span class="grow">' + esc(r.label) + '</span>' +

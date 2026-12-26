@@ -14,9 +14,11 @@ import harness as H  # noqa: E402
 
 APP = H.APP
 fails = []
+TOTAL = [0]
 
 
 def ok(name, cond, extra=""):
+    TOTAL[0] += 1
     print(("PASS " if cond else "FAIL ") + name + (("  — " + str(extra)) if extra and not cond else ""))
     if not cond:
         fails.append(name)
@@ -107,7 +109,7 @@ r = J("""(function(){
   R.answer(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:false, slot:afterFinal.nextSlot}, {final:true, sessionNo:S});
   return { afterFinal: afterFinal, streak: it.streak, wrongs: it.wrongs, status: it.status };
 })()""")
-ok("21 마무리 테스트 O → streak +1 · 다음 차시로", r["afterFinal"]["streak"] == 1 and r["afterFinal"]["nextSessionNo"] == J("window.KorReview.sessionOf()") + 1, r)
+ok("21 마무리 테스트 O → streak +1 · 문제집 1·3·6 간격대로 두 차시 뒤", r["afterFinal"]["streak"] == 1 and r["afterFinal"]["nextSessionNo"] == J("window.KorReview.sessionOf()") + 2, r)
 ok("22 마무리 테스트 X → streak 0 · 오답 기록", r["streak"] == 0 and r["wrongs"] == 2 and r["status"] == "queued", r)
 
 # OOX → 다시 OOO
@@ -195,5 +197,72 @@ ok("33 이전 학기 이어 풀기 설정", "keepPrevGradeReview" in stu and "ke
 ok("34 옛 1·3·7·14일 규칙·문구 없음", all(x not in rvj for x in ("INTERVALS", "WRONG_GAP", "망각곡선")) and "망각곡선" not in stu and "하루 한 번" not in stu and "최대 20문항" not in adm)
 ok("35 마무리 최대 10·OOO 안내", "최대 10문항" in adm and "연속 O 3번(OOO)" in adm)
 
-print("\n%d/%d 통과" % (37 - len(fails), 37))
+# ---- 2026-12-26 #127260 교재 유형별 차시 간격 — 문제집(개념·유형) 1·3·6 / 교과서 1·2·3 ----
+ok("36 간격 상수 — 문제집 [1,2,3] · 교과서 [1,1,1]", J("window.KorReview.GAP_WORKBOOK") == [1, 2, 3] and J("window.KorReview.GAP_TEXTBOOK") == [1, 1, 1])
+ok("36b 유형별 간격 — 교과서만 1·2·3, 개념·유형은 1·3·6", J("window.KorReview.gapOf('textbook')") == [1, 1, 1] and J("window.KorReview.gapOf('common')") == [1, 2, 3] and J("window.KorReview.nextGap('common', 1)") == 2 and J("window.KorReview.nextGap('common', 2)") == 3 and J("window.KorReview.nextGap('textbook', 1)") == 1)
+
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty();
+  R.observe(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:false, sessionNo:13});
+  var it = st.items['mid-grammar|blank|mg-136'];
+  var seq = [it.nextSessionNo];
+  var due = [R.due(st, {sessionNo:13}).length, R.due(st, {sessionNo:14}).length];
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14}); seq.push(it.nextSessionNo);
+  due.push(R.due(st, {sessionNo:15}).length, R.due(st, {sessionNo:16}).length);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16}); seq.push(it.nextSessionNo);
+  due.push(R.due(st, {sessionNo:17}).length, R.due(st, {sessionNo:18}).length, R.due(st, {sessionNo:19}).length);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:19}); seq.push(it.status);
+  due.push(R.due(st, {sessionNo:20}).length);
+  return { seq: seq, due: due, cat: it.cat };
+})()""")
+ok("37 개념·유형(문제집) 1·3·6 — 13 X → 14 → 16 → 19 통과", r["cat"] == "common" and r["seq"] == [14, 16, 19, "cleared"], r)
+ok("37b 1·3·6 차시 사이(15·17·18)에는 안 나온다", r["due"] == [0, 1, 0, 1, 0, 0, 1, 0], r["due"])
+
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty();
+  R.observe(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:false, sessionNo:13});
+  var it = st.items['mid-grammar|blank|mg-re'];
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:false, slot:it.nextSlot, sessionNo:19});
+  var afterX = [it.streak, it.nextSessionNo];
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:20});
+  var o1 = [it.streak, it.nextSessionNo];
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:22});
+  var o2 = [it.streak, it.nextSessionNo];
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:25});
+  return { afterX: afterX, o1: o1, o2: o2, status: it.status };
+})()""")
+ok("37c 중간 X 리셋 — 19 X → 20 → 22 → 25 다시 1·3·6", r["afterX"] == [0, 20] and r["o1"] == [1, 22] and r["o2"] == [2, 25] and r["status"] == "cleared", r)
+
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty();
+  R.observe(st, {unitId:'mid-bs-2-1', itemId:'bs21-tb', kind:'blank', term:'중2-1', ok:false, sessionNo:13});
+  var it = st.items['mid-bs-2-1|blank|bs21-tb'];
+  var seq = [it.nextSessionNo];
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:'bs21-tb', kind:'blank', term:'중2-1', ok:true, slot:it.nextSlot, sessionNo:14}); seq.push(it.nextSessionNo);
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:'bs21-tb', kind:'blank', term:'중2-1', ok:true, slot:it.nextSlot, sessionNo:15}); seq.push(it.nextSessionNo);
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:'bs21-tb', kind:'blank', term:'중2-1', ok:true, slot:it.nextSlot, sessionNo:16}); seq.push(it.status);
+  return { seq: seq, cat: it.cat, due17: R.due(st, {sessionNo:17}).length };
+})()""")
+ok("38 교과서 1·2·3 — 13 X → 14 → 15 → 16 통과 (매 차시)", r["cat"] == "textbook" and r["seq"] == [14, 15, 16, "cleared"] and r["due17"] == 0, r)
+
+r = J("""(function(){
+  var R = window.KorReview, st = R.empty();
+  var u = window.KOR_UNITS['mid-bs-2-1'], m = (u.mc || [])[0], n = R.twinsOf(m);
+  R.observe(st, {unitId:'mid-bs-2-1', itemId:m.id, kind:'mc', term:'중2-1', ok:false, slot:'main', twins:n, sessionNo:13});
+  var it = st.items[R.key('mid-bs-2-1', 'mc', m.id)];
+  var slots = ['main', it.nextSlot];
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:m.id, kind:'mc', term:'중2-1', ok:true, slot:it.nextSlot, twins:n, sessionNo:14}); slots.push(it.nextSlot);
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:m.id, kind:'mc', term:'중2-1', ok:false, slot:it.nextSlot, twins:n, sessionNo:15}); slots.push(it.nextSlot);
+  R.answer(st, {unitId:'mid-bs-2-1', itemId:m.id, kind:'mc', term:'중2-1', ok:true, slot:it.nextSlot, twins:n, sessionNo:16});
+  return { n: n, slots: slots, next: it.nextSessionNo, streak: it.streak, nextSlot: it.nextSlot };
+})()""")
+ok("38b 차시 간격·X 여도 슬롯은 늘 다음 칸(main→twin1→main→twin1)", r["n"] >= 1 and r["slots"] == ["main", "twin1", "main", "twin1"] and r["next"] == 17 and r["streak"] == 1 and r["nextSlot"] == "main", r)
+
+ok("39 안내 문구 — 문제집 1·3·6차시 / 교과서 1·2·3차시", "문제집 1·3·6차시" in adm and "교과서 1·2·3차시" in adm and "문제집 1·3·6차시" in stu and "교과서 1·2·3차시" in stu)
+ok("39b admin.js — 유형별 차시 간격 라벨", "CAT_GAP" in admjs and "R.CAT_GAP" in admjs)
+ok("39c 캐시버스터 s136", 'js/review.js?v=20261226s136' in idx and 'js/student.js?v=20261226s136' in idx and 'js/review.js?v=20261226s136' in adm and 'js/admin.js?v=20261226s136' in adm)
+
+print("\n%d/%d 통과" % (TOTAL[0] - len(fails), TOTAL[0]))
 sys.exit(1 if fails else 0)

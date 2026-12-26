@@ -7401,7 +7401,7 @@
       if (cnt) cnt.textContent = mini.due < 0 ? '' : mini.due + '문항';
       grid.innerHTML =
         miniRow({ cls: 'cg-big' + ((mini.due > 0) ? '' : ' off'), ic2: 'cg-ic', attr: 'data-due="start"', icon: cgIcon('due'), title: '오늘 복습 시작',
-          desc: '수업 차시마다 — 연속 O 3번(OOO)까지 · 쌍둥이 순환 로테이션' }) +
+          desc: '수업 차시마다 — 연속 O 3번(OOO)까지 · 문제집 1·3·6차시 / 교과서 1·2·3차시 · 쌍둥이 순환 로테이션' }) +
         miniRow({ tag: 'div', icon: '📅', title: mini.due < 0 ? '확인 중…' : '지금 복습할 문항 ' + mini.due + '개',
           desc: '수업을 시작할 때도 같은 복습이 먼저 나옵니다' });
       $all('#courseGrid [data-due]').forEach(function (b) {
