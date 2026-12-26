@@ -616,11 +616,16 @@
       var set = settingOf(s.id);
       var term = String(set.term || s.grade || '');
       var keep = !!set.keepPrevGradeReview;
+      var targets = R && R.targetsOf ? R.targetsOf(set.reviewTargets) : {};   /* 누적오답 대상 ON/OFF (#127188) */
       var state = R && R.norm(reviewOf(s.id));
       var has = !!(reviewOf(s.id));
       var rows = (R && has) ? R.byTerm(state, term, keep) : [];
-      var due = (R && has) ? R.due(state, { studentStage: term, keepPrev: keep, limit: 999 }).length : 0;
+      var due = (R && has) ? R.due(state, { studentStage: term, keepPrev: keep, limit: 999, targets: targets }).length : 0;
       var arch = (R && has) ? R.archived(state, { studentStage: term, keepPrev: keep }) : 0;
+      var catBoxes = (R && R.CAT_NAMES) ? Object.keys(R.CAT_NAMES).map(function (c) {
+        return '<label class="row" style="gap:5px;align-items:center"><input type="checkbox" data-rvt="' + esc(s.id) + '" data-cat="' + esc(c) + '"' +
+          (targets[c] ? ' checked' : '') + '><span class="small">' + esc(R.CAT_NAMES[c]) + '</span></label>';
+      }).join('') : '';
       var termRows = rows.filter(function (r) { return r.total > 0; }).map(function (r) {
         return '<div class="urow"><span class="grow">' + esc(r.label) + '</span>' +
           '<span class="tiny muted">오늘 복습 ' + r.dueNow + ' · 대기 ' + r.queued + ' · 완료 ' + r.cleared +
@@ -633,6 +638,7 @@
         '<select class="input" data-rvterm="' + esc(s.id) + '" style="max-width:132px">' + termOptions(set.term || '') + '</select>' +
         '<label class="row" style="gap:6px;align-items:center"><input type="checkbox" data-rvkeep="' + esc(s.id) + '"' + (keep ? ' checked' : '') + '>' +
         '<span class="small">이전 학기 오답 이어 풀기</span></label></div></div>' +
+        '<div class="row" style="gap:12px;align-items:center;flex-wrap:wrap;margin:2px 0 4px"><span class="tiny muted">누적오답 대상</span>' + catBoxes + '</div>' +
         '<div class="tiny muted" style="margin:6px 0 8px">지금 복습할 문항 <b>' + due + '</b>개' +
         (set.term ? '' : ' (학기 미정 — 학생 학년 ' + esc(s.grade || '?') + ' 기준)') +
         (arch ? ' · 보관된 이전 학기 오답 <b>' + arch + '</b>개' : '') + '</div>' +
@@ -659,6 +665,20 @@
           mergeSettingRow(sid, { keepPrevGradeReview: on });
           renderReview();
           toast(on ? '이전 학기 오답도 함께 냅니다.' : '이전 학기 오답은 보관합니다.', 'ok');
+        });
+      });
+    });
+    n.querySelectorAll('[data-rvt]').forEach(function (box) {
+      box.addEventListener('change', function () {
+        var sid = box.getAttribute('data-rvt');
+        var cat = box.getAttribute('data-cat');
+        var cur = R && R.targetsOf ? R.targetsOf(settingOf(sid).reviewTargets) : {};
+        cur[cat] = !!box.checked;
+        Store.settingsSaveFor(sid, { reviewTargets: cur }).then(function (r) {
+          if (r && r.ok === false) { toast('저장하지 못했습니다.'); return; }
+          mergeSettingRow(sid, { reviewTargets: cur });
+          renderReview();
+          toast(box.checked ? (R.CAT_NAMES[cat] || cat) + ' — 누적오답에 냅니다.' : (R.CAT_NAMES[cat] || cat) + ' — 누적오답에서 뺍니다.', 'ok');
         });
       });
     });

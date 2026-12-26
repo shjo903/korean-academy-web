@@ -39,7 +39,7 @@ os.makedirs(SHOTS, exist_ok=True)
 
 errors = []
 SEED = """
-(function(){
+(async function(){
   var R = window.KorReview, st = R.empty();
   var items = [
     {unitId:'mid-bs-2-1', itemId:'bs21-b01', kind:'blank'},
@@ -49,11 +49,18 @@ SEED = """
   ];
   items.forEach(function(x){
     var u = window.KOR_UNITS[x.unitId];
-    R.observe(st, {unitId:x.unitId, itemId:x.itemId, kind:x.kind, term:R.termOfUnit(u), title:u.title, ok:false});
-    st.items[R.key(x.unitId, x.kind, x.itemId)].dueAt = new Date(Date.now() - 3600000).toISOString();
+    var tw = R.twinsOf(R.itemOf(u, x.kind, x.itemId));
+    R.observe(st, {unitId:x.unitId, itemId:x.itemId, kind:x.kind, term:R.termOfUnit(u), title:u.title, ok:false, twins:tw});
+    /* 2026-12-26 차시 기준 — 이번 차시에 바로 복습 대상(nextSessionNo 0)으로 */
+    st.items[R.key(x.unitId, x.kind, x.itemId)].nextSessionNo = 0;
   });
   st.seeded = true;
-  return window.KorStore.reviewPut(st);
+  await window.KorStore.reviewPut(st);
+  /* 2026-12-26 #127188 — 국어 기본은 누적오답 OFF 라서, 이 시험 학생은 교과서 단원을 켜 둔다 */
+  var s = window.KorStore.session() || {};
+  var sid = (s.student && s.student.id) || 'st-minjun';
+  await window.KorStore.settingsSaveFor(sid, {reviewTargets:{textbook:true, common:false}});
+  return true;
 })()
 """
 
@@ -79,6 +86,8 @@ with sync_playwright() as p:
     ok("0 KorReview 로드", pg.evaluate("typeof window.KorReview") == "object")
     pg.evaluate(SEED)
     pg.wait_for_timeout(300)
+    pg.reload(wait_until="load")          # 저장한 큐·설정을 앱이 다시 읽게
+    pg.wait_for_timeout(1300)
 
     # A. 시작 복습
     pg.evaluate("window.KorApp.openUnit('mid-bs-2-1')")
@@ -181,7 +190,14 @@ with sync_playwright() as p:
        len(pg2.query_selector_all("[data-rvcard]")))
     ok("D3 학기 선택", pg2.query_selector("[data-rvterm]") is not None)
     ok("D4 이어 풀기 토글", pg2.query_selector("[data-rvkeep]") is not None)
+    ok("D4b 누적오답 대상 토글(교과서·개념)", pg2.query_selector("[data-rvt='st-minjun'][data-cat='textbook']") is not None
+       and pg2.query_selector("[data-rvt='st-minjun'][data-cat='common']") is not None)
+    ok("D4c 시험 학생은 교과서 단원 ON", pg2.is_checked("[data-rvt='st-minjun'][data-cat='textbook']") is True)
     pg2.screenshot(path=os.path.join(SHOTS, "06-admin-review.png"))
+    pg2.check("[data-rvt='st-minjun'][data-cat='common']")
+    pg2.wait_for_timeout(900)
+    savedt = pg2.evaluate("(window.KorAdmin.state().settings||[]).filter(function(r){return r.student_id==='st-minjun'})[0]")
+    ok("D4d 대상 토글 저장", savedt and (savedt.get("value", {}).get("reviewTargets") or {}).get("common") is True, savedt)
     pg2.select_option("[data-rvterm='st-minjun']", "중2-2")
     pg2.wait_for_timeout(900)
     saved = pg2.evaluate("(window.KorAdmin.state().settings||[]).filter(function(r){return r.student_id==='st-minjun'})[0]")

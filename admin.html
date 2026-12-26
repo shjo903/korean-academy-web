@@ -167,8 +167,11 @@
         <div class="card pad">
           <div class="card hd" style="margin:-4px 0 6px"><b>🔁 누적 오답 · 학기 설정</b><span class="tiny muted" id="reviewSavedAt">–</span></div>
           <p class="small muted" style="margin-bottom:10px">
-            학생이 그날 처음 학습을 열면 <b>오늘의 누적 오답 복습</b>(최대 20문항)을 먼저 하고, 단원을 마치면
-            <b>마무리 오답 테스트</b>를 한 번 더 봅니다. 학생의 <b>현재 학기</b>를 고르면 그보다 이전 학기 교재의 오답은
+            학생이 그 차시(수업 일자) 처음 학습을 열면 <b>오늘의 누적 오답 복습</b>을 먼저 하고, 단원을 마치면
+            <b>마무리 오답 테스트</b>(많이 틀린 순 최대 10문항)를 봅니다. 오답은 <b>다음 차시</b>부터 <b>연속 O 3번(OOO)</b>이
+            될 때까지 매 차시 나오고, 문제와 쌍둥이는 <b>본문제 → 쌍둥이 1 → 쌍둥이 2 → …</b> 계속 순환 로테이션으로
+            번갈아 출제됩니다. <b>누적오답 대상</b>에서 교재·유형별(교과서 단원 · 개념·유형 단원)로 출제 여부를 켜고 끕니다
+            — <b>국어 기본값은 모두 OFF</b>(켜야 누적오답에 냅니다). 학생의 <b>현재 학기</b>를 고르면 그보다 이전 학기 교재의 오답은
             기록만 남기고 복습에서 빼 둡니다(보관). 필요하면 <b>이전 학기 오답 이어 풀기</b>를 켜서 함께 출제합니다.
           </p>
           <div id="reviewList" class="student-list"></div>
@@ -211,9 +214,9 @@ window.KOR_DEMO_PREVIEW = (window.KOR_DIRECTOR_DEVICE || window.KOR_LOCAL_DEV) &
 <script src="js/util.js?v=20261207k7"></script>
 <script src="js/games.js?v=20261224ud"></script>
 <script src="js/store.js?v=20261214a"></script>
-<script src="js/review.js?v=20261226a"></script>
+<script src="js/review.js?v=20261226ro"></script>
 <script src="js/reading_store.js?v=20261225a"></script>
-<script src="js/admin.js?v=20261225rd1"></script>
+<script src="js/admin.js?v=20261226ro"></script>
 <script src="js/reading_admin.js?v=20261225a"></script>
 <script src="js/hub-bridge.js?v=20261207k7"></script>
 </body>

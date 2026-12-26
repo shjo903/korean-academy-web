@@ -1,24 +1,63 @@
-/* 국어끝판왕 🔁 누적오답 — 수업 시작 복습 · 마칠 때 마무리 오답 테스트 · 이전 학기 오답 자동 보관
-   (2026-12-07 사용자 지시 #33624 · #33660 1번 확정 · #34055 학기별 보관)
-
-   ┌ 수업 시작 누적오답 ─ 하루 한 번, 그날 처음 단원을 열 때 망각곡선(1·3·7·14일) 복습 예정 문항을
-   │                      **개수 제한 없이 전부** 먼저 풀고 오늘 학습으로 들어간다. 대상이 없으면 바로 학습.
-   │                      (2026-12-07 원장님 지시 #34370 — 30일 단계 없이 최소 네 번, 20개 상한 없음)
-   ├ 마칠 때 마무리 오답 테스트 ─ 오늘 이 단원에서 한 번이라도 틀린 문항을 한 번 더 확인한 뒤 결과 화면.
-   └ 이전 학기 오답 자동 보관 ─ 오답마다 그 교재의 학기(중1-1 · 중2-2 · 고1-1 …)를 함께 저장하고,
-                                학생의 현재 학기보다 이전 학기 오답은 기록은 남긴 채 시작 복습에서 뺀다.
-                                원장님이 학생별로 '이전 학기 오답 이어 풀기'를 켜면 함께 낸다(기본 OFF).
+/* 국어끝판왕 🔁 누적오답 — 2026-12-26 원장님 확정 원칙 (#127106 · #127120 · #127143 · #127153)
+   -----------------------------------------------------------------------------------------------
+   ① 수업 차시(sessionNo) 기준 반복 — 날짜 간격(1·3·7·14일)은 없다.
+        · 수업 일자(날짜)가 바뀌면 차시 +1 (sessionOf = 날짜 순번).
+        · 오답이 나면 **다음 차시(sessionNo + 1)** 시작 누적오답부터 내고, 연속 O 3번(OOO)이 될 때까지
+          매 차시(다음 차시 → 다다음 차시 …) 계속 낸다. 같은 차시에는 다시 내지 않는다.
+   ② 클리어 — 연속 정답 O 3회 (OOO). 본문제·쌍둥이 모두 세어 준다.
+        · O → streak + 1, X → streak = 0 (OOX 면 다시 OOO 가 되어야 클리어).
+        · streak >= 3 → 클리어.
+   ③ 순환 로테이션 — main → twin1 → twin2 → (twin3) → main → … **항상 다음 칸으로** (#127153).
+        · O 든 X 든 상관없이 출제 뒤에는 늘 다음 슬롯. 틀렸다고 같은 문제에 머무르지 않는다.
+        · 예) 본문제 X · 쌍1 O → 오늘 마무리 오답은 쌍2 → 다음 차시 시작은 쌍3(있으면) 아니면 본문제.
+   ④ 마무리 오답 테스트 — 오늘 틀린 문항 **최대 10문제(MAX_FINAL)**.
+        · 0개(올백)면 패스, 1~10개면 전부, 10개 초과면 많이 틀린 순(원문제+쌍둥이 오답 합산) 상위 10문제.
+   ⑤ 이전 학기 오답 자동 보관 — 오답마다 교재의 학기(중1-1 · 중2-2 · 고1-1 …)를 함께 저장하고,
+        학생의 현재 학기보다 이전 학기 오답은 기록은 남긴 채 시작 복습에서 뺀다(이어 풀기 켜면 함께).
+   ⑥ 누적오답 대상 ON/OFF (#127188) — 교재·유형별로 누적오답 출제 여부를 켜고 끈다.
+        · 국어 기본은 전부 OFF — 원장 화면 🔁 누적오답 탭에서 교과서 단원 / 개념·유형 단원을 켜면 출제한다.
+        · OFF 인 유형은 오답 기록만 남기고 시작 누적오답·마무리 오답 테스트에 내지 않는다.
    화면(DOM)과 저장소에 기대지 않는 순수 로직 + 폰 전체 화면 복습 UI. */
 window.KorReview = (function () {
   'use strict';
-  var V = 1;
-  /* 2026-12-07 #34370 — 1·3·7·14일 최소 네 번(30일 없음), 개수 제한 없음 */
-  var INTERVALS = [1, 3, 7, 14];              /* 망각곡선 복습 간격(일) — 1회 통과 다음날, 그 뒤 3·7·14일 */
-  var WRONG_GAP = 7;                           /* 누적오답에서 틀리면 그다음 주(+7일)에 한 번 더 */
+  var V = 2;
+  var CLEAR_STREAK = 3;                        /* 연속 정답 OOO 이면 클리어 */
+  var MAX_FINAL = 10;                          /* 마무리 오답 테스트 최대 10문제 (#127120) */
+  var LIMIT = 0;                               /* 0 = 제한 없음 — 이번 차시 복습 예정 문항 전부 */
+  var SLOTS = ['main', 'twin1', 'twin2', 'twin3'];   /* 순환 로테이션 칸 순서 */
+  var SLOT_NAME = { main: '본문제', twin1: '쌍둥이 1', twin2: '쌍둥이 2', twin3: '쌍둥이 3' };
   var DAY = 86400000;
-  var LIMIT = 0;                               /* 0 = 제한 없음 — 오늘 복습 예정 문항 전부 */
-  var KINDS = { blank: '빈칸', ox: 'OX', mc: '5지선다', essay: '서술형' };
+  var KINDS = { blank: '빈칸', ox: 'OX', mc: '5지선다', essay: '서술형', multi: '보기 고르기', fill: '빈칸 완성' };
   var KORDS = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ', 4: 'Ⅳ', 5: 'Ⅴ', 6: 'Ⅵ', 7: 'Ⅶ', 8: 'Ⅷ', 9: 'Ⅸ', 10: 'Ⅹ' };
+  /* ---------- 누적오답 대상 (교재·유형별 ON/OFF, 2026-12-26 #127188) ----------
+     국어 기본값은 전부 OFF — 원장 화면 🔁 누적오답 탭에서 켜야 누적오답에 낸다.
+     교과서 단원 = book 이 있는 단원(비상(박현숙) 등) / 개념·유형 단원 = 공통 단원(맞춤법·문법·문학·독해) */
+  var CAT_NAMES = { textbook: '교과서 단원', common: '개념·유형 단원' };
+  var DEFAULT_TARGETS = {};
+  function targetsOf(saved) {
+    var out = {};
+    Object.keys(CAT_NAMES).forEach(function (c) {
+      out[c] = (saved && Object.prototype.hasOwnProperty.call(saved, c)) ? !!saved[c] : (DEFAULT_TARGETS[c] === true);
+    });
+    return out;
+  }
+  function unitCat(unitId) {
+    var g = window.KOR_UNITS || {};
+    var u = g[String(unitId)];
+    if (!u) return '';
+    return u.book ? 'textbook' : 'common';
+  }
+  function catOfItem(it, opts) {
+    if (it && it.cat) return it.cat;
+    if (opts && opts.catOf) { try { var c = opts.catOf(it.unitId); if (c) return c; } catch (e) {} }
+    return unitCat(it && it.unitId);
+  }
+  function targetAllowed(it, opts) {
+    if (!opts || !opts.targets) return true;
+    var cat = catOfItem(it, opts);
+    if (!cat) return true;
+    return !!opts.targets[cat];
+  }
 
   function iso(ms) { return new Date(ms).toISOString(); }
   function ts(s) { var t = Date.parse(s || ''); return isNaN(t) ? 0 : t; }
@@ -31,6 +70,24 @@ window.KorReview = (function () {
     return String(s === null || s === undefined ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /* ---------- 수업 차시 번호(sessionNo) ----------
+     날짜 한 칸 = 차시 한 칸. 날짜(로컬 기준)가 바뀌면 차시가 +1 된다.
+     검사·수동 지정에서는 opts.sessionNo / rec.sessionNo 로 직접 줄 수 있다. */
+  function sessionOf(now) {
+    var d;
+    if (now === undefined || now === null || now === '') d = new Date();
+    else if (Object.prototype.toString.call(now) === '[object Date]') d = now;
+    else d = new Date(typeof now === 'number' ? now : String(now));
+    if (isNaN(d.getTime())) d = new Date();
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+  }
+  function curSession(opts) {
+    opts = opts || {};
+    if (opts.sessionNo !== undefined && opts.sessionNo !== null && opts.sessionNo !== '' &&
+        isFinite(Number(opts.sessionNo))) return Math.floor(Number(opts.sessionNo));
+    return sessionOf(opts.now);
   }
 
   /* ---------- 학기(학년+학기) 코드 ----------
@@ -75,19 +132,139 @@ window.KorReview = (function () {
     return a.term >= b.term;                            /* 같은 학년 — 이전 학기만 보관 */
   }
 
+  /* ---------- 순환 슬롯 (main → twin1 → twin2 → twin3 → main …) ---------- */
+  function twinsOf(it) {
+    if (!it) return 0;
+    if (it.twins && it.twins.length) return it.twins.length;
+    return it.twin ? 1 : 0;
+  }
+  function twinAt(it, n) {
+    if (!it) return null;
+    if (it.twins && it.twins.length) return it.twins[n - 1] || null;
+    return n === 1 ? (it.twin || null) : null;
+  }
+  function cycleFromTwins(n) {
+    n = Math.max(0, Math.min(SLOTS.length - 1, Number(n) || 0));
+    var out = ['main'];
+    for (var i = 1; i <= n; i++) out.push('twin' + i);
+    return out;
+  }
+  function normCycle(c, kind) {
+    if (!c || !c.length) return kind === 'mc' ? ['main', 'twin1'] : ['main'];
+    var have = {};
+    (c || []).forEach(function (s) { if (SLOTS.indexOf(s) >= 0) have[s] = 1; });
+    var out = [];
+    SLOTS.forEach(function (s) { if (have[s]) out.push(s); });
+    return out.length ? out : ['main'];
+  }
+  /* 이 슬롯 다음 순환 슬롯 — 없는 칸은 건너뛰고 한 바퀴 돌면 본문제로 (#127153 항상 다음 칸) */
+  function afterSlot(cycle, slot) {
+    var i = cycle.indexOf(slot);
+    if (i < 0) i = 0;
+    return cycle[(i + 1) % cycle.length];
+  }
+  /* 문항(본문제 또는 쌍둥이)의 화면 방식 — 'mc'(5지선다) · 'multi'(보기 고르기) · 'fill'(빈칸 완성) */
+  function fmtOf(it, kind) {
+    if (!it) return kind || 'mc';
+    if (kind && kind !== 'mc') return kind;
+    var f = String(it.fmt || '');
+    if (f === 'multi') return 'multi';
+    if (f === 'essay') return 'fill';
+    if (f === 'mc') return 'mc';
+    if (it.choices && it.choices.length) return 'mc';
+    if (it.items && it.items.length && it.multi) return 'multi';
+    if (it.blanks && it.blanks.length) return 'fill';
+    return 'mc';
+  }
+  /* 복습 화면에 낼 문제 — 슬롯(main·twin1·twin2·twin3)에 맞는 실제 문항 { kind, item, slot } */
+  function slotQuestion(it, kind, slot) {
+    if (!it) return null;
+    if (!slot || slot === 'main') return { kind: fmtOf(it, kind), item: it, slot: 'main' };
+    var n = Number(String(slot).replace('twin', '')) || 1;
+    var tw = twinAt(it, n);
+    if (!tw) return { kind: fmtOf(it, kind), item: it, slot: 'main' };
+    return { kind: fmtOf(tw, 'mc'), item: tw, slot: slot };
+  }
+
   /* ---------- 큐 ---------- */
-  function empty() { return { v: V, items: {}, seeded: false, lastStartDay: '', updatedAt: iso(Date.now()) }; }
-  function norm(st) {
-    if (!st || typeof st !== 'object' || !st.items || typeof st.items !== 'object') return empty();
-    st.v = V;
-    if (!st.lastStartDay) st.lastStartDay = '';
-    return st;
+  function empty() {
+    return { v: V, items: {}, seeded: false, lastStartDay: '', lastStartSession: null, updatedAt: iso(Date.now()) };
   }
   function key(unitId, kind, itemId) { return String(unitId) + '|' + String(kind) + '|' + String(itemId); }
   function parseKey(k) { var p = String(k).split('|'); return { unitId: p[0], kind: p[1], itemId: p[2] }; }
 
-  /* 채점 한 건 반영 — 처음부터 맞힌 문항은 큐에 올리지 않고, 큐에 있던 문항을 맞히면 다음 복습일을 미룬다. */
-  function answer(state, rec, opts) {
+  /* 구버전(1·3·7·14일 · step) 아이템을 새 모델(streak · nextSlot · nextSessionNo)로 안전하게 옮긴다 */
+  function migrateItem(it) {
+    if (!it || typeof it !== 'object') return it;
+    it.cycle = normCycle(it.cycle, it.kind);
+    if (!(it.streak >= 0)) {
+      var st = Number(it.step);
+      it.streak = isFinite(st) && st > 0 ? Math.min(CLEAR_STREAK - 1, Math.floor(st)) : 0;
+    }
+    if (it.wrongs === undefined || it.wrongs === null) it.wrongs = 1;
+    if (it.asks === undefined || it.asks === null) it.asks = 0;
+    if (it.passes === undefined || it.passes === null) it.passes = it.streak || 0;
+    if (it.status !== 'cleared') it.status = 'queued';
+    if (it.status === 'cleared') {
+      it.nextSlot = '';
+      it.nextSessionNo = null;
+    } else {
+      if (!it.nextSlot || it.cycle.indexOf(it.nextSlot) < 0) it.nextSlot = it.cycle[0];
+      if (it.nextSessionNo === undefined || it.nextSessionNo === null) {
+        it.nextSessionNo = it.dueAt ? sessionOf(it.dueAt) : 0;   /* 구 dueAt → 차시 번호 */
+      }
+    }
+    if (it.lastSessionNo === undefined) it.lastSessionNo = null;
+    if (it.clearedAt === undefined) it.clearedAt = null;
+    return it;
+  }
+  function norm(st) {
+    if (!st || typeof st !== 'object' || !st.items || typeof st.items !== 'object') return empty();
+    st.v = V;
+    if (!st.lastStartDay) st.lastStartDay = '';
+    if (st.lastStartSession === undefined || st.lastStartSession === null) {
+      st.lastStartSession = st.lastStartDay ? sessionOf(st.lastStartDay) : null;
+    }
+    Object.keys(st.items).forEach(function (k) { st.items[k] = migrateItem(st.items[k]); });
+    return st;
+  }
+
+  /* 데이터에서 실제 쌍둥이 수를 읽어 순환 칸(cycle)을 맞춘다 — student.js 가 상태를 불러온 뒤 부른다 */
+  function attachTwins(state, fn) {
+    if (!state || !state.items) return state;
+    Object.keys(state.items).forEach(function (k) {
+      var it = state.items[k];
+      var n = null;
+      try { n = fn ? fn(it.unitId, it.kind, it.itemId, it) : null; } catch (e) { n = null; }
+      if (n === null || n === undefined) return;
+      var cy = cycleFromTwins(n);
+      it.twins = Math.max(0, Math.min(SLOTS.length - 1, Number(n) || 0));
+      it.cycle = cy;
+      if (it.status !== 'cleared' && (!it.nextSlot || cy.indexOf(it.nextSlot) < 0)) it.nextSlot = cy[0];
+    });
+    return state;
+  }
+  function ensureCycle(state, unitId, kind, itemId, twins) {
+    if (!state || !state.items) return null;
+    var it = state.items[key(unitId, kind, itemId)];
+    if (!it) return null;
+    if (twins !== undefined && twins !== null) {
+      var cy = cycleFromTwins(twins);
+      it.twins = Math.max(0, Math.min(SLOTS.length - 1, Number(twins) || 0));
+      if (!it.cycle || it.cycle.join(',') !== cy.join(',')) {
+        it.cycle = cy;
+        if (it.status !== 'cleared' && (!it.nextSlot || cy.indexOf(it.nextSlot) < 0)) it.nextSlot = cy[0];
+      }
+    }
+    return it;
+  }
+
+  /* 한 번의 채점 반영 — study(수업 중) · review(시작 누적오답) · final(마무리 오답 테스트) 공통
+       · 처음부터 맞힌 문항(큐에 없을 때 O)은 올리지 않는다.
+       · X → streak = 0 · wrongs + 1 / O → streak + 1, streak >= 3 이면 클리어.
+       · 출제 칸은 O·X 와 상관없이 **항상 다음 순환 슬롯**으로 (#127153).
+       · 다음 출제는 **다음 차시(sessionNo + 1)** — 같은 차시에 또 내지 않는다. */
+  function apply(state, rec, opts) {
     state = norm(state);
     rec = rec || {};
     opts = opts || {};
@@ -95,84 +272,139 @@ window.KorReview = (function () {
     if (!unitId || !itemId || !kind) return state;
     var k = key(unitId, kind, itemId);
     var it = state.items[k];
-    var now = Date.now();
-    var advance = opts.advance !== false;      /* 마무리 오답 테스트는 advance:false — 일정은 그대로 두고 기록만 */
+    var nowMs = rec.at ? (ts(rec.at) || Date.now()) : Date.now();
+    var S = curSession({ sessionNo: rec.sessionNo, now: rec.now });
+    var final = !!opts.final, study = !!opts.study;
+    if (!it && rec.ok) return state;                     /* 첫 시도 정답 — 오답 아님 */
+    var twinsKnown = rec.twins !== undefined && rec.twins !== null;
     if (!it) {
-      if (rec.ok) return state;
       it = state.items[k] = {
         unitId: unitId, itemId: itemId, kind: kind, term: rec.term || '', title: rec.title || '',
-        step: 0, wrongs: 1, asks: 0, status: 'queued',
-        createdAt: iso(now), lastAt: iso(now), dueAt: iso(now + INTERVALS[0] * DAY), lastOk: false
+        cat: rec.cat || unitCat(unitId) || '',
+        cycle: twinsKnown ? cycleFromTwins(rec.twins) : (rec.cycle ? normCycle(rec.cycle, kind) : normCycle(null, kind)),
+        twins: twinsKnown ? Math.max(0, Math.min(SLOTS.length - 1, Number(rec.twins) || 0)) : undefined,
+        streak: 0, passes: 0, wrongs: 0, asks: 0, status: 'queued',
+        nextSlot: 'main', lastSlot: '', nextSessionNo: 0, lastSessionNo: null,
+        createdAt: iso(nowMs), lastAt: iso(nowMs), lastOk: false, clearedAt: null, cleared: [], dueAt: null
       };
-      state.updatedAt = iso(now);
-      return state;
     }
-    it.asks = (it.asks || 0) + 1;
-    it.lastAt = iso(now);
-    it.lastOk = !!rec.ok;
+    var cycle = it.cycle || normCycle(null, kind);
+    if (twinsKnown) cycle = cycleFromTwins(rec.twins);
+    else if (rec.cycle && rec.cycle.length) cycle = normCycle(rec.cycle, kind);
+    var slot = rec.slot && SLOTS.indexOf(rec.slot) >= 0 ? rec.slot : (it.nextSlot || 'main');
+    if (cycle.indexOf(slot) < 0) {
+      if (rec.slot && SLOTS.indexOf(rec.slot) >= 0) {
+        /* 데이터의 쌍둥이 수와 사건이 다르면 그 칸까지 순환에 넣는다 */
+        var have = {};
+        cycle.concat([slot]).forEach(function (s) { if (SLOTS.indexOf(s) >= 0) have[s] = 1; });
+        cycle = SLOTS.filter(function (s) { return have[s]; });
+      } else slot = cycle[0];
+    }
+    it.cycle = cycle;
+    if (twinsKnown) it.twins = Math.max(0, Math.min(SLOTS.length - 1, Number(rec.twins) || 0));
+    if (!it.cat) it.cat = rec.cat || unitCat(unitId) || '';
     if (rec.term) it.term = rec.term;
     if (rec.title) it.title = rec.title;
-    if (rec.ok) {
-      if (advance) {
-        it.step = (it.step || 0) + 1;
-        if (it.step >= INTERVALS.length) {
-          /* 1·3·7·14 네 번을 통과하면 클리어 — 30일 단계는 없다 */
-          it.step = INTERVALS.length;
-          it.status = 'cleared';
-          it.dueAt = null;
-        } else {
-          it.status = 'queued';
-          it.dueAt = iso(now + INTERVALS[it.step] * DAY);
-        }
-      } else if (it.status !== 'cleared') {
-        it.status = 'queued';
-      }
-    } else {
-      it.wrongs = (it.wrongs || 0) + 1;
-      it.status = 'queued';
-      if (!advance) {
-        /* 마무리 오답 테스트의 재확인 — 일정은 그대로 두고 기록만 (이 자리에서 다시 풀어 다 맞힌다) */
-      } else if (opts.review) {
-        /* 2026-12-07 #34370 — 누적오답(시작 복습)에서 틀리면 그 회차는 통과로 치지 않고
-           그다음 주(+7일)에 한 번 더 낸다. step 은 그대로라 네 번을 채우려면 한 회차가 더 필요하다. */
-        it.dueAt = iso(now + WRONG_GAP * DAY);
-      } else {
-        /* 학습 중 새로 틀린 문항 — 다음 날(1일)부터 복습 */
-        it.step = 0;
-        it.dueAt = iso(now + INTERVALS[0] * DAY);
-      }
+    it.asks = (it.asks || 0) + 1;
+    it.lastAt = iso(nowMs);
+    it.lastOk = !!rec.ok;
+    it.lastSlot = slot;
+    it.lastSessionNo = S;
+    if (it.status === 'cleared' && rec.ok) {
+      /* 이미 클리어한 문항을 다시 맞혀도 큐에 되살리지 않는다 */
+      state.updatedAt = iso(nowMs);
+      return state;
     }
-    state.updatedAt = iso(now);
+    if (it.status === 'cleared') { it.status = 'queued'; it.clearedAt = null; }
+    if (rec.ok) {
+      it.streak = (it.streak || 0) + 1;
+      it.passes = (it.passes || 0) + 1;
+    } else {
+      it.streak = 0;
+      it.wrongs = (it.wrongs || 0) + 1;
+    }
+    if (it.streak >= CLEAR_STREAK) {
+      it.status = 'cleared';
+      it.clearedAt = iso(nowMs);
+      it.nextSlot = '';
+      it.nextSessionNo = null;
+      (it.cleared = it.cleared || []).push({ at: it.clearedAt, result: final ? 'final' : (study ? 'study' : 'review'), slot: slot });
+    } else {
+      it.status = 'queued';
+      it.nextSlot = afterSlot(cycle, slot);              /* O·X 상관없이 늘 다음 칸 */
+      it.nextSessionNo = S + 1;                          /* 같은 차시에 또 내지 않는다 — 다음 차시부터 */
+    }
+    state.updatedAt = iso(nowMs);
     return state;
   }
-  function observe(state, rec) { return answer(state, rec, { advance: true }); }
+  /* 수업 중 채점 1건 (본문제 + 쌍둥이 twin1·twin2·twin3 모두) */
+  function observe(state, rec) { return apply(state, rec, { study: true }); }
+  /* 시작 누적오답 · 마무리 오답 테스트에서 한 문항을 풀었을 때 — opts.final 이면 마무리 테스트 */
+  function answer(state, rec, opts) {
+    opts = opts || {};
+    return apply(state, rec, { final: !!opts.final || opts.advance === false });
+  }
 
-  /* 지금 복습할 문항 — 학기 보관 규칙을 지키고, 많이 틀린 것 → 오래된 것 순서로 최대 limit */
+  /* 이번 차시에 낼 수 있는가 — 다음 차시 번호(nextSessionNo)가 지금 차시 이하이면 낸다 */
+  function isDue(it, S) {
+    if (!it || it.status !== 'queued') return false;
+    var ns = it.nextSessionNo;
+    if (ns === undefined || ns === null) ns = it.dueAt ? sessionOf(it.dueAt) : 0;
+    return Number(ns) <= S;
+  }
+  /* 지금 이번 차시 복습할 문항 — 학기 보관 규칙을 지키고, 많이 틀린 것 → 먼저 밀린 것 순서로 최대 limit */
   function due(state, opts) {
     state = norm(state);
     opts = opts || {};
-    var nowMs = opts.now ? Date.parse(opts.now) : Date.now();
+    var S = curSession(opts);
     var studentStage = String(opts.studentStage || '');
     var keepPrev = !!opts.keepPrev;
     var limit = opts.limit === undefined ? LIMIT : Math.max(0, Number(opts.limit) || 0);
     var out = [];
     Object.keys(state.items).forEach(function (k) {
       var it = state.items[k];
-      if (!it || it.status !== 'queued') return;
+      if (!isDue(it, S)) return;
+      if (!targetAllowed(it, opts)) return;            /* 누적오답 대상 OFF 인 교재·유형은 내지 않는다 (#127188) */
       if (opts.subject && String(it.unitId).indexOf(String(opts.subject) + '-') !== 0) return;
       if (!keepForTerm(it.term, studentStage, keepPrev)) return;
-      var d = ts(it.dueAt);
-      if (d && d > nowMs) return;
       out.push({ unitId: it.unitId, itemId: it.itemId, kind: it.kind, term: it.term || '',
-                 title: it.title || '', step: it.step || 0, wrongs: it.wrongs || 0, dueAt: it.dueAt || '' });
+                 title: it.title || '', step: it.streak || 0, streak: it.streak || 0,
+                 wrongs: it.wrongs || 0, slot: it.nextSlot || 'main', cat: catOfItem(it, opts),
+                 cycle: (it.cycle || ['main']).slice(), twins: it.twins,
+                 nextSessionNo: (it.nextSessionNo === undefined || it.nextSessionNo === null) ? 0 : it.nextSessionNo });
     });
     out.sort(function (a, b) {
       if (b.wrongs !== a.wrongs) return b.wrongs - a.wrongs;
-      var da = ts(a.dueAt), db = ts(b.dueAt);
+      var da = Number(a.nextSessionNo) || 0, db = Number(b.nextSessionNo) || 0;
       if (da !== db) return da - db;
       return String(a.itemId).localeCompare(String(b.itemId));
     });
     return limit > 0 ? out.slice(0, limit) : out;
+  }
+  /* 🎯 마무리 오답 테스트 — 오늘 틀린 문항(wrongToday) 중 최대 MAX_FINAL(10)문제
+       · 0개(올백) → 빈 배열(테스트 패스) / 1~10개 → 전부 / 10개 초과 → 많이 틀린 순 상위 10문제
+       · '많이 틀린 순' = 그 문제(본문제+쌍둥이)의 총 오답 횟수(wrongs) 내림차순, 같으면 먼저 틀린 순서
+       · slot = 큐의 다음 순환 슬롯 (본문제 → 쌍1 → 쌍2 …) */
+  function finalPick(state, wrongToday, opts) {
+    opts = opts || {};
+    var max = (opts.max === undefined || opts.max === null) ? MAX_FINAL : Math.max(0, Number(opts.max) || 0);
+    var st = norm(state);
+    var list = (wrongToday || []).map(function (w, i) {
+      var kd = w.qkind || w.kind || '';
+      var it = st.items[key(w.unitId, kd, w.itemId)];
+      var probe = it || { unitId: w.unitId, cat: w.cat || '' };
+      if (!targetAllowed(probe, opts)) return null;      /* 누적오답 대상 OFF 인 교재·유형은 빼고 */
+      var wr = it ? (it.wrongs || 0) : (w.wrongs || 1);
+      var slot = it ? (it.nextSlot || 'main') : (w.slot || 'main');
+      var dead = !!(it && it.status === 'cleared');
+      return { entry: w, unitId: w.unitId, itemId: w.itemId, kind: kd, term: w.term || (it && it.term) || '',
+               wrongs: wr, slot: dead ? '' : slot, streak: it ? (it.streak || 0) : 0, order: i };
+    }).filter(function (x) { return x && x.slot !== ''; });
+    list.sort(function (a, b) {
+      if (b.wrongs !== a.wrongs) return b.wrongs - a.wrongs;
+      return a.order - b.order;
+    });
+    return max > 0 ? list.slice(0, max) : list;
   }
   function archived(state, opts) {
     state = norm(state);
@@ -190,7 +422,7 @@ window.KorReview = (function () {
   /* 학기별 현황 — [{stage, label, rank, total, queued, cleared, archived, dueNow}] */
   function byTerm(state, studentStage, keepPrev) {
     state = norm(state);
-    var map = {}, out = [], nowMs = Date.now();
+    var map = {}, out = [], S = sessionOf();
     Object.keys(state.items).forEach(function (k) {
       var it = state.items[k];
       var p = stageParts(it.term);
@@ -205,10 +437,7 @@ window.KorReview = (function () {
       else {
         row.queued += 1;
         if (!keepForTerm(it.term, studentStage, keepPrev)) row.archived += 1;
-        else {
-          var d = ts(it.dueAt);
-          if (!d || d <= nowMs) row.dueNow += 1;
-        }
+        else if (isDue(it, S)) row.dueNow += 1;
       }
     });
     Object.keys(map).forEach(function (k) { out.push(map[k]); });
@@ -218,7 +447,7 @@ window.KorReview = (function () {
   function summary(state) {
     state = norm(state);
     var s = { total: 0, queued: 0, cleared: 0, wrongs: 0, dueNow: 0 };
-    var nowMs = Date.now();
+    var S = sessionOf();
     Object.keys(state.items).forEach(function (k) {
       var it = state.items[k];
       s.total += 1;
@@ -226,8 +455,7 @@ window.KorReview = (function () {
       if (it.status === 'cleared') s.cleared += 1;
       else {
         s.queued += 1;
-        var d = ts(it.dueAt);
-        if (!d || d <= nowMs) s.dueNow += 1;
+        if (isDue(it, S)) s.dueNow += 1;
       }
     });
     return s;
@@ -249,8 +477,10 @@ window.KorReview = (function () {
       state.items[k] = {
         unitId: unitId, itemId: itemId, kind: kind,
         term: termOf ? termOf(unitId) : '', title: '',
-        step: 0, wrongs: 1, asks: 1, status: 'queued',
-        createdAt: iso(at), lastAt: iso(at), dueAt: iso(at), lastOk: false
+        cycle: normCycle(null, kind), twins: undefined,
+        streak: 0, passes: 0, wrongs: 1, asks: 1, status: 'queued',
+        nextSlot: 'main', lastSlot: '', lastSessionNo: null, nextSessionNo: 0,
+        createdAt: iso(at), lastAt: iso(at), dueAt: iso(at), lastOk: false, clearedAt: null, cleared: []
       };
     });
     state.seeded = true;
@@ -265,6 +495,25 @@ window.KorReview = (function () {
     if (k === 'mc') return 'mc';
     if (k === 'essay') return 'essay';
     return '';
+  }
+  /* 학습 채점 사건 하나가 큐의 어느 문항 · 어느 슬롯인가
+       본문제(blank·ox·mc·essay) → 슬롯 main / 쌍둥이(twin·twin2·twin3, item_id '…-twin'·'…-twin2') → twin1·twin2·twin3 */
+  function eventRef(unit, ev) {
+    if (!unit || !ev) return null;
+    var k = String(ev.kind || ''), id = String(ev.item_id || '');
+    if (k === 'twin') {
+      var m = id.match(/^(.*)-twin(\d*)$/);
+      if (!m) return null;
+      var n = Number(m[2] || 1) || 1;
+      var main = itemOf(unit, 'mc', m[1]);
+      if (!main) return null;
+      return { kind: 'mc', itemId: m[1], slot: 'twin' + n, item: main };
+    }
+    var kk = kindOf(k);
+    if (!kk) return null;
+    var it = itemOf(unit, kk, id);
+    if (!it) return null;
+    return { kind: kk, itemId: id, slot: 'main', item: it };
   }
   /* 단원 안에서 그 문항을 찾는다 */
   function itemOf(unit, kind, itemId) {
@@ -284,7 +533,8 @@ window.KorReview = (function () {
   /* ==================================================================
      폰 전체 화면 복습 · 테스트 UI
      openSession({ title, subtitle, mode:'review'|'final', items, onAnswer(it, ok), onDone(res), onSkip(res), brand })
-     items = [{ unitId, unitTitle, kind, item, term }]
+     items = [{ unitId, unitTitle, kind, item, term, slot }]
+       kind = blank | ox | mc | essay | multi | fill
      ================================================================== */
   var CSS_ID = 'rvStyle';
   function injectCss() {
@@ -305,6 +555,7 @@ window.KorReview = (function () {
       '.rv-chip{display:inline-block;font-size:12px;font-weight:700;color:#A85A33;background:#FDEBDD;',
       'border-radius:8px;padding:4px 8px;margin:0 6px 8px 0}',
       '.rv-chip.k{color:#2F6E5B;background:#E4F4EE}',
+      '.rv-chip.t{color:#2C4A6B;background:#E3EEFB}',
       '.rv-q{font-size:21px;line-height:1.55;font-weight:700;letter-spacing:-.2px;margin:6px 0 16px;word-break:keep-all}',
       '.rv-q .bk{display:inline-block;min-width:76px;border-bottom:3px solid #E07A5F;text-align:center;color:#A85A33}',
       '.rv-opt{display:block;width:100%;text-align:left;font-size:18px;line-height:1.45;padding:14px 14px;margin:0 0 10px;',
@@ -324,6 +575,11 @@ window.KorReview = (function () {
       '.rv-ta{width:100%;min-height:120px;font-size:17px;line-height:1.5;padding:12px;border:1.5px solid #E6DED3;',
       'border-radius:14px;background:#fff;font-family:inherit}',
       '.rv-cond{font-size:14px;color:#5C6577;background:#F7F3ED;border-radius:12px;padding:10px 12px;margin:0 0 10px;line-height:1.5}',
+      '.rv-fill{font-size:18px;line-height:2.1;color:#1F2430;background:#fff;border:1.5px solid #E6DED3;border-radius:14px;padding:12px}',
+      '.rv-cell{font-size:17px;padding:4px 8px;margin:0 2px;border:1.5px solid #D9CFC2;border-radius:8px;background:#FFFDF9;font-family:inherit;color:#1F2430;text-align:center}',
+      '.rv-cell.ok{border-color:#2F9E77;background:#E9F8F1}',
+      '.rv-cell.bad{border-color:#D64545;background:#FDECEC}',
+      '.rv-go{width:100%;font-size:18px;font-weight:800;padding:15px;border:none;border-radius:16px;background:#E07A5F;color:#fff;margin-top:10px}',
       '.rv-fb{margin-top:14px;border-radius:16px;padding:14px;border:1.5px solid #E6DED3;background:#fff}',
       '.rv-fb.ok{border-color:#BFE6D8;background:#F2FBF7}',
       '.rv-fb.bad{border-color:#F3C9C9;background:#FFF6F6}',
@@ -415,10 +671,13 @@ window.KorReview = (function () {
       var ans = st.answered[st.idx];
       var html = '<span class="rv-chip">' + esc(cur.unitTitle || cur.unitId || '') + '</span>' +
         '<span class="rv-chip k">' + esc(KINDS[cur.kind] || cur.kind || '문항') + '</span>';
+      if (cur.slot && cur.slot !== 'main') html += '<span class="rv-chip t">' + esc(SLOT_NAME[cur.slot] || cur.slot) + '</span>';
       if (cur.term) html += '<span class="rv-chip">' + esc(stageLabel(cur.term)) + '</span>';
       if (cur.kind === 'blank') html += blankHtml(cur, it, ans);
       else if (cur.kind === 'ox') html += oxHtml(cur, it, ans);
       else if (cur.kind === 'mc') html += mcHtml(cur, it, ans);
+      else if (cur.kind === 'multi') html += multiHtml(cur, it, ans);
+      else if (cur.kind === 'fill') html += fillHtml(cur, it, ans);
       else if (cur.kind === 'essay') html += essayHtml(cur, it, ans);
       else html += '<p>이 문항은 복습 화면에서 보여 줄 수 없습니다.</p>';
       if (ans && ans.graded) html += fbHtml(cur, it, ans);
@@ -475,6 +734,67 @@ window.KorReview = (function () {
       }).join('');
       return html;
     }
+    /* 보기 고르기(복수 선택) — 쌍둥이·본문제 중 fmt 'multi' */
+    function multiHtml(cur, it, ans) {
+      var list = it.items || [];
+      var sel = (ans && ans.pick && ans.pick.length) ? ans.pick.map(Number) : [];
+      var want = (it.multi || []).map(Number);
+      var html = '<div class="rv-q">' + esc(it.stem || '') + '</div>';
+      html += list.map(function (x, i) {
+        var cls = 'rv-opt';
+        if (ans) {
+          if (want.indexOf(i) >= 0) cls += ' ok';
+          else if (sel.indexOf(i) >= 0) cls += ' bad';
+        } else if (sel.indexOf(i) >= 0) cls += ' pick';
+        return '<button type="button" class="' + cls + '" data-rvmulti="' + i + '"' + (ans ? ' disabled' : '') + '>' +
+          esc(x.label || '') + '. ' + esc(x.text || '') + '</button>';
+      }).join('');
+      if (!ans) html += '<button type="button" class="rv-go" id="rvMultiGo">확인</button>';
+      return html;
+    }
+    /* 빈칸 완성 — 모범답안에서 뚫어 놓은 낱말(blanks)을 채운다 (fmt 'essay' 쌍둥이·본문제) */
+    function fillCellHtml(i, hint, val, ans) {
+      var cls = 'rv-cell' + (ans ? (ans.cellOk && ans.cellOk[i] ? ' ok' : ' bad') : '');
+      var w = Math.max(70, Math.min(240, String(hint || '').length * 22 + 26));
+      return '<input type="text" class="' + cls + '" data-rvfill="' + i + '" value="' + esc(val || '') + '" ' +
+        'style="width:' + w + 'px" aria-label="빈칸 ' + (i + 1) + '" autocomplete="off" spellcheck="false"' +
+        (ans ? ' disabled' : '') + '>';
+    }
+    function fillHtml(cur, it, ans) {
+      var blanks = it.blanks || [];
+      var model = String(it.model || '');
+      var spans = [], used = [];
+      for (var i = 0; i < blanks.length; i++) {
+        var word = String(blanks[i]);
+        var from = 0, pos = -1;
+        while (from <= model.length) {
+          pos = model.indexOf(word, from);
+          if (pos < 0) break;
+          var clash = false;
+          for (var u = 0; u < used.length; u++) if (pos < used[u][1] && pos + word.length > used[u][0]) { clash = true; break; }
+          if (!clash) break;
+          from = pos + 1;
+        }
+        if (pos >= 0) { used.push([pos, pos + word.length]); spans.push({ s: pos, e: pos + word.length, i: i }); }
+        else spans.push({ s: -1, i: i });
+      }
+      var found = spans.filter(function (x) { return x.s >= 0; }).sort(function (a, b) { return a.s - b.s; });
+      var vals = (ans && ans.pick) || [];
+      var html = '<div class="rv-q">' + esc(it.stem || '') + '</div>';
+      html += '<div class="rv-cond"><b>모범답안의 빈칸</b>을 채워 보세요.</div>';
+      var bodyHtml = '', cur2 = 0;
+      found.forEach(function (sp) {
+        bodyHtml += esc(model.slice(cur2, sp.s)) + fillCellHtml(sp.i, blanks[sp.i], vals[sp.i], ans);
+        cur2 = sp.e;
+      });
+      bodyHtml += esc(model.slice(cur2));
+      spans.filter(function (x) { return x.s < 0; }).forEach(function (sp) {
+        bodyHtml += '<div style="margin-top:6px;padding-left:8px">' + fillCellHtml(sp.i, blanks[sp.i], vals[sp.i], ans) + '</div>';
+      });
+      html += '<div class="rv-fill">' + bodyHtml + '</div>';
+      if (!ans) html += '<button type="button" class="rv-go" id="rvFillGo">채점하기</button>';
+      return html;
+    }
     /* 🎤 마이크 닮은 소리 보정(js/ko-mic-fuzzy.js) — 서술형 핵심어만 문장 속에서 보정한다 */
     function rvKoKeywordsAttr(keywords) {
       var list = [];
@@ -504,10 +824,13 @@ window.KorReview = (function () {
       if (cur.kind === 'blank') answer = it.answer;
       else if (cur.kind === 'ox') answer = it.answer ? 'O' : 'X';
       else if (cur.kind === 'mc') answer = (Number(it.answerIndex) + 1) + '번 ' + String((it.choices || [])[it.answerIndex] || '');
+      else if (cur.kind === 'multi') answer = (it.items || []).filter(function (x, i) { return (it.multi || []).indexOf(i) >= 0; }).map(function (x) { return x.label; }).join(', ');
+      else if (cur.kind === 'fill') answer = (it.blanks || []).join(' / ');
       if (answer) html += '<div class="ans">정답 · ' + esc(answer) + '</div>';
       var why = cur.kind === 'essay' ? '' : (it.sol || it.why || '');
       if (why) html += '<p>' + esc(why).replace(/\n/g, '<br>') + '</p>';
       if (it.tip) html += '<div class="tip">💡 ' + esc(it.tip) + '</div>';
+      if (cur.kind === 'fill' && it.model) html += '<div class="model"><b>모범답안</b><br>' + esc(it.model) + '</div>';
       if (cur.kind === 'essay') {
         if (ans.matched && ans.matched.length) html += '<div class="rv-kw">' + ans.matched.map(function (k) { return '<span class="hit">' + esc(k) + '</span>'; }).join('') + '</div>';
         if (ans.missing && ans.missing.length) html += '<div class="rv-kw">' + ans.missing.map(function (k) { return '<span class="miss">' + esc(k.k || k) + '</span>'; }).join('') + '</div>';
@@ -519,11 +842,19 @@ window.KorReview = (function () {
 
     /* ---------- 채점 ---------- */
     function grade(cur, it, pick, text) {
-      var ok = false, matched = [], missing = [];
+      var ok = false, matched = [], missing = [], cellOk = null;
       if (cur.kind === 'blank') ok = sameAnswer(pick, it.answer, it.accept);
       else if (cur.kind === 'ox') ok = (pick === true) === (it.answer === true);
       else if (cur.kind === 'mc') ok = Number(pick) === Number(it.answerIndex);
-      else if (cur.kind === 'essay') {
+      else if (cur.kind === 'multi') {
+        var want = (it.multi || []).map(Number).sort(function (a, b) { return a - b; });
+        var got = (Array.isArray(pick) ? pick : []).map(Number).sort(function (a, b) { return a - b; });
+        ok = want.length > 0 && got.length === want.length && got.join(',') === want.join(',');
+      } else if (cur.kind === 'fill') {
+        var bs = it.blanks || [], vals = Array.isArray(pick) ? pick : [];
+        cellOk = bs.map(function (b, i) { return cellMatch(vals[i], b); });
+        ok = bs.length > 0 && cellOk.every(function (x) { return x === true; });
+      } else if (cur.kind === 'essay') {
         var body = String(text || '').trim();
         var keys = it.keywords || [];
         keys.forEach(function (k) {
@@ -533,6 +864,7 @@ window.KorReview = (function () {
         ok = missing.length === 0 && lenOk;
       }
       var ans = { pick: pick, text: text || '', ok: ok, graded: true, matched: matched, missing: missing };
+      if (cellOk) ans.cellOk = cellOk;
       st.answered[st.idx] = ans;
       st.ok += ok ? 1 : 0;
       st.done += 1;
@@ -565,6 +897,27 @@ window.KorReview = (function () {
           host.querySelectorAll('[data-rvmc]').forEach(function (n) {
             n.addEventListener('click', function () { grade(cur, it, Number(n.getAttribute('data-rvmc')), ''); });
           });
+        } else if (cur.kind === 'multi') {
+          host.querySelectorAll('[data-rvmulti]').forEach(function (n) {
+            n.addEventListener('click', function () {
+              if (n.className.indexOf('pick') >= 0) n.className = String(n.className).replace(/\s*pick/g, '');
+              else n.className = String(n.className) + ' pick';
+            });
+          });
+          var mg = host.querySelector('#rvMultiGo');
+          if (mg) mg.addEventListener('click', function () {
+            var pick = [];
+            host.querySelectorAll('[data-rvmulti].pick').forEach(function (n) { pick.push(Number(n.getAttribute('data-rvmulti'))); });
+            if (!pick.length) return;
+            grade(cur, it, pick, '');
+          });
+        } else if (cur.kind === 'fill') {
+          var fg = host.querySelector('#rvFillGo');
+          if (fg) fg.addEventListener('click', function () {
+            var vals = [];
+            host.querySelectorAll('[data-rvfill]').forEach(function (n) { vals[Number(n.getAttribute('data-rvfill'))] = String(n.value || ''); });
+            grade(cur, it, vals, '');
+          });
         } else if (cur.kind === 'essay') {
           var g = host.querySelector('#rvGrade');
           if (g) g.addEventListener('click', function () {
@@ -596,6 +949,17 @@ window.KorReview = (function () {
     for (var i = 0; i < list.length; i++) if (v === norm2(list[i])) return true;
     return false;
   }
+  /* 빈칸 완성 채점 — lesson.blankMatch 와 같은 규칙(공백·문장부호 무시, 네 글자 이상 답은 포함 허용) */
+  function normAns(v) {
+    return String(v === undefined || v === null ? '' : v)
+      .replace(/[\s\u00a0]+/g, '').replace(/[()[\]{}（）·,.;:'"”’~…!?]/g, '').trim();
+  }
+  function cellMatch(said, answer) {
+    var a = normAns(said), w = normAns(answer);
+    if (!a || !w) return false;
+    if (a === w) return true;
+    return w.length >= 4 && a.indexOf(w) >= 0;
+  }
   function hasKeyword(text, keyword, aliases) {
     var body = norm2(text);
     var list = [keyword].concat(aliases || []);
@@ -617,10 +981,17 @@ window.KorReview = (function () {
   }
 
   return {
-    V: V, INTERVALS: INTERVALS, WRONG_GAP: WRONG_GAP, LIMIT: LIMIT, KINDS: KINDS, KORDS: KORDS,
+    V: V, CLEAR_STREAK: CLEAR_STREAK, MAX_FINAL: MAX_FINAL, LIMIT: LIMIT, SLOTS: SLOTS, SLOT_NAME: SLOT_NAME,
+    KINDS: KINDS, KORDS: KORDS,
+    CAT_NAMES: CAT_NAMES, DEFAULT_TARGETS: DEFAULT_TARGETS, targetsOf: targetsOf, unitCat: unitCat,
+    targetAllowed: targetAllowed,
     empty: empty, norm: norm, key: key, parseKey: parseKey,
-    observe: observe, answer: answer, due: due, archived: archived, byTerm: byTerm, summary: summary,
-    seedFromAttempts: seedFromAttempts, kindOf: kindOf, itemOf: itemOf, itemName: itemName,
+    sessionOf: sessionOf, curSession: curSession,
+    twinsOf: twinsOf, twinAt: twinAt, cycleFromTwins: cycleFromTwins, afterSlot: afterSlot,
+    fmtOf: fmtOf, slotQuestion: slotQuestion, attachTwins: attachTwins, ensureCycle: ensureCycle,
+    observe: observe, answer: answer, due: due, finalPick: finalPick, isDue: isDue,
+    archived: archived, byTerm: byTerm, summary: summary,
+    seedFromAttempts: seedFromAttempts, kindOf: kindOf, eventRef: eventRef, itemOf: itemOf, itemName: itemName,
     stageParts: stageParts, stageLabel: stageLabel, gradeRank: gradeRank, termOfUnit: termOfUnit,
     keepForTerm: keepForTerm, dayKey: dayKey, openSession: openSession
   };

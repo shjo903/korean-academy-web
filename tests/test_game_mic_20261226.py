@@ -81,7 +81,7 @@ css = open(os.path.join(APP, "assets/base.css"), encoding="utf-8").read()
 
 ok("S1 index.html — ko-mic-fuzzy.js → mic-mode.js → student.js(v=20261226c) · base.css(v=20261226c)",
    idx.index('js/ko-mic-fuzzy.js') < idx.index('js/mic-mode.js') < idx.index('js/student.js') and
-   'js/student.js?v=20261226c' in idx and 'assets/base.css?v=20261226c' in idx)
+   'js/student.js?v=20261226ro' in idx and 'assets/base.css?v=20261226c' in idx)
 ok("S2 게임 단답 마이크 연결 — hangman · tictactoe (startGameMic · gameMicBtnHtml · tttMicKeyHtml)",
    "function startGameMic" in stu and "function hangmanVoiceAnswer" in stu and "function tttVoiceAnswer" in stu and
    'data-gmic="hangman"' in stu and 'data-gmic="tictactoe"' in stu and "gameVoiceFuzzy" in stu)
