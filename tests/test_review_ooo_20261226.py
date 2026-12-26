@@ -332,7 +332,7 @@ admjs = open(os.path.join(APP, "js", "admin.js"), encoding="utf-8").read()
 ok("10h 원장 화면 누적오답 대상 토글 · 저장 연동", all(x in admjs for x in ("data-rvt", "reviewTargets", "R.targetsOf", "R.CAT_NAMES")))
 ok("10i student.js — 누적오답 대상 설정 전달", all(x in stu for x in ("reviewTargets", "RV.targetsOf(set.reviewTargets)", "targets: reviewTargets")))
 ok("10j admin.html — 국어 기본 OFF 안내", "국어 기본값은 모두 OFF" in adm and "누적오답 대상" in adm)
-ok("10g 캐시버스터 — review.js·student.js·admin.js 갱신", ('js/review.js?v=20261226ro' in idx and 'js/student.js?v=20261226ro' in idx and 'js/review.js?v=20261226ro' in adm and 'js/admin.js?v=20261226ro' in adm))
+ok("10g 캐시버스터 — review.js·student.js·admin.js 갱신", ('js/review.js?v=20261226ro' in idx and 'js/student.js?v=20261226ro2' in idx and 'js/review.js?v=20261226ro' in adm and 'js/admin.js?v=20261226ro' in adm))
 
 print("\n%d/%d 통과" % (total[0] - len(fails), total[0]))
 sys.exit(1 if fails else 0)

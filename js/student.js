@@ -1064,10 +1064,12 @@
   /* 그 차시(sessionNo) 처음 단원을 열 때 — 복습 예정 문항이 있으면 먼저 복습하고 오늘 학습으로 */
   function rvGateOpen(id, deep) {
     if (!RV || preview) return openUnitNow(id, deep);
+    if (document.getElementById && document.getElementById('rvOverlay')) return;   /* 복습 화면이 이미 떠 있으면 겹쳐 열지 않는다 */
     if (reviewState && reviewState.lastStartSession === RV.sessionOf()) return openUnitNow(id, deep);
     reviewBusy = true;
     rvCtx().then(function (ctx) {
       reviewBusy = false;
+      if (document.getElementById && document.getElementById('rvOverlay')) return;
       if (reviewState && reviewState.lastStartSession === RV.sessionOf()) { openUnitNow(id, deep); return; }
       var list = ctx ? rvDueItems(ctx) : [];
       if (!list.length) { openUnitNow(id, deep); return; }

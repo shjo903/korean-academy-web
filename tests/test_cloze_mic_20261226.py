@@ -77,7 +77,7 @@ css = open(os.path.join(APP, "assets/base.css"), encoding="utf-8").read()
 
 ok("S1 index.html — ko-mic-fuzzy.js → mic-mode.js → student.js(v=20261226c) · base.css(v=20261226c)",
    idx.index('js/ko-mic-fuzzy.js') < idx.index('js/mic-mode.js') < idx.index('js/student.js') and
-   'js/student.js?v=20261226ro' in idx and 'assets/base.css?v=20261226c' in idx)
+   'js/student.js?v=20261226ro2' in idx and 'assets/base.css?v=20261226c' in idx)
 ok("S2 cloze 마이크 연결 — startClozeMic · fillClozeByVoice · clozeMicBadgeHtml · data-act=\"cloze-mic\"",
    "function startClozeMic" in stu and "function fillClozeByVoice" in stu and "function clozeMicBadgeHtml" in stu and
    stu.count('data-act="cloze-mic"') == 1 and "🎤 말로 채우기" in stu and "🎤 듣는 중…" in stu)
