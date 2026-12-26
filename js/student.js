@@ -301,6 +301,7 @@
   function setView(v) {
     if (view === 'lesson' && v !== 'lesson') { explainClose(); holdClear(); }
     if (v !== 'game') gameMicStop();   /* 2026-12-26 — 게임 화면을 떠나면 단답 마이크 듣기도 멈춘다 */
+    if (v !== 'lesson') clozeMicStop();   /* 2026-12-26 — 학습 화면을 떠나면 개념카드 빈칸 마이크 듣기도 멈춘다 */
     view = v;
     sevPaintViews();      /* 세븐 파스텔 — 화면마다 한 톤 */
     try { lessonSheetPaint(); } catch (e) {}   /* ⋯ 서랍은 화면을 옮기면 접힌다 */
@@ -1623,6 +1624,7 @@
   function render() {
     if (!engine || !unit) return;
     var cur = engine.current();
+    if ((cur.stage !== 'concept' || !cloze || cloze.done || cloze.phase === 'review') && (clozeMic.rec || clozeMic.listening)) clozeMicStop();   /* 2026-12-26 — 개념카드 빈칸을 벗어나면 🎤 말로 채우기 듣기도 멈춘다 */
     sevPaintLesson(cur);      /* 세븐 파스텔 — 단계(카드)마다 한 톤 */
     if (blankPeekOn && cur.stage !== 'blank') blankPeekOn = false;   /* 단계를 벗어나면 본문 보기는 접는다 */
     if (clozePeekKey && cur.stage !== 'concept') clozePeekKey = '';
@@ -2045,6 +2047,7 @@
     if (clozeSeen[key]) return false;
     var z = buildCloze(card, cur);
     if (!z) { clozeSeen[key] = true; return false; }
+    if (clozeMic.rec || clozeMic.listening) clozeMicStop();   /* 2026-12-26 — 구멍을 새로 시작하면 듣던 말은 멈춘다 */
     cloze = z;
     return true;
   }
@@ -2208,6 +2211,7 @@
   function startClozeRetry() {
     var z = cloze, i, n = 0;
     if (!z) return;
+    if (clozeMic.rec || clozeMic.listening) clozeMicStop();
     z.phase = 'retry'; z.round += 1;
     for (i = 0; i < z.blanks.length; i++) {
       var b = z.blanks[i];
@@ -2376,10 +2380,155 @@
       return '<button type="button" class="cb-tile" data-act="cb-tile" data-i="' + i + '"' +
         ' aria-label="' + esc(ch) + '글자">' + esc(ch) + '</button>';
     }).join('');
+    var full = b.chars.indexOf('') < 0;         /* 다 찼는데 아직 채점 전 — 🎤 말로 채운 경우 [확인]을 눌러 제출한다 */
     return '<div class="cb-wrap' + (z.phase === 'retry' ? ' retry' : '') + '" id="clozeBox">' +
       '<div class="cb-hint">' + esc(head) + '</div>' +
       '<div class="cb-tiles">' + tiles + '</div>' +
+      clozeMicRowHtml(full) +
       '<div class="cb-peekrow"><button class="cb-peek" type="button" data-act="cloze-peek">👀 본문 보기</button></div></div>';
+  }
+
+  /* =====================================================================
+     🎤 2026-12-26 — 1차 개념카드 지그재그 구멍(cloze) 말로 채우기
+     · 🎤 마이크 모드 ON 일 때 보기 말풍선 안에 [🎤 말로 채우기] 배지 1개.
+     · 말한 낱말은 KoMicFuzzy.match 로 닮은 소리만 보정(뙤어→되어)하고 개념 오답은 그대로 둔다.
+       정답이 숫자·숫자+단위면 수사(십구→19개)도 숫자로 바꾼다.
+     · 채운 글자는 보기 타일을 누른 것과 똑같이 차례로 놓지만 **바로 채점하지 않는다** —
+       칸을 눌러 고치거나 [확인]을 눌러야 채점된다(자동 제출 금지 · 힌트·정답 미리 보기 금지).
+     ===================================================================== */
+  var clozeMic = { rec: null, listening: false, key: '', done: false };
+  function clozeMicOn() { return !!(window.MicMode && window.MicMode.isOn && window.MicMode.isOn()); }
+  function clozeMicStop() {
+    var r = clozeMic.rec; clozeMic.rec = null; clozeMic.listening = false;
+    if (r) {
+      try { r.onresult = null; r.onerror = null; r.onend = null; r.onstart = null; } catch (e) { }
+      try { if (r.abort) r.abort(); else if (r.stop) r.stop(); } catch (e) { }
+    }
+  }
+  function clozeMicBadgeHtml() {
+    if (!clozeMicOn()) return '';
+    var z = cloze;
+    if (!z || z.done || z.phase === 'review') return '';
+    var b = z.blanks[z.active];
+    if (!b || b.state !== 'todo') return '';
+    var on = !!clozeMic.listening;
+    return '<button type="button" class="cb-mic' + (on ? ' on' : '') + '" data-act="cloze-mic" aria-pressed="' +
+      (on ? 'true' : 'false') + '">' + (on ? '🎤 듣는 중…' : '🎤 말로 채우기') + '</button>';
+  }
+  /* 말풍선 안 한 줄 — [🎤 말로 채우기](마이크 모드 ON) 와 [확인](다 채웠는데 채점 전일 때) */
+  function clozeMicRowHtml(full) {
+    var mic = clozeMicBadgeHtml();
+    if (!mic && !full) return '';
+    return '<div class="cb-mic-row">' + mic +
+      (full ? '<button type="button" class="cb-check" data-act="cloze-check">확인</button>' : '') + '</div>';
+  }
+  function fillClozeByVoice(voice) {
+    var z = cloze;
+    if (!z || z.done) return false;
+    var b = z.blanks[z.active];
+    if (!b || b.state !== 'todo') return false;
+    var spoken = String(voice == null ? '' : voice).trim();
+    if (!spoken) return false;
+    /* 🎤 닮은 소리 보정 — '뙤어'라고 들려도 정답 '되어'가 있으면 그 글자로 (개념 오답은 그대로 · 수사→숫자 유지) */
+    if (window.KoMicFuzzy && window.KoMicFuzzy.match) {
+      var mv = window.KoMicFuzzy.match(spoken, [b.term]);
+      if (mv && mv.changed && mv.text) {
+        toast('🎤 소리를 보정했어요: “' + spoken + '” → “' + mv.text + '” · 칸을 눌러 고친 뒤 [확인]을 눌러요', 'ok');
+        spoken = mv.text;
+      }
+    }
+    var said = spoken.replace(/[\s\u00a0]+/g, '');
+    if (!said) return false;
+    /* 쓰던 글자가 있으면 보기 타일로 돌려놓고 처음부터 다시 놓는다 */
+    for (var q = 0; q < b.chars.length; q++) if (b.chars[q]) returnTileLetter(b, q);
+    var chars = said.split('');
+    var n = Math.min(chars.length, b.letters.length);
+    for (var i = 0; i < n; i++) {
+      var ch = chars[i], at = -1;
+      for (var j = 0; j < b.tiles.length; j++) if (b.tiles[j] === ch) { at = j; break; }
+      b.chars[i] = ch; b.srcTile[i] = at;
+      if (at >= 0) {
+        refillTile(b, at);
+        if (b.tiles[at] === ch) {         /* 마지막 칸을 채우면 refillTile 이 멈춘다 — 예비 글자로 갈아 끼워 수정이 어긋나지 않게 */
+          if (!b.reserve || !b.reserve.length) b.reserve = clozeReserve(b.letters, b.no);
+          if (b.reserve && b.reserve.length) b.tiles[at] = b.reserve.shift();
+        }
+      }
+    }
+    /* 바로 채점하지 않는다 — 다 차면 [확인]이 뜨고, 학생이 칸을 고친 뒤 확인을 누른다 */
+    render();
+    return true;
+  }
+  function startClozeMic() {
+    if (!clozeMicOn()) { toast('🎤 마이크 모드를 먼저 켜 주세요.', 'no'); return; }
+    var z = cloze;
+    if (!z || z.done) return;
+    var b = z.blanks[z.active];
+    if (!b || b.state !== 'todo') return;
+    if (clozeMic.listening) { clozeMicStop(); render(); return; }   /* 듣는 중에 다시 누르면 멈춘다 */
+    var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    if (!Rec) { toast('이 브라우저는 음성 인식을 지원하지 않아요. 보기를 눌러 주세요.', 'no'); return; }
+    clozeMicStop();
+    var rec;
+    try { rec = new Rec(); } catch (e) { return; }
+    rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    clozeMic.rec = rec; clozeMic.key = z.key + '|' + b.no + '|' + b.chars.join(''); clozeMic.done = false;
+    rec.onstart = function () {
+      if (clozeMic.rec !== rec) return;
+      clozeMic.listening = true;
+      render();
+    };
+    rec.onresult = function (ev) {
+      if (clozeMic.rec !== rec || clozeMic.done) return;
+      var fin = [], inter = [], anyFinal = false;
+      try {
+        for (var i = 0; i < ev.results.length; i++) {
+          var r = ev.results[i], t = (r && r[0] && r[0].transcript) || '';
+          if (r && r.isFinal) { anyFinal = true; fin.push(t); } else inter.push(t);
+        }
+      } catch (e) { }
+      if (!anyFinal) return;                       /* 듣는 중인 말은 마지막 결과가 확정되면 한 번에 채운다 */
+      clozeMic.done = true;
+      var raw = fin.concat(inter).join(' ');
+      var voice = (window.MicMode && window.MicMode.cleanVoice) ? window.MicMode.cleanVoice(raw) : raw;
+      clozeMic.listening = false; clozeMic.rec = null;
+      try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onstart = null; } catch (e2) { }
+      try { if (rec.abort) rec.abort(); else if (rec.stop) rec.stop(); } catch (e3) { }
+      if (cloze === z && !z.done && z.blanks[z.active] === b) fillClozeByVoice(voice);
+      else render();
+    };
+    rec.onerror = function (ev) {
+      if (clozeMic.rec !== rec) return;
+      var er = ev && ev.error;
+      clozeMic.listening = false;
+      if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'audio-capture') toast('마이크 권한을 허용해 주세요. (주소창의 마이크 설정)');
+      else if (er === 'language-not-supported') toast('이 브라우저에서는 한국어 음성 인식을 쓸 수 없어요.');
+      clozeMicStop();
+      render();
+    };
+    rec.onend = function () {
+      if (clozeMic.rec !== rec) return;
+      clozeMic.listening = false; clozeMic.rec = null;
+      render();
+    };
+    clozeMic.listening = true;
+    try { rec.start(); } catch (e) {
+      clozeMic.rec = null; clozeMic.listening = false;
+      toast('마이크를 시작하지 못했어요. [🎤 말로 채우기]를 다시 눌러 주세요.', 'no');
+      return;
+    }
+    render();
+  }
+  /* [확인] — 말로 채운 칸을 학생이 고친 뒤 제출한다(다 찼을 때만 채점) */
+  function submitClozeVoice() {
+    var z = cloze;
+    if (!z || z.done) return;
+    var b = z.blanks[z.active];
+    if (!b || b.state !== 'todo' || b.chars.indexOf('') >= 0) return;
+    if (clozeMic.rec || clozeMic.listening) clozeMicStop();
+    checkActiveBlank();
+    render();
+    if (cbScrollNext) { cbScrollNext = false; scrollActiveBlank(); }
   }
   /* 2026-12-11 원장님 지시 — "국과사도 그렇게 가도 되겠네 단 단원이 너무 짧으면 안됨".
      구멍을 채우다 모르면 [본문 보기]로 지문을 통째로 다시 보고, 그 대신 구멍은 0번부터 다시 시작한다. */
@@ -2393,6 +2542,7 @@
     if (!cur || cur.stage !== 'concept') return;
     var key = cardKeyOf(cur);
     delete clozeSeen[key];
+    if (clozeMic.rec || clozeMic.listening) clozeMicStop();
     if (!startCloze(cur)) { toast('이 카드에는 구멍이 없어요.', 'no'); return; }
     clozePeekKey = key;
     last = null; lastAct = '';
@@ -3411,6 +3561,8 @@
     }
     if (act === 'cloze-peek') { openClozePeek(); return; }
     if (act === 'cloze-back') { closeClozePeek(); return; }
+    if (act === 'cloze-mic') { startClozeMic(); return; }
+    if (act === 'cloze-check') { submitClozeVoice(); return; }
     if (act === 'term') { openTermPop(n, Number(n.getAttribute('data-i'))); return; }
     if (act === 'term-list') { openTermList(); return; }
     if (act === 'term-close') { closeTermPop(); return; }
@@ -6463,6 +6615,19 @@
       if (t && t.closest && (t.closest('#demoBanner') || t.closest('.pv-open') || t.closest('#previewJumpBtn') || t.closest('#gamePrevBtn'))) return;
       pvBarSet(false);
     });
+    /* 2026-12-26 — 🎤 마이크 모드 토글을 누르면 개념카드 빈칸 말풍선의 [🎤 말로 채우기] 배지도 바로 따라 바뀐다 */
+    if (document.addEventListener) document.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (!t || !t.closest || !t.closest('#micModeBtn')) return;
+      setTimeout(function () {
+        if (view !== 'lesson' || !engine || !engine.current) return;
+        var st0 = engine.current().stage;
+        if (st0 === 'concept' && cloze && !cloze.done) {
+          if (!clozeMicOn() && (clozeMic.rec || clozeMic.listening)) clozeMicStop();
+          render();
+        }
+      }, 0);
+    }, true);
     if ((b = $('demoGame'))) b.addEventListener('click', function () {
       var gu = unit;
       if (!gu) { for (var uid in UNITS) { if (UNITS[uid].subject === subject) { gu = UNITS[uid]; break; } } }
@@ -6635,6 +6800,7 @@
                }) };
     },
     clozeSolve: clozeSolve, clozePlace: placeClozeTile, clozeReturn: returnClozeCell,
+    clozeMic: function () { return { on: clozeMicOn(), listening: !!clozeMic.listening, hasRec: !!clozeMic.rec }; },
     clozeStart: function () { var c = engine && engine.current(); var ok2 = startCloze(c); if (ok2) render(); return ok2; },
     clozeTargetsFor: function (id, idx) {
       var u = unitOf(id);

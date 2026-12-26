@@ -10,7 +10,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
-SUITES = ["test_static.py", "test_content.py", "test_bisang.py", "test_engine.py", "test_games.py", "test_game_rules.py", "test_pad_hub.py", "test_video.py", "test_ui_mobile.py", "test_ui_allunits.py", "test_zigzag.py", "test_review.py", "test_review_ui.py", "test_category.py", "test_trial_print.py", "test_blankpeek.py", "test_director_trial.py", "test_seven.py", "test_game3d.py", "test_mock.py", "test_mock_phase1_20261225.py", "test_unit_card_20261224.py", "test_mic_mode_20261224.py", "test_game_unit_source_20261224.py", "test_reading_20261225.py", "test_ko_mic_fuzzy_20261226.py", "test_game_mic_20261226.py"]
+SUITES = ["test_static.py", "test_content.py", "test_bisang.py", "test_engine.py", "test_games.py", "test_game_rules.py", "test_pad_hub.py", "test_video.py", "test_ui_mobile.py", "test_ui_allunits.py", "test_zigzag.py", "test_review.py", "test_review_ui.py", "test_category.py", "test_trial_print.py", "test_blankpeek.py", "test_director_trial.py", "test_seven.py", "test_game3d.py", "test_mock.py", "test_mock_phase1_20261225.py", "test_unit_card_20261224.py", "test_mic_mode_20261224.py", "test_game_unit_source_20261224.py", "test_reading_20261225.py", "test_ko_mic_fuzzy_20261226.py", "test_game_mic_20261226.py", "test_cloze_mic_20261226.py"]
 LIB = "/workspace/work/academy-nav-check/libs-extra:/workspace/work/tamsa-mobile-check/libs"
 
 
