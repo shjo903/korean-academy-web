@@ -300,6 +300,7 @@
 
   function setView(v) {
     if (view === 'lesson' && v !== 'lesson') { explainClose(); holdClear(); }
+    if (v !== 'game') gameMicStop();   /* 2026-12-26 — 게임 화면을 떠나면 단답 마이크 듣기도 멈춘다 */
     view = v;
     sevPaintViews();      /* 세븐 파스텔 — 화면마다 한 톤 */
     try { lessonSheetPaint(); } catch (e) {}   /* ⋯ 서랍은 화면을 옮기면 접힌다 */
@@ -4186,6 +4187,7 @@
   function startGame(type, u, opts) {
     if (finale && finale.done) clearFinale();
     stopGameTimer();
+    gameMicStop();               /* 2026-12-26 — 새 게임을 시작하면 앞 게임의 단답 마이크는 멈춘다 */
     applyCustomGames();          /* 선생님이 바꾼 게임 설정을 게임을 열 때마다 다시 적용(2026-12-05) */
     var gopt = (opts && opts.prev && opts.prev.length) ? { prev: opts.prev } : {};
     /* 👑 끝판왕 스테이지 — 게임마다 60초로 줄인다(7게임을 도는 구조) */
@@ -5071,6 +5073,168 @@
   }
 
   /* =====================================================================
+     🎤 2026-12-26 — 게임 단답(행맨 단어 완성 · 틱택토 초성) 말로 답하기
+     · 터치 선택 게임(암기 스피드·풍선·짝짓기·카드 뒤집기·연표)에는 넣지 않는다 — 단답을 직접 말해 답하는 두 게임에만.
+     · 말한 낱말은 KoMicFuzzy.match 로 닮은 소리만 보정한다(항문→학문). 개념 오답(증가↔감소)은 그대로 두어
+       다른 낱말이면 채우지 않는다.
+     · 행맨: 맞는 단어를 말하면 맞는 글자 칩을 차례로 누른 것과 똑같이 채운다(간식·점수·연출 그대로).
+     · 틱택토: 말한 낱말의 초성을 자음 키로 하나씩 친다 — [확인]은 학생이 누른다(⌫·자음 키로 고칠 수 있음).
+     ===================================================================== */
+  var gameMic = { rec: null, listening: false, type: '', done: false };
+  var TTT_CHO19 = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  function koChoOf(ch) {
+    var c = String(ch || '').charCodeAt(0);
+    if (!c || c < 0xAC00 || c > 0xD7A3) return '';
+    return TTT_CHO19[Math.floor((c - 0xAC00) / 588)] || '';
+  }
+  function gameMicStop() {
+    var r = gameMic.rec; gameMic.rec = null; gameMic.listening = false;
+    if (r) {
+      try { r.onresult = null; r.onerror = null; r.onend = null; r.onstart = null; } catch (e) {}
+      try { if (r.abort) r.abort(); else if (r.stop) r.stop(); } catch (e) {}
+    }
+  }
+  function rerenderGameView() {
+    if (!game) return;
+    if (gameType === 'hangman') renderHangman($('gameBody'));
+    else if (gameType === 'tictactoe') renderTtt($('gameBody'));
+  }
+  function gameMicBtnHtml(type) {
+    var on = !!(gameMic.listening && gameMic.type === type);
+    return '<div class="game-mic-row"><button type="button" class="game-mic' + (on ? ' on' : '') +
+      '" data-gmic="' + type + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      (on ? '🎤 듣는 중…' : '🎤 말로 답하기') + '</button></div>';
+  }
+  function tttMicKeyHtml(disabled) {
+    var on = !!(gameMic.listening && gameMic.type === 'tictactoe') && !disabled;
+    return '<button type="button" class="ttt-key mic' + (on ? ' on' : '') + '" data-gmic="tictactoe"' + (disabled ? ' disabled' : '') +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="말로 답하기" title="말로 답하기">' +
+      (on ? '🎤듣는중' : '🎤말로') + '</button>';
+  }
+  function startGameMic(type) {
+    if (!game || gameType !== type || game.isDone()) return;
+    if (gameMic.listening && gameMic.type === type) { gameMicStop(); rerenderGameView(); return; }   /* 듣는 중에 다시 누르면 멈춘다 */
+    var Rec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    if (!Rec) { toast('이 브라우저는 음성 인식을 지원하지 않아요. 화면의 보기로 답해 주세요.', 'no'); return; }
+    gameMicStop();
+    var rec;
+    try { rec = new Rec(); } catch (e) { return; }
+    rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    gameMic.rec = rec; gameMic.type = type; gameMic.done = false;
+    rec.onstart = function () {
+      if (gameMic.rec !== rec) return;
+      gameMic.listening = true;
+      rerenderGameView();
+    };
+    rec.onresult = function (ev) {
+      if (gameMic.rec !== rec || gameMic.done) return;
+      var fin = [], inter = [], anyFinal = false;
+      try {
+        for (var i = 0; i < ev.results.length; i++) {
+          var r = ev.results[i], t = (r && r[0] && r[0].transcript) || '';
+          if (r && r.isFinal) { anyFinal = true; fin.push(t); } else inter.push(t);
+        }
+      } catch (e) {}
+      if (!anyFinal) return;
+      gameMic.done = true;
+      var raw = fin.concat(inter).join(' ');
+      var voice = (window.MicMode && window.MicMode.cleanVoice) ? window.MicMode.cleanVoice(raw) : raw;
+      gameMic.rec = null; gameMic.listening = false;
+      try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onstart = null; } catch (e2) {}
+      try { if (rec.abort) rec.abort(); else if (rec.stop) rec.stop(); } catch (e3) {}
+      if (type === 'hangman') hangmanVoiceAnswer(voice);
+      else if (type === 'tictactoe') tttVoiceAnswer(voice);
+    };
+    rec.onerror = function (ev) {
+      if (gameMic.rec !== rec) return;
+      var er = ev && ev.error;
+      gameMic.listening = false;
+      if (er === 'not-allowed' || er === 'service-not-allowed' || er === 'audio-capture') toast('마이크 권한을 허용해 주세요. (주소창의 마이크 설정)');
+      else if (er === 'language-not-supported') toast('이 브라우저에서는 한국어 음성 인식을 쓸 수 없어요.');
+      gameMicStop();
+      rerenderGameView();
+    };
+    rec.onend = function () {
+      if (gameMic.rec !== rec) return;
+      gameMic.listening = false; gameMic.rec = null;
+      rerenderGameView();
+    };
+    gameMic.listening = true;
+    try { rec.start(); } catch (e) {
+      gameMic.rec = null; gameMic.listening = false;
+      toast('마이크를 시작하지 못했어요. [🎤 말로 답하기]를 다시 눌러 주세요.', 'no');
+      return;
+    }
+    rerenderGameView();
+  }
+  /* 말한 낱말 → 닮은 소리 보정(개념 오답 금지). 고친 것이 있으면 1줄 안내 */
+  function gameVoiceFuzzy(spoken, target) {
+    var raw = String(spoken == null ? '' : spoken).trim();
+    var F = window.KoMicFuzzy;
+    var mv = (F && F.match) ? F.match(raw, [target]) : null;
+    var said = (mv && mv.text) ? String(mv.text) : raw;
+    if (mv && mv.changed && mv.matched) toast('🎤 소리를 보정했어요: “' + raw + '” → “' + mv.matched + '”');
+    return said.replace(/[\s\u00a0]+/g, '');
+  }
+  function hangmanVoiceAnswer(voice) {
+    if (!game || gameType !== 'hangman' || hangLock || game.isDone()) return;
+    var it = game.current();
+    if (!it) return;
+    var spoken = String(voice == null ? '' : voice).trim();
+    if (!spoken) { renderHangman($('gameBody')); return; }
+    var said = gameVoiceFuzzy(spoken, it.word);
+    var rest = it.letters.slice(game.state.filled.length).join('');
+    if (said !== it.word && said !== rest) {
+      /* 개념 오답·다른 낱말은 보정하지 않고 채우지도 않는다 — 간식을 잃지 않게 다시 말하게 한다 */
+      toast('다시 말해 보세요 — 들린 말: “' + said + '”', 'no');
+      renderHangman($('gameBody'));
+      return;
+    }
+    fillHangmanByWord(rest);
+  }
+  /* 단어의 남은 글자를 기존 칩 누르기와 똑같이 차례로 채운다 */
+  function fillHangmanByWord(word) {
+    var guard = 0;
+    while (word.length && guard++ < 12) {
+      if (!game || gameType !== 'hangman' || hangLock || hangFb || game.isDone()) break;
+      var it = game.current();
+      if (!it) break;
+      var pos = game.state.filled.length;
+      var ch = it.letters[pos];
+      if (!ch) break;
+      var chips = game.chips(), at = -1;
+      for (var i = 0; i < chips.length; i++) {
+        var c = chips[i];
+        var spent = !!c.used;
+        if (c.ch === ch && !spent) { at = (c.i == null ? i : c.i); break; }
+      }
+      if (at < 0) break;
+      tapHangmanChip(at);
+      if (hangLock || hangFb) break;
+      word = word.slice(1);
+    }
+  }
+  function tttVoiceAnswer(voice) {
+    if (!game || gameType !== 'tictactoe' || tttFb || game.isDone()) return;
+    var st = game.state;
+    if (st.phase !== 'quiz' || st.cell < 0) { renderTtt($('gameBody')); return; }
+    var q = game.quizzes[st.cell];
+    if (!q) return;
+    var spoken = String(voice == null ? '' : voice).trim();
+    if (!spoken) { renderTtt($('gameBody')); return; }
+    var said = gameVoiceFuzzy(spoken, q.a);
+    var cho = [], i;
+    for (i = 0; i < said.length; i++) { var j = koChoOf(said.charAt(i)); if (j) cho.push(j); }
+    if (!cho.length) { toast('한글 낱말로 말해 주세요.', 'no'); renderTtt($('gameBody')); return; }
+    /* 지금 친 초성을 지우고 말한 낱말의 초성을 자음 키로 하나씩 친다 — [확인]은 학생이 누른다 */
+    var back = 0;
+    while (game.state.typed && game.state.typed.length && back++ < 20) game.backJamo();
+    var n = Math.min(cho.length, q.letters.length);
+    for (i = 0; i < n; i++) game.typeJamo(cho[i]);
+    renderTtt($('gameBody'));
+  }
+
+  /* =====================================================================
      🍫 코카 간식 행맨 (2026-12-03) — 초성 + 글자 수 힘트 + 음절 칩
      · 한 달 입력 없이 칩만 누른다. 틀리면 코카 간식(ulis 6조각)이 하나씩 줄고,
        0이 되면 그 단어는 실패(정답 공개) 후 다음 단어로 넘어간다.
@@ -5109,6 +5273,7 @@
       '</div>' +
       '<div class="hang-word">' + word + '</div>' +
       '<p class="hang-mean">' + esc(it.mean || it.tip || '') + '</p>' +
+      (lock ? '' : gameMicBtnHtml('hangman')) +
       '<div class="hang-chips">' + game.chips().map(function (c) {
         var cls = 'hang-chip' + (c.used ? ' used' : '') + (hangShake === c.i ? ' bad' : '');
         return '<button type="button" class="' + cls + '" data-hc="' + c.i + '"' + (lock || c.used ? ' disabled' : '') + '>' + esc(c.ch) + '</button>';
@@ -5117,6 +5282,8 @@
     body.querySelectorAll('[data-hc]').forEach(function (n) {
       n.addEventListener('click', function () { tapHangmanChip(Number(n.getAttribute('data-hc'))); });
     });
+    var gmh = body.querySelector('[data-gmic="hangman"]');
+    if (gmh) gmh.addEventListener('click', function () { startGameMic('hangman'); });
     if ($('gameScore')) $('gameScore').textContent = game.score() + '점';
   }
   /* 코카가 간식을 한 입 먹는 말풍선 — 틀릴 때마다 바뀐다 */
@@ -5189,6 +5356,7 @@
   function hangNextWord() {
     hangTimerId = null;
     if (!game || gameType !== 'hangman') return;
+    gameMicStop();               /* 2026-12-26 — 다음 단어로 넘어가면 듣던 마이크를 멈춘다 */
     hangLock = false; hangFb = null; hangReveal = false; hangShake = -1;
     hangMsg = ''; hangEat = false; hangEatCount = 0;
     var r = game.next();
@@ -5199,6 +5367,7 @@
     renderHangman($('gameBody'));
   }
   function finishHangmanUI(reason) {
+    gameMicStop();
     if (soloRoundGate('hangman', game, reason || 'time')) return;
     if (finaleStageActive('hangman')) return finaleStageEnd('hangman', game, reason || 'time');
     stopGameTimer();
@@ -5305,6 +5474,7 @@
             : (tttFb.timeout ? '⏱ 시간 초과' : '❌ 아쉬워요') + ' · 정답은 <b>' + esc(quiz.a) + '</b> — 코카가 그 칸을 가져갔어요')
           : '&nbsp;') + '</p>' +
         '<div class="ttt-keys">' + keys +
+          tttMicKeyHtml(!!tttFb) +
           '<button type="button" class="ttt-key del" data-ttb="1"' + (tttFb ? ' disabled' : '') + '>⌫</button>' +
           '<button type="button" class="ttt-key go" data-ttgo="1"' + (tttFb ? ' disabled' : '') + '>확인</button>' +
         '</div></div>';
@@ -5317,6 +5487,8 @@
     body.querySelectorAll('[data-ttj]').forEach(function (n) {
       n.addEventListener('click', function () { typeTttJamo(n.getAttribute('data-ttj')); });
     });
+    var gmt = body.querySelector('[data-gmic="tictactoe"]');
+    if (gmt) gmt.addEventListener('click', function () { startGameMic('tictactoe'); });
     var bk = body.querySelector('[data-ttb]');
     if (bk) bk.addEventListener('click', function () { backTttJamo(); });
     var go = body.querySelector('[data-ttgo]');
@@ -5328,6 +5500,7 @@
   function pickTttCell(i) {
     if (!game || gameType !== 'tictactoe' || game.isDone() || tttFb) return;
     if (game.open(i).state !== 'quiz') return;
+    gameMicStop();               /* 2026-12-26 — 새 칸 문제를 열면 듣던 마이크를 멈춘다 */
     renderTtt($('gameBody'));
     /* 2026-12-04 — 칸마다 시계를 새로 걸지 않는다. 게임 전체 2분 시계 하나가 계속 흐른다 */
   }
@@ -5350,6 +5523,7 @@
     afterTttTurn(r);
   }
   function afterTttTurn(r) {
+    gameMicStop();
     var q = game.quizzes[r.cell];
     tttFb = { ok: r.correct, timeout: !!r.timeout, cell: r.cell, quiz: q };
     beep(r.correct);
@@ -5373,6 +5547,7 @@
   function tttNextBoard() {
     tttTimerId = null;
     tttFb = null;
+    gameMicStop();
     if (!game || gameType !== 'tictactoe') return;
     if (game.isDone()) { finishTttUI(); return; }
     var r = game.nextBoard();
@@ -5390,9 +5565,11 @@
   function tttSettle() {
     tttTimerId = null;
     tttFb = null;
+    gameMicStop();
     if (game && gameType === 'tictactoe') renderTtt($('gameBody'));
   }
   function finishTttUI(reason) {
+    gameMicStop();
     if (soloRoundGate('tictactoe', game, reason || 'time')) return;
     if (finaleStageActive('tictactoe')) return finaleStageEnd('tictactoe', game, reason || 'time');
     stopGameTimer();
