@@ -109,7 +109,7 @@ r = J("""(function(){
   R.answer(st, {unitId:'u', itemId:'i', kind:'mc', term:'중2-1', ok:false, slot:afterFinal.nextSlot}, {final:true, sessionNo:S});
   return { afterFinal: afterFinal, streak: it.streak, wrongs: it.wrongs, status: it.status };
 })()""")
-ok("21 마무리 테스트 O → streak +1 · 문제집 1·3·6 간격대로 두 차시 뒤", r["afterFinal"]["streak"] == 1 and r["afterFinal"]["nextSessionNo"] == J("window.KorReview.sessionOf()") + 2, r)
+ok("21 마무리 테스트 O → streak +1 · 1·2·3차시 간격대로 다음 차시(+1)", r["afterFinal"]["streak"] == 1 and r["afterFinal"]["nextSessionNo"] == J("window.KorReview.sessionOf()") + 1, r)
 ok("22 마무리 테스트 X → streak 0 · 오답 기록", r["streak"] == 0 and r["wrongs"] == 2 and r["status"] == "queued", r)
 
 # OOX → 다시 OOO
@@ -197,9 +197,9 @@ ok("33 이전 학기 이어 풀기 설정", "keepPrevGradeReview" in stu and "ke
 ok("34 옛 1·3·7·14일 규칙·문구 없음", all(x not in rvj for x in ("INTERVALS", "WRONG_GAP", "망각곡선")) and "망각곡선" not in stu and "하루 한 번" not in stu and "최대 20문항" not in adm)
 ok("35 마무리 최대 10·OOO 안내", "최대 10문항" in adm and "연속 O 3번(OOO)" in adm)
 
-# ---- 2026-12-26 #127260 교재 유형별 차시 간격 — 문제집(개념·유형) 1·3·6 / 교과서 1·2·3 ----
-ok("36 간격 상수 — 문제집 [1,2,3] · 교과서 [1,1,1]", J("window.KorReview.GAP_WORKBOOK") == [1, 2, 3] and J("window.KorReview.GAP_TEXTBOOK") == [1, 1, 1])
-ok("36b 유형별 간격 — 교과서만 1·2·3, 개념·유형은 1·3·6", J("window.KorReview.gapOf('textbook')") == [1, 1, 1] and J("window.KorReview.gapOf('common')") == [1, 2, 3] and J("window.KorReview.nextGap('common', 1)") == 2 and J("window.KorReview.nextGap('common', 2)") == 3 and J("window.KorReview.nextGap('textbook', 1)") == 1)
+# ---- 2026-12-27 원장님 지시 — 국어 전체 1·2·3차시 통일 (문제집·개념·유형·교과서) ----
+ok("36 간격 상수 — 문제집 [1,1,1] · 교과서 [1,1,1]", J("window.KorReview.GAP_WORKBOOK") == [1, 1, 1] and J("window.KorReview.GAP_TEXTBOOK") == [1, 1, 1])
+ok("36b 유형별 간격 — 개념·유형·교과서·미분류 모두 1·2·3 ([1,1,1])", J("window.KorReview.gapOf('textbook')") == [1, 1, 1] and J("window.KorReview.gapOf('common')") == [1, 1, 1] and J("window.KorReview.nextGap('common', 1)") == 1 and J("window.KorReview.nextGap('common', 2)") == 1 and J("window.KorReview.nextGap('textbook', 1)") == 1)
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
@@ -208,32 +208,32 @@ r = J("""(function(){
   var seq = [it.nextSessionNo];
   var due = [R.due(st, {sessionNo:13}).length, R.due(st, {sessionNo:14}).length];
   R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14}); seq.push(it.nextSessionNo);
-  due.push(R.due(st, {sessionNo:15}).length, R.due(st, {sessionNo:16}).length);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16}); seq.push(it.nextSessionNo);
-  due.push(R.due(st, {sessionNo:17}).length, R.due(st, {sessionNo:18}).length, R.due(st, {sessionNo:19}).length);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:19}); seq.push(it.status);
-  due.push(R.due(st, {sessionNo:20}).length);
+  due.push(R.due(st, {sessionNo:15}).length);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:15}); seq.push(it.nextSessionNo);
+  due.push(R.due(st, {sessionNo:16}).length);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-136', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16}); seq.push(it.status);
+  due.push(R.due(st, {sessionNo:17}).length);
   return { seq: seq, due: due, cat: it.cat };
 })()""")
-ok("37 개념·유형(문제집) 1·3·6 — 13 X → 14 → 16 → 19 통과", r["cat"] == "common" and r["seq"] == [14, 16, 19, "cleared"], r)
-ok("37b 1·3·6 차시 사이(15·17·18)에는 안 나온다", r["due"] == [0, 1, 0, 1, 0, 0, 1, 0], r["due"])
+ok("37 개념·유형(문제집) 1·2·3 — 13 X → 14 → 15 → 16 통과", r["cat"] == "common" and r["seq"] == [14, 15, 16, "cleared"], r)
+ok("37b 1·2·3 은 매 차시 — 13·14·15·16 due [0,1,1,1] · 통과 뒤 17 은 0", r["due"] == [0, 1, 1, 1, 0], r["due"])
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
   R.observe(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:false, sessionNo:13});
   var it = st.items['mid-grammar|blank|mg-re'];
   R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14});
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16});
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:false, slot:it.nextSlot, sessionNo:19});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:15});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:false, slot:it.nextSlot, sessionNo:16});
   var afterX = [it.streak, it.nextSessionNo];
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:20});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:17});
   var o1 = [it.streak, it.nextSessionNo];
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:22});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:18});
   var o2 = [it.streak, it.nextSessionNo];
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:25});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-re', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:19});
   return { afterX: afterX, o1: o1, o2: o2, status: it.status };
 })()""")
-ok("37c 중간 X 리셋 — 19 X → 20 → 22 → 25 다시 1·3·6", r["afterX"] == [0, 20] and r["o1"] == [1, 22] and r["o2"] == [2, 25] and r["status"] == "cleared", r)
+ok("37c 중간 X 리셋 — 16 X → 17 → 18 → 19 다시 1·2·3", r["afterX"] == [0, 17] and r["o1"] == [1, 18] and r["o2"] == [2, 19] and r["status"] == "cleared", r)
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
@@ -260,9 +260,9 @@ r = J("""(function(){
 })()""")
 ok("38b 차시 간격·X 여도 슬롯은 늘 다음 칸(main→twin1→main→twin1)", r["n"] >= 1 and r["slots"] == ["main", "twin1", "main", "twin1"] and r["next"] == 17 and r["streak"] == 1 and r["nextSlot"] == "main", r)
 
-ok("39 안내 문구 — 문제집 1·3·6차시 / 교과서 1·2·3차시", "문제집 1·3·6차시" in adm and "교과서 1·2·3차시" in adm and "문제집 1·3·6차시" in stu and "교과서 1·2·3차시" in stu)
-ok("39b admin.js — 유형별 차시 간격 라벨", "CAT_GAP" in admjs and "R.CAT_GAP" in admjs)
-ok("39c 캐시버스터 s136", 'js/review.js?v=20261226s136' in idx and 'js/student.js?v=20261226s136' in idx and 'js/review.js?v=20261226s136' in adm and 'js/admin.js?v=20261226s136' in adm)
+ok("39 안내 문구 — 문제집·교과서 모두 1·2·3차시 · 옛 1·3·6 없음", "1·2·3차시" in adm and "1·2·3차시" in stu and all("1·3·6" not in x for x in (adm, stu, rvj)))
+ok("39b admin.js — 유형별 차시 간격 라벨(1·2·3차시)", "CAT_GAP" in admjs and "R.CAT_GAP" in admjs and J("window.KorReview.CAT_GAP") == {"textbook": "1·2·3차시", "common": "1·2·3차시"})
+ok("39c 캐시버스터 s123", 'js/review.js?v=20261227s123' in idx and 'js/student.js?v=20261227s123' in idx and 'js/review.js?v=20261227s123' in adm and 'js/admin.js?v=20261227s123' in adm)
 
 print("\n%d/%d 통과" % (TOTAL[0] - len(fails), TOTAL[0]))
 sys.exit(1 if fails else 0)

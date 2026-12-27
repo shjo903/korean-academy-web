@@ -4,14 +4,12 @@
         · 수업 일자(날짜)가 바뀌면 차시 +1 (sessionOf = 날짜 순번).
         · 오답이 나면 다음 차시부터 시작 누적오답에 내고, 연속 O 3번(OOO)이 될 때까지 이어서 낸다.
           같은 차시에는 다시 내지 않는다.
-   ①-1 차시 간격 — 교재 유형별로 직전 출제 대비 쉴 간격(GAP)이 다르다 (#127260 · 2026-12-26 확정).
-        · 문제집(workbook) · 국어 개념·유형(common) → GAP [1, 2, 3] = **1·3·6차시**
-            오답 T → T+1 출제 → 맞히면 1차시(T+2) 쉬고 T+3 출제 → 맞히면 2차시(T+4·T+5) 쉬고 T+6 출제
-            → 맞히면(streak 3) 통과.
-        · 교과서(textbook — 토글 ON 인 단원) → GAP [1, 1, 1] = **1·2·3차시**
-            오답 T → T+1 → T+2 → T+3 → 맞히면(streak 3) 통과 (시험기간 촘촘히).
+   ①-1 차시 간격 — **국어 전체 1·2·3차시** (2026-12-27 원장님 지시: 수업이 주 1~2회라 전체 1·2·3 통일).
+        · 문제집·개념·유형(common) · 교과서(textbook) 모두 같은 간격 → GAP [1, 1, 1] = **1·2·3차시**
+            오답 T → T+1 출제 → 맞히면 T+2 출제 → 맞히면 T+3 출제 → 맞히면(streak 3) 통과.
         · 중간에 틀리면(X) streak = 0 · nextSessionNo = 현재 차시 + 1 — 그 차시부터 간격을 처음부터 다시 센다.
         · nextSessionNo = S + GAP[streak]  (X 뒤 streak 0 → GAP[0] = 1).
+        · (2026-12-26 #127260 의 교재 유형별 간격은 12-27 원장님 지시로 폐기 — 문제집·교과서 모두 1·2·3)
    ② 클리어 — 연속 정답 O 3회 (OOO). 본문제·쌍둥이 모두 세어 준다.
         · O → streak + 1, X → streak = 0 (OOX 면 다시 OOO 가 되어야 클리어).
         · streak >= 3 → 클리어.
@@ -41,9 +39,9 @@ window.KorReview = (function () {
      국어 기본값은 전부 OFF — 원장 화면 🔁 누적오답 탭에서 켜야 누적오답에 낸다.
      교과서 단원 = book 이 있는 단원(비상(박현숙) 등) / 개념·유형 단원 = 공통 단원(맞춤법·문법·문학·독해) */
   var CAT_NAMES = { textbook: '교과서 단원', common: '개념·유형 단원' };
-  /* 차시 간격 (#127260) — 교과서는 1·2·3차시, 문제집·개념 유형은 1·3·6차시 (직전 출제 대비 쉴 간격 GAP) */
-  var CAT_GAP = { textbook: '1·2·3차시', common: '1·3·6차시' };
-  var GAP_WORKBOOK = [1, 2, 3];                 /* 문제집·개념 유형 — T+1 → T+3 → T+6 */
+  /* 차시 간격 — 2026-12-27 원장님 지시로 국어 전체 1·2·3차시 통일 (수업 주 1~2회) */
+  var CAT_GAP = { textbook: '1·2·3차시', common: '1·2·3차시' };
+  var GAP_WORKBOOK = [1, 1, 1];                 /* 문제집·개념 유형 — T+1 → T+2 → T+3 (2026-12-27 통일) */
   var GAP_TEXTBOOK = [1, 1, 1];                 /* 교과서 — T+1 → T+2 → T+3 */
   var DEFAULT_TARGETS = {};
   function gapOf(cat) { return cat === 'textbook' ? GAP_TEXTBOOK : GAP_WORKBOOK; }
@@ -234,6 +232,11 @@ window.KorReview = (function () {
       if (it.nextSessionNo === undefined || it.nextSessionNo === null) {
         it.nextSessionNo = it.dueAt ? sessionOf(it.dueAt) : 0;   /* 구 dueAt → 차시 번호 */
       }
+      /* 2026-12-27 1·2·3차시 통일 — 옛 간격으로 잡혀 있던 다음 차시를 새 간격에 맞춰 당긴다 */
+      if (it.lastSessionNo !== undefined && it.lastSessionNo !== null) {
+        var maxNs = Number(it.lastSessionNo) + nextGap(it.cat, it.streak);
+        if (Number(it.nextSessionNo) > maxNs) it.nextSessionNo = maxNs;
+      }
     }
     if (it.lastSessionNo === undefined) it.lastSessionNo = null;
     if (it.clearedAt === undefined) it.clearedAt = null;
@@ -284,8 +287,8 @@ window.KorReview = (function () {
        · 처음부터 맞힌 문항(큐에 없을 때 O)은 올리지 않는다.
        · X → streak = 0 · wrongs + 1 / O → streak + 1, streak >= 3 이면 클리어.
        · 출제 칸은 O·X 와 상관없이 **항상 다음 순환 슬롯**으로 (#127153).
-       · 다음 출제 차시 = S + GAP[streak] — 교재 유형별 차시 간격 (#127260):
-         문제집·개념 유형 [1, 2, 3] (T+1 → T+3 → T+6) / 교과서 [1, 1, 1] (T+1 → T+2 → T+3).
+       · 다음 출제 차시 = S + GAP[streak] — 국어 전체 1·2·3차시 (2026-12-27 통일):
+         문제집·개념 유형·교과서 모두 [1, 1, 1] (T+1 → T+2 → T+3).
          중간에 틀리면 streak 0 → 다시 다음 차시(+1)부터 그 간격을 처음부터. */
   function apply(state, rec, opts) {
     state = norm(state);
@@ -355,7 +358,7 @@ window.KorReview = (function () {
     } else {
       it.status = 'queued';
       it.nextSlot = afterSlot(cycle, slot);              /* O·X 상관없이 늘 다음 칸 */
-      it.nextSessionNo = S + nextGap(it.cat, it.streak); /* 교재 유형별 차시 간격 — 문제집 1·3·6 / 교과서 1·2·3 (#127260) */
+      it.nextSessionNo = S + nextGap(it.cat, it.streak); /* 차시 간격 — 국어 전체 1·2·3차시 (2026-12-27 통일) */
     }
     state.updatedAt = iso(nowMs);
     return state;

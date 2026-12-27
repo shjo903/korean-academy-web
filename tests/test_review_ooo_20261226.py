@@ -63,8 +63,8 @@ r = J("""(function(){
 ok("1a 본문제 X · 쌍1 O → 다음 순환 슬롯은 쌍2", r["beforeFinal"]["nextSlot"] == "twin2", r)
 ok("1b streak — 쌍1 O 가 1", r["beforeFinal"]["streak"] == 1, r)
 ok("1c 오늘 마무리 오답은 쌍2 출제", r["pickSlot"] == "twin2", r)
-ok("1d 마무리에서 쌍2 O → streak 2 · 다음 칸 본문제로 · 간격은 3차시 뒤(1·3·6)", r["afterFinal"]["nextSlot"] == "main" and r["afterFinal"]["streak"] == 2 and r["afterFinal"]["nextSessionNo"] == 3, r)
-ok("1e T+1 에는 안 내고 T+3 에 본문제 출제 (쌍2까지 · 문제집 1·3·6)", r["dueNext"] == 0 and r["due3"] == 1 and r["dueSlot"] == "main", r)
+ok("1d 마무리에서 쌍2 O → streak 2 · 다음 칸 본문제로 · 간격은 다음 차시(+1) (1·2·3)", r["afterFinal"]["nextSlot"] == "main" and r["afterFinal"]["streak"] == 2 and r["afterFinal"]["nextSessionNo"] == 1, r)
+ok("1e T+1 에 본문제 출제 (쌍2까지 · 1·2·3차시)", r["dueNext"] == 1 and r["due3"] == 1 and r["dueSlot"] == "main", r)
 
 r = J("""(function(){
   var R = window.KorReview, st = R.empty(), S = R.sessionOf();
@@ -100,7 +100,7 @@ r = J("""(function(){
 ok("2a 틀려도 늘 다음 순환 슬롯 (main→twin1→twin2→main…)", r["slots"] == ["twin1", "twin2", "main", "twin1", "twin2", "main"], r)
 ok("2b 연속 X — streak 0 유지 · 오답 횟수 누적(처음 1 + 6)", r["streak"] == 0 and r["wrongs"] == 7 and r["status"] == "queued", r)
 
-# ---------- 3. 같은 차시 중복 출제 금지 · 문제집 1·3·6차시 (T+1 → T+3 → T+6) ----------
+# ---------- 3. 같은 차시 중복 출제 금지 · 국어 전체 1·2·3차시 (T+1 → T+2 → T+3) ----------
 r = J("""(function(){
   var R = window.KorReview, st = R.empty(), S = R.sessionOf();
   R.observe(st, {unitId:'u', itemId:'qb', kind:'blank', term:'중2-1', ok:false, sessionNo:S});
@@ -108,22 +108,19 @@ r = J("""(function(){
   var dueS1 = R.due(st, {sessionNo:S+1}).length;
   R.answer(st, {unitId:'u', itemId:'qb', kind:'blank', term:'중2-1', ok:true, slot:'main', sessionNo:S+1});
   var againS1 = R.due(st, {sessionNo:S+1}).length;      /* 같은 차시 두 번째는 없음 */
-  var dueS2 = R.due(st, {sessionNo:S+2}).length;        /* 한 차시 쉼 — T+2 없음 */
-  var dueS3 = R.due(st, {sessionNo:S+3}).length;        /* T+3 에 또 */
+  var dueS2 = R.due(st, {sessionNo:S+2}).length;        /* T+2 에 또 */
+  R.answer(st, {unitId:'u', itemId:'qb', kind:'blank', term:'중2-1', ok:true, slot:'main', sessionNo:S+2});
+  var dueS3 = R.due(st, {sessionNo:S+3}).length;        /* T+3 — 세 번째 O 자리 */
   R.answer(st, {unitId:'u', itemId:'qb', kind:'blank', term:'중2-1', ok:true, slot:'main', sessionNo:S+3});
-  var dueS4 = R.due(st, {sessionNo:S+4}).length;        /* 두 차시 쉼 — T+4 없음 */
-  var dueS5 = R.due(st, {sessionNo:S+5}).length;        /* 두 차시 쉼 — T+5 없음 */
-  var dueS6 = R.due(st, {sessionNo:S+6}).length;        /* T+6 — 세 번째 O 자리 */
-  R.answer(st, {unitId:'u', itemId:'qb', kind:'blank', term:'중2-1', ok:true, slot:'main', sessionNo:S+6});
-  var dueS7 = R.due(st, {sessionNo:S+7}).length;
-  return { dueS: dueS, dueS1: dueS1, againS1: againS1, dueS2: dueS2, dueS3: dueS3, dueS4: dueS4, dueS5: dueS5, dueS6: dueS6, dueS7: dueS7,
+  var dueS4 = R.due(st, {sessionNo:S+4}).length;
+  return { dueS: dueS, dueS1: dueS1, againS1: againS1, dueS2: dueS2, dueS3: dueS3, dueS4: dueS4,
            status: st.items['u|blank|qb'].status, streak: st.items['u|blank|qb'].streak };
 })()""")
 ok("3a 오답 차시에는 안 내고 다음 차시부터", r["dueS"] == 0 and r["dueS1"] == 1, r)
 ok("3b 같은 차시 중복 출제 없음", r["againS1"] == 0, r)
-ok("3c 문제집 1·3·6차시 — T+1 다음은 T+2를 쉬고 T+3", r["dueS2"] == 0 and r["dueS3"] == 1, r)
-ok("3d T+3 다음은 T+4·T+5 두 차시를 쉬고 T+6", r["dueS4"] == 0 and r["dueS5"] == 0 and r["dueS6"] == 1, r)
-ok("3e T+6 세 번째 O → 클리어 · 다음 차시 목록에서 빠짐", r["dueS7"] == 0 and r["status"] == "cleared" and r["streak"] == 3, r)
+ok("3c 1·2·3차시 — T+1 다음 매 차시인 T+2 에 출제", r["dueS2"] == 1, r)
+ok("3d T+3 에 세 번째 O 자리", r["dueS3"] == 1, r)
+ok("3e T+3 세 번째 O → 클리어 · 다음 차시 목록에서 빠짐", r["dueS4"] == 0 and r["status"] == "cleared" and r["streak"] == 3, r)
 
 # ---------- 4. 본문제·쌍둥이 섞어 연속 OOO ----------
 r = J("""(function(){
@@ -337,22 +334,22 @@ admjs = open(os.path.join(APP, "js", "admin.js"), encoding="utf-8").read()
 ok("10h 원장 화면 누적오답 대상 토글 · 저장 연동", all(x in admjs for x in ("data-rvt", "reviewTargets", "R.targetsOf", "R.CAT_NAMES")))
 ok("10i student.js — 누적오답 대상 설정 전달", all(x in stu for x in ("reviewTargets", "RV.targetsOf(set.reviewTargets)", "targets: reviewTargets")))
 ok("10j admin.html — 국어 기본 OFF 안내", "국어 기본값은 모두 OFF" in adm and "누적오답 대상" in adm)
-ok("10g 캐시버스터 — review.js·student.js·admin.js 갱신", ('js/review.js?v=20261226s136' in idx and 'js/student.js?v=20261226s136' in idx and 'js/review.js?v=20261226s136' in adm and 'js/admin.js?v=20261226s136' in adm))
-ok("10k 안내 문구 — 문제집 1·3·6차시 / 교과서 1·2·3차시", ("문제집 1·3·6차시" in adm and "교과서 1·2·3차시" in adm) and ("문제집 1·3·6차시" in stu and "교과서 1·2·3차시" in stu) and ("CAT_GAP" in admjs))
+ok("10g 캐시버스터 — review.js·student.js·admin.js 갱신", ('js/review.js?v=20261227s123' in idx and 'js/student.js?v=20261227s123' in idx and 'js/review.js?v=20261227s123' in adm and 'js/admin.js?v=20261227s123' in adm))
+ok("10k 안내 문구 — 문제집·교과서 모두 1·2·3차시 · 옛 1·3·6 없음", ("1·2·3차시" in adm and "1·2·3차시" in stu) and ("1·3·6" not in adm and "1·3·6" not in stu and "1·3·6" not in rvj) and ("CAT_GAP" in admjs))
 
-# ---------- 12. 교재 유형별 차시 간격 (#127260) — 문제집·개념 유형 1·3·6 / 교과서 1·2·3 ----------
+# ---------- 12. 차시 간격 (#127260 → 2026-12-27 통일) — 국어 전체 1·2·3차시 ----------
 r = J("""(function(){
   var R = window.KorReview;
   return { wb: R.GAP_WORKBOOK, tb: R.GAP_TEXTBOOK, catGap: R.CAT_GAP,
            catW: R.unitCat('mid-grammar'), catT: R.unitCat('mid-bs-2-1'),
            gw: R.gapOf('common'), gt: R.gapOf('textbook'), gn: R.gapOf('') };
 })()""")
-ok("12a 간격 상수 — 문제집 [1,2,3] · 교과서 [1,1,1]", r["wb"] == [1, 2, 3] and r["tb"] == [1, 1, 1], r)
+ok("12a 간격 상수 — 문제집 [1,1,1] · 교과서 [1,1,1]", r["wb"] == [1, 1, 1] and r["tb"] == [1, 1, 1], r)
 ok("12b 유형 분류 — 개념·유형=common / 교과서 단원=textbook", r["catW"] == "common" and r["catT"] == "textbook", r)
-ok("12c gapOf — 교과서만 1·2·3, 나머지(개념·유형·미분류)는 1·3·6", r["gt"] == [1, 1, 1] and r["gw"] == [1, 2, 3] and r["gn"] == [1, 2, 3], r)
-ok("12d CAT_GAP 문구", r["catGap"] == {"textbook": "1·2·3차시", "common": "1·3·6차시"}, r["catGap"])
+ok("12c gapOf — 국어 전체(개념·유형·교과서·미분류) 1·2·3 ([1,1,1])", r["gt"] == [1, 1, 1] and r["gw"] == [1, 1, 1] and r["gn"] == [1, 1, 1], r)
+ok("12d CAT_GAP 문구 — 모두 1·2·3차시", r["catGap"] == {"textbook": "1·2·3차시", "common": "1·2·3차시"}, r["catGap"])
 
-# 12e 개념·유형(문제집) 1·3·6 — 13 X → 14 O → 16 O → 19 O 통과
+# 12e 개념·유형(문제집) 1·2·3 — 13 X → 14 O → 15 O → 16 O 통과
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
   R.observe(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:false, sessionNo:13});
@@ -362,21 +359,21 @@ r = J("""(function(){
   out.d13 = R.due(st, {sessionNo:13}).length; out.d14 = R.due(st, {sessionNo:14}).length;
   R.answer(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14});
   out.afterO1 = { next: it.nextSessionNo, s: it.streak };
-  out.d15 = R.due(st, {sessionNo:15}).length; out.d16 = R.due(st, {sessionNo:16}).length;
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16});
+  out.d15 = R.due(st, {sessionNo:15}).length;
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:15});
   out.afterO2 = { next: it.nextSessionNo, s: it.streak };
-  out.d17 = R.due(st, {sessionNo:17}).length; out.d18 = R.due(st, {sessionNo:18}).length; out.d19 = R.due(st, {sessionNo:19}).length;
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:19});
+  out.d16 = R.due(st, {sessionNo:16}).length;
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-w', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16});
   out.afterO3 = { next: it.nextSessionNo, s: it.streak, status: it.status };
-  out.d20 = R.due(st, {sessionNo:20}).length;
+  out.d17 = R.due(st, {sessionNo:17}).length;
   return out;
 })()""")
 ok("12e 개념·유형(문제집) 13 X → 14 출제", r["cat"] == "common" and r["afterX"]["next"] == 14 and r["d13"] == 0 and r["d14"] == 1, r)
-ok("12f 14 O → 한 차시 쉬고 16 (T+15 없음)", r["afterO1"]["s"] == 1 and r["afterO1"]["next"] == 16 and r["d15"] == 0 and r["d16"] == 1, r)
-ok("12g 16 O → 두 차시 쉬고 19 (T+17·T+18 없음)", r["afterO2"]["s"] == 2 and r["afterO2"]["next"] == 19 and r["d17"] == 0 and r["d18"] == 0 and r["d19"] == 1, r)
-ok("12h 19 O → 통과(클리어) · 다음 차시 없음", r["afterO3"]["s"] == 3 and r["afterO3"]["status"] == "cleared" and r["d20"] == 0, r)
+ok("12f 14 O → 다음 차시 15 (1·2·3)", r["afterO1"]["s"] == 1 and r["afterO1"]["next"] == 15 and r["d15"] == 1, r)
+ok("12g 15 O → 다음 차시 16 (1·2·3)", r["afterO2"]["s"] == 2 and r["afterO2"]["next"] == 16 and r["d16"] == 1, r)
+ok("12h 16 O → 통과(클리어) · 다음 차시 없음", r["afterO3"]["s"] == 3 and r["afterO3"]["status"] == "cleared" and r["d17"] == 0, r)
 
-# 12i 중간 X 리셋 — 13 X → 14 O → 16 O → 19 X → 20 O → 22 O → 25 O 통과
+# 12i 중간 X 리셋 — 13 X → 14 O → 15 O → 16 X → 17 O → 18 O → 19 O 통과
 r = J("""(function(){
   var R = window.KorReview, st = R.empty();
   R.observe(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:false, sessionNo:13});
@@ -384,21 +381,20 @@ r = J("""(function(){
   var path = [];
   R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:14});
   path.push([14, it.streak, it.nextSessionNo]);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:16});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:15});
+  path.push([15, it.streak, it.nextSessionNo]);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:false, slot:it.nextSlot, sessionNo:16});
   path.push([16, it.streak, it.nextSessionNo]);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:false, slot:it.nextSlot, sessionNo:19});
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:17});
+  path.push([17, it.streak, it.nextSessionNo]);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:18});
+  path.push([18, it.streak, it.nextSessionNo]);
+  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:19});
   path.push([19, it.streak, it.nextSessionNo]);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:20});
-  path.push([20, it.streak, it.nextSessionNo]);
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:22});
-  path.push([22, it.streak, it.nextSessionNo]);
-  var beforeLast = R.due(st, {sessionNo:24}).length;
-  R.answer(st, {unitId:'mid-grammar', itemId:'mg-x', kind:'blank', term:'중1', ok:true, slot:it.nextSlot, sessionNo:25});
-  path.push([25, it.streak, it.nextSessionNo]);
-  return { path: path, status: it.status, wrongs: it.wrongs, beforeLast: beforeLast };
+  return { path: path, status: it.status, wrongs: it.wrongs };
 })()""")
-ok("12i 중간 X → streak 0 · 다시 19 X 다음 20 (처음 간격부터)", r["path"][:4] == [[14, 1, 16], [16, 2, 19], [19, 0, 20], [20, 1, 22]], r["path"])
-ok("12j X 뒤 20 O → 22 O → 25 O · 24 에는 없고 25 에 통과", r["path"][4] == [22, 2, 25] and r["path"][5][1] == 3 and r["status"] == "cleared" and r["beforeLast"] == 0 and r["wrongs"] == 2, r)
+ok("12i 중간 X → streak 0 · 16 X 다음 17 (처음 간격부터)", r["path"][:4] == [[14, 1, 15], [15, 2, 16], [16, 0, 17], [17, 1, 18]], r["path"])
+ok("12j X 뒤 17 O → 18 O → 19 O · 19 에 통과", r["path"][4] == [18, 2, 19] and r["path"][5][1] == 3 and r["status"] == "cleared" and r["wrongs"] == 2, r)
 
 # 12k 교과서 1·2·3차시 — 13 X → 14 O → 15 O → 16 O 통과
 r = J("""(function(){
@@ -451,6 +447,19 @@ r = J("""(function(){
   return { n: n, slots: slots, afterClear: it.nextSlot, status: it.status, streak: it.streak };
 })()""")
 ok("12n 교과서 1·2·3 통과 중에도 슬롯은 늘 다음 칸(main→twin1→main→twin1), 통과 뒤 빈 칸", r["n"] == 1 and r["slots"] == ["main", "twin1", "main", "twin1"] and r["afterClear"] == "" and r["status"] == "cleared", r)
+
+# 12o 1·2·3 통일 마이그레이션 — 옛 간격으로 잡혀 있던 다음 차시를 새 간격(1·2·3)으로 당긴다
+r = J("""(function(){
+  var R = window.KorReview;
+  var st = { v: 2, items: {
+    'mid-grammar|blank|old-s1': { unitId:'mid-grammar', itemId:'old-s1', kind:'blank', term:'중1', cat:'common', status:'queued', streak:1, wrongs:1, nextSlot:'main', lastSessionNo:13, nextSessionNo:15 },
+    'mid-grammar|blank|old-s2': { unitId:'mid-grammar', itemId:'old-s2', kind:'blank', term:'중1', cat:'common', status:'queued', streak:2, wrongs:1, nextSlot:'main', lastSessionNo:13, nextSessionNo:16 },
+    'mid-bs-2-1|blank|old-s0': { unitId:'mid-bs-2-1', itemId:'old-s0', kind:'blank', term:'중2-1', cat:'textbook', status:'queued', streak:0, wrongs:1, nextSlot:'main', lastSessionNo:13, nextSessionNo:14 }
+  }};
+  var n = R.norm(st);
+  return { s1: n.items['mid-grammar|blank|old-s1'].nextSessionNo, s2: n.items['mid-grammar|blank|old-s2'].nextSessionNo, s0: n.items['mid-bs-2-1|blank|old-s0'].nextSessionNo };
+})()""")
+ok("12o 마이그레이션 — 옛 간격 항목(15·16·14)을 1·2·3 다음 차시(14·14·14)로 당긴다", r == {"s1": 14, "s2": 14, "s0": 14}, r)
 
 print("\n%d/%d 통과" % (total[0] - len(fails), total[0]))
 sys.exit(1 if fails else 0)
