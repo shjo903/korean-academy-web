@@ -66,13 +66,16 @@ def data_tests():
                 if f.endswith(".q") or f.startswith("choice") or ".choice" in f:
                     continue
                 if hdr.search(s):
+                    # 2015 03월 고1 9번 해설은 본문 중 ‘특히 전국연합학력평가나 대학수학능력시험에서는…’처럼 제도 이름을 정상적으로 쓴다(2013~2015 원문 그대로 탑재분)
+                    if e["year"] < 2023 and "특히 전국연합학력평가나" in s:
+                        continue
                     left += 1
     ok("P2-1 해설·오답풀이·쌍둥이 해설에 해설지 머리말(‘정답 및 해설’·‘전국연합학력평가’) 0", left == 0, left)
 
     tag_other = 0
     glued = 0
     fw = 0
-    REF = re.compile(r"^(?:에서|에는|에도|으로|부터|까지|처럼|보다|같이|하고|이라는|라는|[를는의에와과로서도만가은])")
+    REF = re.compile(r"^(?:에서|에는|에도|으로|부터|까지|처럼|보다|같이|하고|이라는|라는|[를는의에와과로서도만가은을])")
     for e in d:
         for p in e["passages"]:
             if "＜" in p["text"] or "＞" in p["text"]:
@@ -83,7 +86,7 @@ def data_tests():
                     if m.group(0) not in ("<보기>", "<보기1>", "<보기2>"):
                         tag_other += 1
                     rest = s[m.end():]
-                    if rest and rest[0] not in " \t\n" and not rest.startswith(("을은", "을이", "이 작품")) and not REF.match(rest):
+                    if rest and rest[0] not in " \t\n" and not rest.startswith(("을은", "을이", "이 작품", "다")) and not REF.match(rest):
                         glued += 1
                 if f.endswith(".q") and ("＜" in s or "＞" in s):
                     fw += 1

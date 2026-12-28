@@ -1,5 +1,5 @@
 /* ==========================================================================
-   국어끝판왕 · 모의고사 (고1·고2·고3 88회차 · 2023~2026 학평·모평·수능)
+   국어끝판왕 · 모의고사 (고1·고2·고3 94회차 · 2023~2026 학평·모평·수능 + 2013~2015 학평 6회차)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
    · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261226a', 3: 'data/mock_kor_g3.js?v=20261226a' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261229mk1', 3: 'data/mock_kor_g3.js?v=20261229mk1' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -775,7 +775,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20261226a';
+    s.src = 'data/mock_kor_g1.js?v=20261229mk1';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];
