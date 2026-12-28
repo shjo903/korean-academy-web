@@ -266,7 +266,8 @@
         return '<button class="mk-echip mk-ebtn mk-gbtn' + (on ? ' on' : '') + '" type="button" data-grade="' + g + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + gradeLabel(g) + '</button>';
       }).join('') + '</div></div>' +
       '<div class="mk-intro card"><b>📝 ' + gl + ' 국어 모의고사</b>' +
-      '<span>' + (grade === 3 ? '화법과 작문 · 언어와 매체 선택과목별 회차. ' : '') + 'EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.</span></div>';
+      '<span>' + (grade === 3 ? '화법과 작문 · 언어와 매체 선택과목별 회차. ' : '') + 'EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.' +
+      (mocks.some(function (e) { return e.questions && e.questions[0] && !e.questions[0].t1; }) ? ' 2013~2015 학평은 원문 그대로(쌍둥이·오답률 없음).' : '') + '</span></div>';
     years.forEach(function (y) {
       html += '<div class="mk-year"><span>' + y + '학년도</span><i></i><em>' + mocks.filter(function (e) { return e.year === y; }).length + '회차</em></div>';
       mocks.filter(function (e) { return e.year === y; }).forEach(function (e) {
@@ -600,7 +601,7 @@
     if (graded) {
       h += '<div class="mk-fb ' + (x.ok ? 'ok' : 'no') + '">' +
         (x.ok ? '✅ 정답이에요! ' : '❌ 아쉬워요. 정답은 ' + CIRC[q.answer - 1] + '번이에요. ') +
-        (x.ok ? '' : '해설을 읽고 쌍둥이 문제로 한 번 더 확인해 봐요.') + '</div>';
+        (x.ok || !(q.t1 || q.t2) ? '' : '해설을 읽고 쌍둥이 문제로 한 번 더 확인해 봐요.') + '</div>';
     }
     h += '</section>';
     return h;
@@ -618,13 +619,15 @@
       '</div>' +
       '<div class="mk-lec" id="mkLecBox" hidden></div>' +
       '</section>';
-    /* 쌍둥이 */
-    h += '<section class="card pad mk-twins" id="mkTwins">' +
-      '<div class="mk-expl-h"><b>👯 쌍둥이 문제</b><span>' + (x.ok ? '정답이어도 한 번 더 확인해 보세요.' : '틀렸어요 — 같은 개념의 쌍둥이로 바로 확인해요.') + '</span></div>' +
-      '<div class="mk-twinbtns">' +
-      (q.t1 ? '<button class="btn ' + (x.ok ? 'ghost' : 'primary') + '" id="mkTwin1" type="button">쌍둥이 1 풀기</button>' : '') +
-      (q.t2 ? '<button class="btn ghost" id="mkTwin2" type="button">쌍둥이 2 풀기</button>' : '') +
-      '</div></section>';
+    /* 쌍둥이 — 없는 회차(2013~2015 원문 그대로 탑재분)는 칸을 그리지 않는다 */
+    if (q.t1 || q.t2) {
+      h += '<section class="card pad mk-twins" id="mkTwins">' +
+        '<div class="mk-expl-h"><b>👯 쌍둥이 문제</b><span>' + (x.ok ? '정답이어도 한 번 더 확인해 보세요.' : '틀렸어요 — 같은 개념의 쌍둥이로 바로 확인해요.') + '</span></div>' +
+        '<div class="mk-twinbtns">' +
+        (q.t1 ? '<button class="btn ' + (x.ok ? 'ghost' : 'primary') + '" id="mkTwin1" type="button">쌍둥이 1 풀기</button>' : '') +
+        (q.t2 ? '<button class="btn ghost" id="mkTwin2" type="button">쌍둥이 2 풀기</button>' : '') +
+        '</div></section>';
+    }
     return h;
   }
   function fmtSec(s) {
