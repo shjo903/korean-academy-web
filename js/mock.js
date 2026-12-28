@@ -725,6 +725,13 @@
     var gn = $('mkTwinGoNext');
     if (gn) gn.addEventListener('click', function () { stepPool(1); });
   }
+  /* 해설강의 화질 — 1M4 고화질(1.4Mbps) 기본 · 없는 자료는 500K(mp4) 폴백 */
+  function lecHdSrc(L) {
+    var u = L.mp4hd || L.mp4_1m4 || '';
+    if (u) return u;
+    var s = L.mp4 || '';
+    return s.replace(/\/M45K(\d{4})\//, '/M41M$1/').replace('_500K_', '_1M4_');
+  }
   function paintLec(q) {
     var box = $('mkLecBox'); if (!box) return;
     var L = q.lec || {};
@@ -732,10 +739,21 @@
     box.hidden = false;
     var sec = Number(L.sec || 0);
     if (lectOpen === 'v' && L.mp4) {
+      var hd = lecHdSrc(L);
       box.innerHTML = '<div class="mk-lech">🎬 EBSi 해설강의 · ' + esc(L.label || (q.no + '번')) + (L.part ? ' (' + esc(L.part) + ')' : '') + '</div>' +
-        '<video class="mk-video" controls playsinline preload="none" src="' + esc(L.mp4) + '#t=' + sec + '"></video>' +
-        '<a class="mk-leclink" href="' + esc(L.mp4) + '#t=' + sec + '" target="_blank" rel="noopener">새 창에서 크게 보기 ↗</a>';
-      try { var vv = box.querySelector('video'); if (vv) vv.currentTime = sec; } catch (e) {}
+        '<video class="mk-video" controls playsinline preload="none" src="' + esc(hd) + '#t=' + sec + '"></video>' +
+        '<a class="mk-leclink" href="' + esc(hd) + '#t=' + sec + '" target="_blank" rel="noopener">새 창에서 크게 보기 ↗</a>';
+      try {
+        var vv = box.querySelector('video');
+        if (vv) {
+          if (hd !== L.mp4) vv.onerror = function () {
+            if (vv.getAttribute('data-fb') === '1') return;
+            vv.setAttribute('data-fb', '1');
+            try { vv.src = L.mp4 + '#t=' + sec; vv.load(); var p = vv.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+          };
+          vv.currentTime = sec;
+        }
+      } catch (e) {}
     } else if (L.mp3) {
       box.innerHTML = '<div class="mk-lech">🎧 EBSi 해설강의 음성 · ' + esc(L.label || (q.no + '번')) + '</div>' +
         '<audio class="mk-audio" controls preload="none" src="' + esc(L.mp3) + '#t=' + sec + '"></audio>' +
