@@ -45,21 +45,21 @@ def data_tests():
     print("\n===== ① 데이터 =====")
     d1, d2, d3 = load(1, "KOR_MOCKS"), load(2, "KOR_MOCKS_G2"), load(3, "KOR_MOCKS_G3")
     d = d1 + d2 + d3
-    ok("P1-1 94회차(기존 88 + 2026-12-29 2013~2015 6) · 4,230문항 · 1,047지문 · 쌍둥이 7,920 그대로",
-       len(d) == 94 and sum(len(e["questions"]) for e in d) == 4230
-       and sum(len(e["passages"]) for e in d) == 1047
+    ok("P1-1 95회차(기존 88 + 2026-12-29 2013~2015 6 + 2016 09월 모평 1) · 4,275문항 · 1,059지문 · 쌍둥이 7,920 그대로",
+       len(d) == 95 and sum(len(e["questions"]) for e in d) == 4275
+       and sum(len(e["passages"]) for e in d) == 1059
        and sum(1 for e in d for q in e["questions"] for t in ("t1", "t2") if q.get(t)) == 7920)
     qs = [q for e in d for q in e["questions"]]
     # 2단계(2026-12-26) 표 크롭 6문항 추가 → qimg 259+6=265 · 쌍둥이 518+12=530
-    ok("P1-2 qimg 265문항(1단계 259 + 2단계 표 6) · 쌍둥이 530 에 qimg 연결 · 파일 누락 0",
-       sum(1 for q in qs if q.get("qimg")) == 265
+    ok("P1-2 qimg 266문항(1단계 259 + 2단계 표 6 + 2016 09월 28번 그림 1) · 쌍둥이 530 에 qimg 연결 · 파일 누락 0",
+       sum(1 for q in qs if q.get("qimg")) == 266
        and sum(1 for q in qs for t in ("t1", "t2") if (q.get(t) or {}).get("qimg")) == 530
        and all(os.path.exists(os.path.join(APP, q["qimg"])) for q in qs if q.get("qimg")))
     bogi_line = sum(1 for q in qs if any(re.fullmatch(r"<\s*보\s*기\s*(\d)?\s*>", l.strip()) for l in q["q"].split("\n")))
     glued = sum(1 for q in qs if re.search(r"[^\n<]\s*보\s+기[\s\n]|[\]점)]\s*보\s*기", q["q"]))
     # 2단계(2026-12-26) 표 문항 4개는 발문을 그림(qimg)만 남기고 정리 → <보기> 라벨 줄 965 → 961
-    ok("P1-3 <보기> 라벨 독립 줄 1,061문항(기존 961 + 2013~2015 100) · 본문에 붙은 ‘보 기’ 0",
-       bogi_line == 1061 and glued == 0, (bogi_line, glued))
+    ok("P1-3 <보기> 라벨 독립 줄 1,076문항(기존 961 + 2013~2015 100 + 2016 09월 15) · 본문에 붙은 ‘보 기’ 0",
+       bogi_line == 1076 and glued == 0, (bogi_line, glued))
     br = sum(len(re.findall(r"\[[A-E]\]", p["text"])) for e in d for p in e["passages"])
     br_stand = 0
     for e in d:
@@ -69,10 +69,10 @@ def data_tests():
                 seg = t[m.start():].split("\n", 1)[0]
                 if re.fullmatch(r"\s*\[[A-E]\]\s*", seg):
                     br_stand += 1
-    ok("P1-4 [A]~[E] 641개(기존 611 + 2013~2015 30) 중 독립 줄 626 (인라인 참조 15개만 본문)", br == 641 and br_stand == 626, (br, br_stand))
+    ok("P1-4 [A]~[E] 648개(기존 611 + 2013~2015 30 + 2016 09월 7) 중 독립 줄 627 (인라인 참조 21개만 본문)", br == 648 and br_stand == 627, (br, br_stand))
     lit = sum(len([l for l in p["text"].split("\n") if l.strip()]) for e in d for p in e["passages"] if p.get("area") == "문학")
     # 2026-12-26 사용자 #125434 — 2023-03 고1 손택수 「밥물 눈금」 ㉡<u>문\n현동</u> 한 줄로 붙임 → 문학 줄 11,238 → 11,237
-    ok("P1-5 문학 줄 수 11,237 → 11,812 (2013~2015 575줄 추가 · 시행 복원 · 문현동 한 줄 붙임 −1)", lit == 11812, lit)
+    ok("P1-5 문학 줄 수 11,237 → 11,905 (2013~2015 575줄 + 2016 09월 93줄 추가 · 시행 복원 · 문현동 한 줄 붙임 −1)", lit == 11905, lit)
     e = [x for x in d if x["id"] == "g3-2026-07-hwa"][0]
     p8 = [p for p in e["passages"] if p["id"] == "P8"][0]["text"].split("\n")
     ok("P1-6 2026 07월 P8 시 — 첫 줄 ‘어딜 가나,’ · [A]~[E] 각 줄 · (가)/(나) 라벨 줄",

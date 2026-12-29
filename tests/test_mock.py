@@ -216,9 +216,9 @@ def data_tests_g3():
     print("\n===== ①-c 고3 데이터 =====\n")
     d = load_data_g3()
     d23 = [x for x in d if x["year"] >= 2023]
-    old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2014 07월 학평 A형 1회차(쌍둥이·오답률 없음)
-    ok("G3-1 회차 57개 (2023~2026 56 + 2014 07월 1) · id 는 g3- · grade 3", len(d) == 57 and len(d23) == 56 and len(old) == 1 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
-    ok("G3-2 회차마다 45문항 · 합 2,565 · 쌍둥이 5,040", sum(e["count"] for e in d) == 2565 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2014 07월 학평 A형 · 2016 09월 모평 국어 2회차(쌍둥이·오답률 없음)
+    ok("G3-1 회차 58개 (2023~2026 56 + 2014 07월 · 2016 09월 2) · id 는 g3- · grade 3", len(d) == 58 and len(d23) == 56 and len(old) == 2 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
+    ok("G3-2 회차마다 45문항 · 합 2,610 · 쌍둥이 5,040", sum(e["count"] for e in d) == 2610 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
     months = sorted(set((e["year"], e["monthNo"]) for e in d23))
     want_months = [(2023, 3), (2023, 4), (2023, 6), (2023, 7), (2023, 9), (2023, 10), (2024, 3), (2024, 4), (2024, 6), (2024, 7), (2024, 9), (2024, 10), (2024, 11),
                    (2025, 3), (2025, 5), (2025, 6), (2025, 7), (2025, 9), (2025, 10), (2025, 11), (2026, 3), (2026, 5), (2026, 6), (2026, 7), (2026, 9), (2026, 10), (2026, 11), (2027, 11)]
@@ -241,11 +241,15 @@ def data_tests_g3():
             if not L.get("mp4") or L.get("sec") is None:
                 bad.append((e["id"], q["no"], "lec"))
     ok("G3-4 2023~2026 2,520문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부 · 쌍둥이 5,040", not bad, bad[:5])
-    # 2014 07월 학평 A형 1회차(g3-2014-07) — 원문 그대로(쌍둥이·오답률 없음)
+    # 2014 07월 학평 A형(g3-2014-07) · 2016 09월 모평 국어(g3-2016-09) — 원문 그대로(쌍둥이·오답률 없음)
+    leg_meta = {"g3-2014-07": (14, "A형"), "g3-2016-09": (12, None)}
     obad = []
     for e in old:
-        if e["id"] != "g3-2014-07" or len(e.get("passages") or []) != 14 or e.get("elective") != "A형" or "A형" not in e["title"]:
+        npass, el = leg_meta.get(e["id"], (0, "?"))
+        if len(e.get("passages") or []) != npass or (e.get("elective") or None) != el:
             obad.append((e["id"], "meta"))
+        if e["id"] == "g3-2014-07" and "A형" not in e["title"]:
+            obad.append((e["id"], "title"))
         for q in e["questions"]:
             if len(q.get("choices") or []) != 5 or not all(c.strip() for c in q["choices"]) or not 1 <= q["answer"] <= 5:
                 obad.append((e["id"], q["no"], "choice/answer"))
@@ -256,7 +260,7 @@ def data_tests_g3():
             L = q.get("lec") or {}
             if not L.get("mp4") or not L.get("mp4hd") or L.get("sec") is None:
                 obad.append((e["id"], q["no"], "lec"))
-    ok("G3-4b 2014 07월 학평 A형 45문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 14 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    ok("G3-4b 2014 07월 학평 A형 · 2016 09월 모평 국어 90문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문(14·12) 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("G3-5 지문 연결 42개 이상 · 지문 없는 문항은 언어와 매체 문법 단독(37~39)만",
        all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d23) and len(orphan) == 84, len(orphan))
@@ -430,7 +434,7 @@ def run(pg, label, vw, vh):
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
     ok("[%s] 홈 메뉴 차례 교과서 → 개념·유형 → 모의고사" % label,
        len(rows) >= 3 and rows[0].startswith("📖") and "모의고사" in rows[2] and rows[1].startswith("🧠"), rows[:4])
-    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 94회차)" % label, "94회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
+    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 95회차)" % label, "95회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)
@@ -959,13 +963,13 @@ def run_g3(pg, label, vw, vh):
     ok("[%s·고3] 학년 칸 = [고1] [고2] [고3] · 처음엔 고1" % label,
        pg.eval_on_selector_all("#mkGrade [data-grade]", "e=>e.map(x=>x.innerText.trim())") == ["고1", "고2", "고3"])
     pg.click('#mkGrade [data-grade="3"]')
-    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 3 && document.querySelectorAll('#mkBody .mk-row').length === 57", timeout=30000)
+    pg.wait_for_function("window.KorMock && window.KorMock.state().grade === 3 && document.querySelectorAll('#mkBody .mk-row').length === 58", timeout=30000)
     pg.wait_for_timeout(300)
     rows = pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.map(x=>({id:x.dataset.exam,t:x.innerText.replace(/\\n/g,' | ')}))")
-    ok("[%s·고3] [고3] → 고3 57회차 목록 · 11월 수능(평가원) 화법과 작문/언어와 매체 · 2565문항" % label,
-       len(rows) == 57 and rows[0]["id"] == "g3-2027-11-hwa" and rows[1]["id"] == "g3-2027-11-eon"
+    ok("[%s·고3] [고3] → 고3 58회차 목록 · 11월 수능(평가원) 화법과 작문/언어와 매체 · 2610문항" % label,
+       len(rows) == 58 and rows[0]["id"] == "g3-2027-11-hwa" and rows[1]["id"] == "g3-2027-11-eon"
        and all(r["id"].startswith("g3-") for r in rows)
-       and "고3" in pg.inner_text("#mkSub") and "57회차" in pg.inner_text("#mkSub") and "2565문항" in pg.inner_text("#mkSub")
+       and "고3" in pg.inner_text("#mkSub") and "58회차" in pg.inner_text("#mkSub") and "2610문항" in pg.inner_text("#mkSub")
        and "학평·모평·수능" in pg.inner_text("#mkSub")
        and pg.eval_on_selector_all("#mkGrade [data-grade].on", "e=>e.map(x=>x.innerText.trim())") == ["고3"]
        and "화법과 작문 · 언어와 매체" in pg.inner_text("#mkBody .mk-intro")
@@ -1177,8 +1181,8 @@ def run_g3(pg, label, vw, vh):
     ok("[%s·고3→고2] [고2] 19회차 그대로" % label, pg.evaluate("window.KorMock.state().grade") == 2 and "855문항" in pg.inner_text("#mkSub"))
     pg.click('#mkGrade [data-grade="3"]')
     pg.wait_for_timeout(350)
-    ok("[%s·고2→고3] [고3] 다시 누르면 재로딩 없이 57회차" % label,
-       pg.evaluate("window.KorMock.state().grade") == 3 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 57)
+    ok("[%s·고2→고3] [고3] 다시 누르면 재로딩 없이 58회차" % label,
+       pg.evaluate("window.KorMock.state().grade") == 3 and pg.eval_on_selector_all("#mkBody .mk-row", "e=>e.length") == 58)
     pg.click('#mkGrade [data-grade="1"]')
     pg.wait_for_timeout(350)
     rec = pg.evaluate("JSON.parse(localStorage.getItem('kor.mock.v1')||'{}')")

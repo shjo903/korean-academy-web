@@ -98,8 +98,8 @@ def data_tests():
     twin_qimg = sum(1 for q in qs for t in ("t1", "t2") if (q.get(t) or {}).get("qimg"))
     twin_conflict = sum(1 for q in qs for t in ("t1", "t2") if (q.get(t) or {}).get("qimg_conflict"))
     miss = [q["qimg"] for q in qimg_q if not os.path.exists(os.path.join(APP, q["qimg"]))]
-    ok("P2-3 qimg 265문항(1단계 259 + 표 6) · 쌍둥이 qimg 530 · qimg_conflict 65(1단계 59 + 표 6) · 파일 누락 0",
-       len(qimg_q) == 265 and twin_qimg == 530 and twin_conflict == 65 and not miss,
+    ok("P2-3 qimg 266문항(1단계 259 + 표 6 + 2016 09월 28번 그림 1) · 쌍둥이 qimg 530 · qimg_conflict 65(1단계 59 + 표 6) · 파일 누락 0",
+       len(qimg_q) == 266 and twin_qimg == 530 and twin_conflict == 65 and not miss,
        (len(qimg_q), twin_qimg, twin_conflict, miss[:3]))
     tables = [("2025-09", 13, "q_2025-09_13.webp"), ("g2-2025-10", 25, "g2_2025_10_25.webp"),
               ("g2-2023-11", 27, "g2_2023_11_27.webp"), ("g3-2025-11-eon", 38, "g3_2025_11_eon_38.webp"),
