@@ -163,6 +163,7 @@
 - **데이터**: `tools/elem_data/kor_elem_6_*.json`(검수 PASS 원본) → `python3 work/korean-academy-web/tools/build_elem_kor.py` → `data/elem_kor_6.js` (`window.KOR_ELEM_6`, 열 때 지연 로딩).
   원본 6권의 필드 이름 차이(6-1 `no`·`sol` / 6-2 `id`·`main_sol`·`sol_note`)와 빠진 `unit`(6-2 4단원)는 빌드에서 1가지 규격으로 맞춘다.
 - **검사**: `tests/test_elem_kor_20261231.py`(데이터 1,300/1,300/2,600 · 그림 44/44 · 정답 파서 · 화면 연결 37항목) · `tests/test_elem_kor_ui_20261231.py`(1024·390 실브라우저 — 전 형식 채점·쌍둥이·문자강의 잠금·전수 렌더 2,600 · 그림 44장 HTTP 200).
+- **실사이트 검증**: `tools/verify_elem_kor_live_20261231.py` — korean-academy-web.vercel.app 에서 390·1024 Playwright 52항목(스크린샷 `downloads/kor-elem6-live/`).
 
 ## 로그인·연동
 
