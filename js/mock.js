@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20270102mk2', 3: 'data/mock_kor_g3.js?v=20270102mk2' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20270102mk3', 3: 'data/mock_kor_g3.js?v=20270102mk3' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -783,7 +783,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20270102mk2';
+    s.src = 'data/mock_kor_g1.js?v=20270102mk3';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];

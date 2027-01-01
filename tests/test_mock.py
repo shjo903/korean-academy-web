@@ -99,6 +99,11 @@ def data_tests():
         if e["id"] not in ("2015-03", "2015-09", "2022-03", "2022-06", "2022-09", "2022-11"):
             obad.append((e["id"], "id"))
     ok("1-4b 2015·2022 학평 6회차 270문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    # 2027-01-02 — 2022 학평 4회차 문항 그림(qimg) 보완: 03·11월 구제분 + 06·09월 누락분
+    q22 = {e["id"]: sum(1 for q in e["questions"] if q.get("qimg")) for e in d if e["year"] == 2022}
+    q22_miss = [q["qimg"] for e in d if e["year"] == 2022 for q in e["questions"] if q.get("qimg") and not (os.path.exists(os.path.join(APP, q["qimg"])) and os.path.getsize(os.path.join(APP, q["qimg"])) > 1500)]
+    ok("1-4c 2022 학평 4회차 문항 그림 qimg — 03월 2·06월 6·09월 3·11월 4 = 15문항 · 파일 전부 존재",
+       q22 == {"2022-03": 2, "2022-06": 6, "2022-09": 3, "2022-11": 4} and not q22_miss, (q22, q22_miss[:3]))
     # 문법 단독 문항(회차당 3~4개)만 지문이 없고, 나머지 문항은 지문에 연결된다
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("1-5 지문 연결 문항 40개 이상 · 지문 없는 문항은 문법 단독만",
@@ -168,6 +173,11 @@ def data_tests_g2():
         if e["id"] not in ("g2-2013-09-A", "g2-2013-09-B", "g2-2013-11", "g2-2014-09", "g2-2015-09", "g2-2022-03", "g2-2022-06", "g2-2022-09", "g2-2022-11"):
             obad.append((e["id"], "id"))
     ok("G2-4b 2013~2015 학평 A/B형 5 + 2022 학평 4회차 405문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    # 2027-01-02 — 2022 학평 4회차 문항 그림(qimg) 보완(09·11월 구제분 + 03·06월 누락분)
+    q22 = {e["id"]: sum(1 for q in e["questions"] if q.get("qimg")) for e in old22}
+    q22_miss = [q["qimg"] for e in old22 for q in e["questions"] if q.get("qimg") and not (os.path.exists(os.path.join(APP, q["qimg"])) and os.path.getsize(os.path.join(APP, q["qimg"])) > 1500)]
+    ok("G2-4c 2022 학평 4회차 문항 그림 qimg — 03월 7·06월 1·09월 5·11월 5 = 18문항 · 파일 전부 존재",
+       q22 == {"g2-2022-03": 7, "g2-2022-06": 1, "g2-2022-09": 5, "g2-2022-11": 5} and not q22_miss, (q22, q22_miss[:3]))
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("G2-5 지문 연결 문항 40개 이상 · 지문 없는 문항은 문법 단독만",
        all(e["count"] - sum(1 for q in e["questions"] if not q.get("pids")) >= 41 for e in d23) and len(orphan) <= 60, len(orphan))
@@ -269,6 +279,18 @@ def data_tests_g3():
             if not L.get("mp4") or not L.get("mp4hd") or L.get("sec") is None:
                 obad.append((e["id"], q["no"], "lec"))
     ok("G3-4b 2013~2016·2022~2023학년도 수능 21회차 945문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    # 2027-01-02 — 2022학년도 14회차 문항 그림(qimg) 보완(04·06월 화작 구제분 + 10회차 누락분) · 페이지 머리글 배너 4건 제거
+    ids22 = ("g3-2022-03-hwa", "g3-2022-03-eon", "g3-2022-04-hwa", "g3-2022-04-eon", "g3-2022-06-hwa", "g3-2022-06-eon", "g3-2022-07-hwa", "g3-2022-07-eon",
+             "g3-2022-09-hwa", "g3-2022-09-eon", "g3-2022-10-hwa", "g3-2022-10-eon", "g3-2023-11-hwa", "g3-2023-11-eon")
+    exm = {x["id"]: x for x in d}
+    q22 = {i: sum(1 for q in exm[i]["questions"] if q.get("qimg")) for i in ids22}
+    q22_miss = [q["qimg"] for i in ids22 for q in exm[i]["questions"] if q.get("qimg") and not (os.path.exists(os.path.join(APP, q["qimg"])) and os.path.getsize(os.path.join(APP, q["qimg"])) > 1500)]
+    hdr = [q.get("qimg") for i in ("g3-2022-06-hwa", "g3-2023-11-hwa") for q in exm[i]["questions"] if q["no"] in (34, 35) and q.get("qimg")]
+    ok("G3-4c 2022학년도 14회차 문항 그림 qimg — 03월 1·2 / 04월 7·5 / 06월 6·4 / 07월 6·7 / 09월 6·5 / 10월 4·4 / 수능 6·4 = 67문항 · 머리글 qimg 0 · 파일 전부 존재",
+       q22 == {"g3-2022-03-hwa": 1, "g3-2022-03-eon": 2, "g3-2022-04-hwa": 7, "g3-2022-04-eon": 5, "g3-2022-06-hwa": 6, "g3-2022-06-eon": 4,
+              "g3-2022-07-hwa": 6, "g3-2022-07-eon": 7, "g3-2022-09-hwa": 6, "g3-2022-09-eon": 5, "g3-2022-10-hwa": 4, "g3-2022-10-eon": 4,
+              "g3-2023-11-hwa": 6, "g3-2023-11-eon": 4}
+       and not q22_miss and not hdr, (q22, q22_miss[:3], hdr))
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("G3-5 지문 연결 42개 이상 · 지문 없는 문항은 언어와 매체 문법 단독(37~39)만",
        all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d23) and len(orphan) == 84, len(orphan))
