@@ -181,9 +181,9 @@ for b, s, q in all_q:
         refs[im] = refs.get(im, 0) + 1
     for im in ((q.get("twin") or {}).get("images") or []):
         refs[im] = refs.get(im, 0) + 1
-ok("18 assets/elem PNG 44장", len(files) == 44, len(files))
-ok("19 데이터가 참조하는 그림 44개 = 폴더의 44장 (누락 0 · 남는 파일 0)",
-   set(refs) == set(files), (sorted(set(refs) - set(files))[:3], sorted(set(files) - set(refs))[:3]))
+ok("18 assets/elem PNG 96장 (6학년 44 + 2027-01-01 추가된 5학년 52) · 6학년 참조 44장", len(files) == 96 and len(refs) == 44, (len(files), len(refs)))
+ok("19 6학년이 참조하는 그림 44개가 모두 assets/elem 에 있다 (누락 0)",
+   set(refs) <= set(files), sorted(set(refs) - set(files))[:3])
 sig_bad = []
 for f in files:
     with open(os.path.join(imgdir, f), "rb") as fh:
@@ -209,14 +209,14 @@ html = read("index.html")
 js = read("js/elem.js")
 css = read("assets/elem.css")
 sj = read("js/student.js")
-ok("23 index.html — #elemView · elem.css?v=20261231e1 · js/elem.js?v=20261231e1",
-   'id="elemView"' in html and "assets/elem.css?v=20261231e1" in html and "js/elem.js?v=20261231e1" in html and
+ok("23 index.html — #elemView · elem.css?v=20270101a · js/elem.js?v=20270101a",
+   'id="elemView"' in html and "assets/elem.css?v=20270101a" in html and "js/elem.js?v=20270101a" in html and
    html.find("assets/elem.css") < html.find("js/elem.js"))
 ok("24 student.js — setView('elem') 로 #elemView 를 켠다",
    "show('elemView', v === 'elem')" in sj and "setView('elem')" in js and "v === 'elem'" in sj)
-ok("25 홈 메뉴 — 초등 탭에서만 ‘📚 초등국어캐츠 6학년’ 한 줄 (data-cat=\"elem\")",
-   'data-cat="elem"' in sj and "title: '초등국어캐츠 6학년'" in sj and "sb === 'ele' ?" in sj and
-   "window.KorElem.open()" in sj and "6-1·6-2 12단원 · 1,300문항" in sj)
+ok("25 홈 메뉴 — 초등 탭에서만 ‘📚 초등국어캐츠 6학년’ 한 줄 (data-cat=\"elem\" · data-grade=\"6\")",
+   'data-cat="elem" data-grade="6"' in sj and "title: '초등국어캐츠 6학년'" in sj and "sb === 'ele' ?" in sj and
+   "window.KorElem.open(b.getAttribute('data-grade')" in sj and "6-1·6-2 12단원 · 1,300문항" in sj)
 ok("26 elem.js — 학습 화면 요소(학기 탭·단원 카드·세트·지문·문제·쌍둥이·문자강의)",
    all(x in js for x in ('el-tab', 'el-ucard', 'el-set', 'el-passage', 'el-qcard', 'el-choice', 'el-oxbtn',
                          'el-imgs', '쌍둥이 문제 →', '샤갈쌤 문자강의')))

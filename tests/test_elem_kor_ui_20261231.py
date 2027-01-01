@@ -83,7 +83,7 @@ def run(pg, label, vw, vh):
     ok("[%s] 홈에 ‘📚 초등국어캐츠 6학년’ 한 줄 (1,300문항 · 쌍둥이 · 문자강의)" % label,
        any("초등국어캐츠 6학년" in r and "1,300문항" in r and "쌍둥이" in r and "문자강의" in r for r in rows), rows)
 
-    pg.click('#courseGrid [data-cat="elem"]')
+    pg.click('#courseGrid [data-cat="elem"][data-grade="6"]')
     pg.wait_for_selector("#elBody .el-ucard", timeout=8000)
     pg.wait_for_timeout(300)
     ok("[%s] 초등국어캐츠 화면 진입 (home 숨김 · elemView 표시)" % label,
@@ -359,7 +359,7 @@ def full_render_check(pg):
     print("\n===== 전수 렌더 (원문 1,300 + 쌍둥이 1,300) =====")
     pg.goto(BASE + "?demo=1", wait_until="load")
     pg.wait_for_timeout(1800)
-    pg.click('#courseGrid [data-cat="elem"]')
+    pg.click('#courseGrid [data-cat="elem"][data-grade="6"]')
     pg.wait_for_selector("#elBody .el-ucard", timeout=8000)
     res = pg.evaluate("""() => {
       const D = window.KOR_ELEM_6; let n = 0, bad = [];

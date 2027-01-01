@@ -7315,8 +7315,12 @@
           desc: '고1·고2·고3 102회차 · 2023~2026 학평·모평·수능 · 2013~2016 14회차 · EBSi 해설강의·쌍둥이' }) +
         miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="all"', icon: cgIcon('all'), title: '전체 단원',
           desc: ids.length + '단원 · 교과서·개념 한자리' }) +
+        /* 2027-01-01 초등국어캐츠 5학년 — 초등 탭에서만 보인다 (js/elem.js) */
+        (sb === 'ele' ? miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="elem" data-grade="5"', icon: '🌱', title: '초등국어캐츠 5학년',
+          style: '--tc-bg:#EDF8F1;--tc-line:#CBEBD8;--tc-rim:#B3E0C8;--tc-sub:#2E7D5A;--tc-a:#2FAE78',
+          desc: '5-1·5-2 12단원 · 1,296문항 · 쌍둥이 · 문자강의' }) : '') +
         /* 2026-12-31 초등국어캐츠 6학년 — 초등 탭에서만 보인다 (js/elem.js) */
-        (sb === 'ele' ? miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="elem"', icon: '📚', title: '초등국어캐츠 6학년',
+        (sb === 'ele' ? miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="elem" data-grade="6"', icon: '📚', title: '초등국어캐츠 6학년',
           style: '--tc-bg:#FFF3EB;--tc-line:#FBD9C2;--tc-rim:#F8C9A8;--tc-sub:#A85A33;--tc-a:#FF922B',
           desc: '6-1·6-2 12단원 · 1,300문항 · 쌍둥이 · 문자강의' }) : '') +
         miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
@@ -7337,7 +7341,7 @@
           var c = b.getAttribute('data-cat');
           if (c === 'ency') { openEncy(subject); return; }
           if (c === 'mock') { if (window.KorMock) window.KorMock.open(); return; }
-          if (c === 'elem') { if (window.KorElem) window.KorElem.open(); return; }
+          if (c === 'elem') { if (window.KorElem) window.KorElem.open(b.getAttribute('data-grade') || '6'); return; }
           if (c === 'reading') { window.location.href = 'reading.html'; return; }
           mini.lv = c; mini.cat = c;
           miniRender();

@@ -1,37 +1,46 @@
 /* ==========================================================================
-   국어끝판왕 · 초등국어캐츠 6학년 (6-1 · 6-2 · 1~6단원)
+   국어끝판왕 · 초등국어캐츠 5학년 · 6학년 (5-1·5-2 · 6-1·6-2 · 1~6단원)
    --------------------------------------------------------------------------
-   · 홈(초등) 메뉴의 ‘🌱 초등국어캐츠 6학년’ 한 줄에서 들어온다(js/student.js).
-   · 데이터: data/elem_kor_6.js (window.KOR_ELEM_6) — tools/build_elem_kor.py 생성.
-       원문 1,300문항 + 쌍둥이 1,300 + 무음 문자강의 2,600세트([구·주·개·풀·검] · [[BLANK:…]] 순차 잠금)
-       + 그림 PNG 44장(assets/elem/).
-   · 흐름: 학기 [6-1][6-2] → 단원 1~6 → 지문 묶음(세트) 목록 → 문제 풀이.
+   · 홈(초등) 메뉴의 ‘초등국어캐츠 5학년’ · ‘초등국어캐츠 6학년’ 한 줄에서 들어온다(js/student.js).
+   · 데이터(보는 학년만 지연 로딩):
+       data/elem_kor_5.js (window.KOR_ELEM_5) — tools/build_elem_kor5.py 생성.
+         초등국어캐츠 5학년 4권 · 원문 1,296문항 + 쌍둥이 1,296 + 무음 문자강의 2,592세트 + 그림 PNG 52장.
+       data/elem_kor_6.js (window.KOR_ELEM_6) — tools/build_elem_kor.py 생성.
+         초등국어캐츠 6학년 6권 · 원문 1,300문항 + 쌍둥이 1,300 + 무음 문자강의 2,600세트 + 그림 PNG 44장.
+   · 흐름: 학년 카드 [초등 5학년][초등 6학년] → 학기 [5-1][5-2] / [6-1][6-2] → 단원 1~6 → 지문 묶음(세트) → 문제 풀이.
        문제: 발문 · <보기> · 그림 → 객관식(복수 정답 포함)/○×/단답/기호/서술형 채점 →
              정답·해설 → [쌍둥이 문제 →] → [✍ 샤갈쌤 문자강의].
    · 문자강의는 소리 없이 글자로만 본다("audio": null).
        · [[BLANK:값]] 은 ‘□’ 알약으로 가려져 있고 하나씩 눌러 연다(한 번에 다 열기 없음).
        · [검] 단계의 답 빈칸은 [구·주·개·풀] 빈칸을 모두 열어야만 열린다(🔒 → □ 순차 잠금).
-         (6-2 5~6단원처럼 [검]에 빈칸이 없는 강의는 [주]·[풀]의 빈칸만 열면 된다.)
+         (5-2·6-2 일부처럼 [검]에 빈칸이 없는 강의는 마지막 빈칸을 최종 답 빈칸으로 잠근다.)
    · 기록은 이 기기에만(localStorage 'kor.elem.v1').
    ========================================================================== */
 (function () {
   'use strict';
 
   var KEY = 'kor.elem.v1';
-  var SRC = 'data/elem_kor_6.js?v=20261231e1';
+  /* 학년별 데이터 — 보는 학년만 불러온다 */
+  var SRC = { '5': 'data/elem_kor_5.js?v=20270101a', '6': 'data/elem_kor_6.js?v=20261231e1' };
+  var GVAR = { '5': 'KOR_ELEM_5', '6': 'KOR_ELEM_6' };
+  var GRADES = [
+    { id: '5', label: '초등 5학년', short: '5학년', icon: '🌱', qText: '1,296', sems: ['5-1', '5-2'] },
+    { id: '6', label: '초등 6학년', short: '6학년', icon: '📚', qText: '1,300', sems: ['6-1', '6-2'] }
+  ];
+  var BOOK_NAME = { '5-1': '알갱이 국어 5-1', '5-2': '알갱이 국어 5-2', '6-1': '알갱이 국어 6-1', '6-2': '초등국어캐츠 6-2' };
   var IMG = 'assets/elem/';
   var CIRC = ['①', '②', '③', '④', '⑤'];
   var STAGES = ['구', '주', '개', '풀', '검'];
   var STAGE_NAME = { '구': '문제 파악', '주': '자료 읽기', '개': '개념 정리', '풀': '풀이', '검': '정답 확인' };
   var FMT_LABEL = { mc: '객관식', ox: '○×', short: '단답형', order: '기호·단답', essay: '서술형' };
-  var SEM_LABEL = { '6-1': '6-1', '6-2': '6-2' };
+  var SEM_LABEL = { '5-1': '5-1', '5-2': '5-2', '6-1': '6-1', '6-2': '6-2' };
   var BLANK_RE = /\[\[BLANK:([^\[\]]+)\]\]/g;
 
-  var D = null;       /* window.KOR_ELEM_6 */
+  var DATA = { '5': null, '6': null };   /* window.KOR_ELEM_5 · window.KOR_ELEM_6 */
   var rec = {};       /* '책id|세트id|문항id|m' → 1(맞음)·0(틀림) */
   var last = null;    /* 마지막으로 열었던 자리 {sem, unit, set, qi, mode} */
   var dataLoading = false;
-  var S = { view: 'list', sem: '6-1', unit: 0, set: -1, qi: 0, mode: 'main', phase: 'ask',
+  var S = { view: 'list', grade: '6', sem: '6-1', unit: 0, set: -1, qi: 0, mode: 'main', phase: 'ask',
             sel: [], ox: [], text: '', ok: false };
 
   /* 문자강의 모달 상태 */
@@ -57,6 +66,9 @@
   }
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
   function scrollTop() { try { window.scrollTo(0, 0); } catch (e) {} }
+  function gradeOf(sem) { return String(sem || '').charAt(0) === '5' ? '5' : '6'; }
+  function gradeInfo(g) { for (var i = 0; i < GRADES.length; i++) if (GRADES[i].id === g) return GRADES[i]; return GRADES[1]; }
+  function dataOf(sem) { return DATA[gradeOf(sem)] || null; }
 
   /* ---------- 정답 풀이(채점용) ---------- */
   function mcNums(ans) {
@@ -122,22 +134,23 @@
 
   /* ---------- 데이터 열기 ---------- */
   function setsOf(sem, unit) {
-    var out = [];
-    if (!D) return out;
-    (D.books || []).forEach(function (b) {
+    var out = [], d = dataOf(sem);
+    if (!d) return out;
+    (d.books || []).forEach(function (b) {
       if (b.sem !== sem) return;
       (b.sets || []).forEach(function (s) { if (s.unit === unit) out.push({ book: b, set: s }); });
     });
     return out;
   }
   function unitMeta(sem, unit) {
-    var us = (D && D.units && D.units[sem]) || [];
+    var d = dataOf(sem);
+    var us = (d && d.units && d.units[sem]) || [];
     for (var i = 0; i < us.length; i++) if (us[i].no === unit) return us[i];
     return null;
   }
   function semMeta(sem) {
-    var q = 0, sets = 0;
-    ((D && D.units && D.units[sem]) || []).forEach(function (u) { q += u.q; sets += u.sets; });
+    var q = 0, sets = 0, d = dataOf(sem);
+    ((d && d.units && d.units[sem]) || []).forEach(function (u) { q += u.q; sets += u.sets; });
     return { q: q, sets: sets };
   }
   function progressOf(sem, unit) {
@@ -164,17 +177,19 @@
     return { book: c.book, set: c.set, q: q, item: it };
   }
 
-  function ensureData(cb) {
-    if (D || window.KOR_ELEM_6) { D = window.KOR_ELEM_6; cb(); return; }
-    if (dataLoading) { setTimeout(function () { ensureData(cb); }, 120); return; }
-    dataLoading = true;
-    if ($('elBody')) $('elBody').innerHTML = '<div class="el-loading card"><b>📚 초등국어캐츠 6학년</b><span>불러오는 중…</span></div>';
+  function ensureGrade(g, cb) {
+    g = g === '5' ? '5' : '6';
+    var have = DATA[g] || window[GVAR[g]];
+    if (have) { DATA[g] = have; cb(); return; }
+    if (dataLoading === g) { setTimeout(function () { ensureGrade(g, cb); }, 120); return; }
+    dataLoading = g;
+    if ($('elBody')) $('elBody').innerHTML = '<div class="el-loading card"><b>📚 ' + esc(gradeInfo(g).label) + '</b><span>불러오는 중…</span></div>';
     var s = document.createElement('script');
-    s.src = SRC;
+    s.src = SRC[g];
     s.onload = function () {
       dataLoading = false;
-      D = window.KOR_ELEM_6 || null;
-      if (D) cb();
+      DATA[g] = window[GVAR[g]] || null;
+      if (DATA[g]) cb();
       else failLoad();
     };
     s.onerror = function () { dataLoading = false; failLoad(); };
@@ -197,7 +212,7 @@
   }
 
   function render() {
-    if (!D) return;
+    if (!dataOf(S.sem)) return;
     if (S.view === 'solve') renderSolve();
     else if (S.view === 'unit') renderUnit();
     else renderList();
@@ -206,22 +221,33 @@
   /* ---------- 목록: 학기 탭 + 단원 6개 ---------- */
   function renderList() {
     S.view = 'list';
-    D = D || window.KOR_ELEM_6;
-    setHead('초등국어캐츠 6학년', '6-1 · 6-2 · 12단원 · 1,300문항');
+    var d = dataOf(S.sem);
+    if (!d) return;
+    var gi = gradeInfo(S.grade);
+    setHead('초등국어캐츠 ' + gi.short, gi.sems.join(' · ') + ' · 12단원 · ' + gi.qText + '문항');
     setBar('');
     var m = semMeta(S.sem);
-    var imgN = (D.units[S.sem] || []).reduce(function (n, u) { return n + (u.images || 0); }, 0);
-    var html = '<div class="el-tabs" role="tablist" aria-label="학기">' +
-      ['6-1', '6-2'].map(function (sem) {
+    var imgN = (d.units[S.sem] || []).reduce(function (n, u) { return n + (u.images || 0); }, 0);
+    var html = '<div class="el-grades" role="tablist" aria-label="학년">' +
+      GRADES.map(function (g) {
+        var on = S.grade === g.id;
+        return '<button class="el-gcard' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + on +
+          '" data-grade="' + g.id + '">' +
+          '<span class="el-gico" aria-hidden="true">' + g.icon + '</span>' +
+          '<span class="el-gt"><b>' + esc(g.label) + '</b><span>' + g.sems.join(' · ') + ' · 12단원</span></span>' +
+          '<span class="el-gq">' + g.qText + '문항</span></button>';
+      }).join('') + '</div>' +
+      '<div class="el-tabs" role="tablist" aria-label="학기">' +
+      gi.sems.map(function (sem) {
         var on = S.sem === sem;
         return '<button class="el-tab' + (on ? ' on' : '') + '" type="button" role="tab" aria-selected="' + on +
           '" data-sem="' + sem + '">' + SEM_LABEL[sem] + '</button>';
       }).join('') + '</div>' +
-      '<div class="el-bookline">' + (S.sem === '6-1' ? '알갱이 국어 6-1' : '초등국어캐츠 6-2') + ' · 1~6단원 · ' +
+      '<div class="el-bookline">' + (BOOK_NAME[S.sem] || S.sem) + ' · 1~6단원 · ' +
         m.q + '문항 · ' + m.sets + '세트 · 쌍둥이 ' + m.q + ' · 문자강의 ' + (m.q * 2) + '세트' +
         (imgN ? ' · 그림 ' + imgN + '장' : '') + '</div>' +
       '<div class="el-units">';
-    (D.units[S.sem] || []).forEach(function (u) {
+    (d.units[S.sem] || []).forEach(function (u) {
       var p = progressOf(S.sem, u.no);
       var pct = p.total ? Math.round(p.done * 100 / p.total) : 0;
       html += '<button class="el-ucard" type="button" data-unit="' + u.no + '">' +
@@ -234,6 +260,13 @@
     });
     html += '</div>';
     $('elBody').innerHTML = html;
+    all('#elBody [data-grade]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-grade');
+        if (g === S.grade) return;
+        openGrade(g);
+      });
+    });
     all('#elBody [data-sem]').forEach(function (b) {
       b.addEventListener('click', function () {
         var sem = b.getAttribute('data-sem');
@@ -244,6 +277,14 @@
       b.addEventListener('click', function () { openUnit(S.sem, Number(b.getAttribute('data-unit'))); });
     });
     scrollTop();
+  }
+
+  /* 학년 카드 [초등 5학년] ↔ [초등 6학년] — 그 학년 데이터를 (없으면 불러와서) 보여 준다 */
+  function openGrade(g) {
+    S.grade = (g === '5') ? '5' : '6';
+    S.sem = S.grade + '-1';
+    S.view = 'list'; S.unit = 0; S.set = -1; S.qi = 0; S.mode = 'main';
+    ensureGrade(S.grade, function () { loadRec(); renderList(); });
   }
 
   function openUnit(sem, unit) {
@@ -257,12 +298,14 @@
     if (st.passage) {
       var lines = String(st.passage).split('\n').map(trim).filter(function (x) { return x; });
       if (lines.length > 1 && /^(다음|아래|글을|시를)/.test(lines[0]) && lines[0].length < 40) lines.shift();
-      var body = lines.join(' ');
+      var body = lines.join(' ').replace(/<[^>]+>/g, '');
+      /* ‘다음을 보고, 물음에 답하시오.’ 같은 안내문만 있는 지문은 세트 이름으로 쓰지 않는다 */
+      if (/^(다음|아래)[^.。]{0,24}(답하시오|답하세요)/.test(body) && body.length < 42) body = '';
       if (body) return body.length > 34 ? body.slice(0, 34) + '…' : body;
     }
     var q0 = st.qs && st.qs[0];
     if (q0) {
-      var s0 = String(q0.stem || '').replace(/\n/g, ' ').replace(/<[^>]+>/g, '');
+      var s0 = String(q0.stem || '').split('\n')[0].replace(/<[^>]+>/g, '');
       return s0.length > 34 ? s0.slice(0, 34) + '…' : s0;
     }
     return '문항 ' + st.no;
@@ -437,7 +480,9 @@
         var syms = [], re = /[㉠-㉺]/g, mm;
         var src = String(it.stem || '') + ' ' + String(it.box || '') + ' ' + String(c.set.passage || '') + ' ' + String(it.answer || '');
         while ((mm = re.exec(src))) { if (syms.indexOf(mm[0]) < 0) syms.push(mm[0]); }
-        if (syms.length < 2) syms = ['㉠', '㉡', '㉢', '㉣', '㉤'];
+        /* 기호(㉠~㉺)로 답하는 문제에만 기호 단추를 보여 준다 — 낱말로 답하는 ‘차례대로 쓰시오’는 단추 없이 */
+        if (!/[㉠-㉺]/.test(String(it.answer || ''))) syms = [];
+        else if (syms.length < 2) syms = ['㉠', '㉡', '㉢', '㉣', '㉤'];
         syms.sort();
         if (syms.length) {
           html += '<div class="el-syms" role="group" aria-label="기호 입력">' + syms.map(function (sy) {
@@ -787,9 +832,11 @@
   }
 
   /* ---------- 열기·닫기 ---------- */
-  function open() {
+  function open(grade) {
+    var g = (grade === '5' || grade === '6') ? grade : (S.grade || '6');
     if (window.KorApp && window.KorApp.setView) window.KorApp.setView('elem');
-    ensureData(function () {
+    S.grade = g; S.sem = g + '-1';
+    ensureGrade(g, function () {
       loadRec();
       S.view = 'list';
       render();
@@ -838,16 +885,21 @@
   window.KorElem = {
     open: open, close: close, back: back,
     isOpen: function () { return $('elemView') && !$('elemView').hidden; },
-    openUnit: function (sem, unit) { ensureData(function () { loadRec(); openUnit(sem, unit); }); },
+    openGrade: openGrade,
+    openUnit: function (sem, unit) {
+      ensureGrade(gradeOf(sem), function () { loadRec(); S.grade = gradeOf(sem); S.sem = sem; S.unit = unit; openUnit(sem, unit); });
+    },
     openSet: function (sem, unit, si, qi, mode) {
-      ensureData(function () { loadRec(); S.sem = sem; S.unit = unit; openSet(si || 0, qi || 0, mode || 'main'); });
+      ensureGrade(gradeOf(sem), function () {
+        loadRec(); S.grade = gradeOf(sem); S.sem = sem; S.unit = unit; openSet(si || 0, qi || 0, mode || 'main');
+      });
     },
     state: function () {
-      return { view: S.view, sem: S.sem, unit: S.unit, set: S.set, qi: S.qi, mode: S.mode, phase: S.phase, ok: S.ok,
+      return { view: S.view, grade: S.grade, sem: S.sem, unit: S.unit, set: S.set, qi: S.qi, mode: S.mode, phase: S.phase, ok: S.ok,
         lectureOpen: L.open, blanks: L.open ? lecBlanks().length : 0,
         revealed: L.open ? Object.keys(L.rev).length : 0, rec: rec };
     },
-    dataReady: function () { return !!D; },
+    dataReady: function () { return !!(DATA[S.grade] || window[GVAR[S.grade]]); },
     _mcNums: mcNums, _oxBits: oxBits
   };
 
