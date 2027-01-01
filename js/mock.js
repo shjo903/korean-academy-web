@@ -1,5 +1,5 @@
 /* ==========================================================================
-   국어끝판왕 · 모의고사 (고1·고2·고3 116회차 · 2023~2026 학평·모평·수능 + 2013~2016·2022~2023학년도 수능 학평·모평·수능 28회차)
+   국어끝판왕 · 모의고사 (고1·고2·고3 124회차 · 2023~2026 학평·모평·수능 + 2013~2016·2022~2023학년도 수능 학평·모평·수능 36회차)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
    · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20270102mk1', 3: 'data/mock_kor_g3.js?v=20270102mk1' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20270102mk2', 3: 'data/mock_kor_g3.js?v=20270102mk2' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -470,9 +470,13 @@
       if (sel.indexOf(q.no) >= 0) cls += ' sel';
       cells += '<button class="mk-cell ' + cls + '" type="button" data-no="' + q.no + '" aria-pressed="' + (sel.indexOf(q.no) >= 0) + '">' + q.no + '</button>';
     });
+    /* 해설강의 수는 데이터에서 센다 — 강의가 없는 문항이 있으면 ‘N/45’ 로, 하나도 없으면 ‘준비 중’ */
+    var lecN = 0;
+    (exam.questions || []).forEach(function (q) { if (q.lec && q.lec.mp4) lecN++; });
+    var lecTxt = lecN ? ('EBSi 해설강의 ' + lecN + '/' + exam.count) : 'EBSi 해설강의 준비 중';
     var html = '<div class="card pad mk-examcard">' +
       '<div class="mk-examhead"><b>' + esc(exam.title) + '</b>' +
-      '<span>' + exam.count + '문항 · ' + esc(exam.sourceLabel || '') + ' · EBSi 해설강의 ' + exam.count + '/' + exam.count + '</span></div>' +
+      '<span>' + exam.count + '문항 · ' + esc(exam.sourceLabel || '') + ' · ' + lecTxt + '</span></div>' +
       '<div class="mk-areachips">' + Object.keys(exam.areas || {}).map(function (a) { return '<span class="mk-chip">' + esc(a) + ' ' + exam.areas[a] + '</span>'; }).join('') + '</div>' +
       '<div class="mk-exambtns">' +
         '<button class="btn primary lg" id="mkStartAll" type="button">전체 풀기</button>' +
@@ -616,6 +620,7 @@
       '<div class="mk-lecbtns">' +
       (L.mp4 ? '<button class="btn soft" id="mkLecV" type="button">▶ EBSi 해설강의' + (L.sec != null ? ' · ' + fmtSec(L.sec) + '부터' : '') + '</button>' : '') +
       (L.mp3 ? '<button class="btn ghost" id="mkLecA" type="button">🎧 음성만 듣기</button>' : '') +
+      (!L.mp4 && !L.mp3 ? '<span class="mk-lecna">해설강의 준비 중</span>' : '') +
       '</div>' +
       '<div class="mk-lec" id="mkLecBox" hidden></div>' +
       '</section>';
@@ -778,7 +783,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20270102mk1';
+    s.src = 'data/mock_kor_g1.js?v=20270102mk2';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];

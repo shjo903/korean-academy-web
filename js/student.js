@@ -7351,7 +7351,7 @@
           desc: nBook ? nBook + '단원 · ' + esc(bookNames.join(' · ') || '교과서')
                       : '이 과정에는 교과서 단원이 없습니다' }) +
         miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="mock"' + (hasMock ? '' : ' data-none="1"'), icon: cgIcon('mock'), title: '모의고사',
-          desc: hasMock ? '고1·고2·고3 116회차 · 학평·모평·수능' : '이 과정에는 모의고사가 없습니다' }) +
+          desc: hasMock ? '고1·고2·고3 124회차 · 학평·모평·수능' : '이 과정에는 모의고사가 없습니다' }) +
         /* 3행 — 중간기말기출 | 학교 학습지 */
         miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="exam"', icon: cgIcon('exam'), title: '중간기말기출',
           desc: '이 과정에는 기출이 없습니다' }) +
@@ -7433,7 +7433,7 @@
         '<div class="ceb-t">이 과정에는 모의고사가 없습니다</div>' +
         '<div class="ceb-d">모의고사는 고1·고2·고3 전용이에요. 고등 탭에서 볼 수 있어요.</div></div>' +
         miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-goto="mock"', icon: cgIcon('mock'), title: '고등 모의고사 보기',
-          desc: '고1·고2·고3 116회차 · 학평·모평·수능' });
+          desc: '고1·고2·고3 124회차 · 학평·모평·수능' });
       $all('#courseGrid [data-goto="mock"]').forEach(function (b) {
         b.addEventListener('click', function () {
           subject = 'hig'; tabRemember(subject);

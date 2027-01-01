@@ -221,8 +221,8 @@ def run(pg, label, vw, vh, mob):
     pg.click('#subjectTabs [data-sub="hig"]')
     pg.wait_for_timeout(400)
     rows = cards_of(pg)
-    ok("[%s] 고등 홈 — 모의고사 ‘고1·고2·고3 116회차’ · 교과서 없음 안내" % label,
-       rows[2].startswith("모의고사|고1·고2·고3 116회차") and "116회차" in rows[2] and
+    ok("[%s] 고등 홈 — 모의고사 ‘고1·고2·고3 124회차’ · 교과서 없음 안내" % label,
+       rows[2].startswith("모의고사|고1·고2·고3 124회차") and "124회차" in rows[2] and
        rows[1].startswith("교과서|이 과정에는 교과서 단원이 없습니다"), rows)
     check_grid(label, vw)
     # 모의고사 카드 → 진짜 모의고사 화면
