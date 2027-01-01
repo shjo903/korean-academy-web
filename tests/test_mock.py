@@ -60,8 +60,8 @@ def data_tests():
     d = load_data()
     d23 = [x for x in d if x["year"] >= 2023]
     old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2015 학평 2회차(2012~2016 재추출 v2 · 쌍둥이·오답률 없음)
-    ok("1-1 회차 18개 (2023~2026 16 + 2015 학평 2)", len(d) == 18 and len(d23) == 16 and len(old) == 2, (len(d), len(d23), len(old)))
-    ok("1-2 회차마다 45문항 · 합 810", sum(e["count"] for e in d) == 810 and all(e["count"] == 45 for e in d))
+    ok("1-1 회차 20개 (2023~2026 16 + 2015 학평 2 + 2022 학평 2)", len(d) == 20 and len(d23) == 16 and len(old) == 4, (len(d), len(d23), len(old)))
+    ok("1-2 회차마다 45문항 · 합 900", sum(e["count"] for e in d) == 900 and all(e["count"] == 45 for e in d))
     years = sorted(set(e["year"] for e in d23))
     ok("1-3 2023~2026 4개년 각 4회차", years == [2023, 2024, 2025, 2026] and all(sum(1 for e in d23 if e["year"] == y) == 4 for y in years), years)
     bad = []
@@ -96,9 +96,9 @@ def data_tests():
             L = q.get("lec") or {}
             if not L.get("mp4") or not L.get("mp4hd") or L.get("sec") is None:
                 obad.append((e["id"], q["no"], "lec"))
-        if e["id"] not in ("2015-03", "2015-09"):
+        if e["id"] not in ("2015-03", "2015-09", "2022-06", "2022-09"):
             obad.append((e["id"], "id"))
-    ok("1-4b 2015 학평 2회차 90문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    ok("1-4b 2015·2022 학평 4회차 180문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
     # 문법 단독 문항(회차당 3~4개)만 지문이 없고, 나머지 문항은 지문에 연결된다
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("1-5 지문 연결 문항 40개 이상 · 지문 없는 문항은 문법 단독만",
@@ -123,9 +123,11 @@ def data_tests_g2():
     print("\n===== ①-b 고2 데이터 =====\n")
     d = load_data_g2()
     d23 = [x for x in d if x["year"] >= 2023]
-    old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2013~2015 학평 A형 3회차(쌍둥이·오답률 없음)
-    ok("G2-1 회차 21개 (2023~2026 16 + 2013~2015 A/B형 5) · id 는 g2- · grade 2", len(d) == 21 and len(d23) == 16 and len(old) == 5 and all(x["id"].startswith("g2-") and x.get("grade") == 2 for x in d), [x["id"] for x in d[:2]])
-    ok("G2-2 회차마다 45문항 · 합 945", sum(e["count"] for e in d) == 945 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2013~2015 학평 A/B형 5회차 + 2027-01-02 2022 학평 2회차(쌍둥이·오답률 없음)
+    oldAB = [x for x in old if x["year"] < 2022]
+    old22 = [x for x in old if x["year"] == 2022]
+    ok("G2-1 회차 23개 (2023~2026 16 + 2013~2015 A/B형 5 + 2022 학평 2) · id 는 g2- · grade 2", len(d) == 23 and len(d23) == 16 and len(old) == 7 and len(oldAB) == 5 and len(old22) == 2 and all(x["id"].startswith("g2-") and x.get("grade") == 2 for x in d), [x["id"] for x in d[:2]])
+    ok("G2-2 회차마다 45문항 · 합 1,035", sum(e["count"] for e in d) == 1035 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
     years = sorted(set(e["year"] for e in d23))
     ok("G2-3 2023~2026 4개년 각 4회차", years == [2023, 2024, 2025, 2026] and all(sum(1 for e in d23 if e["year"] == y) == 4 for y in years), years)
     bad = []
@@ -148,7 +150,10 @@ def data_tests_g2():
     # 2013~2015 학평 A형 3회차 — 원문 그대로(쌍둥이·오답률 없음) · 선지·정답·해설·출제의도·EBSi 해설강의(1M4)·지문은 전부
     obad = []
     for e in old:
-        if len(e["questions"]) != 45 or len(e["passages"]) < 10 or e.get("elective") not in ("A형", "B형") or e["elective"] not in e["title"]:
+        if e["year"] == 2022:
+            if len(e["questions"]) != 45 or len(e["passages"]) < 10 or e.get("elective") or "국어" not in e["title"]:
+                obad.append((e["id"], "meta"))
+        elif len(e["questions"]) != 45 or len(e["passages"]) < 10 or e.get("elective") not in ("A형", "B형") or e["elective"] not in e["title"]:
             obad.append((e["id"], "meta"))
         for q in e["questions"]:
             if len(q.get("choices") or []) != 5 or not all(c.strip() for c in q["choices"]) or not isinstance(q.get("answer"), int) or not 1 <= q["answer"] <= 5:
@@ -160,9 +165,9 @@ def data_tests_g2():
             L = q.get("lec") or {}
             if not L.get("mp4") or not L.get("mp4hd") or L.get("sec") is None:
                 obad.append((e["id"], q["no"], "lec"))
-        if e["id"] not in ("g2-2013-09-A", "g2-2013-09-B", "g2-2013-11", "g2-2014-09", "g2-2015-09"):
+        if e["id"] not in ("g2-2013-09-A", "g2-2013-09-B", "g2-2013-11", "g2-2014-09", "g2-2015-09", "g2-2022-03", "g2-2022-06"):
             obad.append((e["id"], "id"))
-    ok("G2-4b 2013~2015 학평 A/B형 5회차 225문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    ok("G2-4b 2013~2015 학평 A/B형 5 + 2022 학평 2회차 315문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("G2-5 지문 연결 문항 40개 이상 · 지문 없는 문항은 문법 단독만",
        all(e["count"] - sum(1 for q in e["questions"] if not q.get("pids")) >= 41 for e in d23) and len(orphan) <= 60, len(orphan))
@@ -170,10 +175,10 @@ def data_tests_g2():
     ok("G2-5b 연결된 지문 id 가 모두 passages 안에 있다", not pbad, pbad[:3])
     wrn = [sum(1 for q in x["questions"] if q.get("wr") is not None) for x in d23]
     ok("G2-6 오답률 TOP15 — 회차마다 wr 있는 문항 15개 · 나머지 30개는 null", all(n == 15 for n in wrn) and len(wrn) == 16, wrn)
-    ok("G2-7 고2 16회차는 공통(선택과목 없음) · 2013~2015 3회차는 A형",
+    ok("G2-7 고2 16회차는 공통(선택과목 없음) · 2013~2015 5회차는 A/B형 · 2022 2회차는 공통",
        all("go2" in str(x.get("examId", "")) and str(x.get("examId", "")).rstrip().endswith("국어") for x in d23)
        and not any(w in str(x.get("examId", "")) for x in d23 for w in ("화법과 작문", "언어와 매체"))
-       and all(x.get("elective") in ("A형", "B형") for x in old), [x.get("examId") for x in d[:2]])
+       and all(x.get("elective") in ("A형", "B형") for x in oldAB) and not any(x.get("elective") for x in old22), [x.get("examId") for x in d[:2]])
     # 그림 문항 — 원문 문제지 PDF 에서 잘라 붙인 WebP
     qimg = [(e["id"], q["no"], q["qimg"]) for e in d23 for q in e["questions"] if q.get("qimg")]
     missing = [p for _, _, p in qimg if not (os.path.exists(os.path.join(APP, p)) and os.path.getsize(os.path.join(APP, p)) > 3000)]
@@ -215,10 +220,10 @@ def load_data_g3():
 def data_tests_g3():
     print("\n===== ①-c 고3 데이터 =====\n")
     d = load_data_g3()
-    d23 = [x for x in d if x["year"] >= 2023]
-    old = [x for x in d if x["year"] < 2023]   # 2026-12-29 추가 — 2014 07월 학평 A형 · 2016 09월 모평 국어 2회차(쌍둥이·오답률 없음)
-    ok("G3-1 회차 63개 (2023~2026 56 + 2013 06월·2014 07월·2014 09월 A/B·2015 09월·2016 09월·2017학년도 수능 7) · id 는 g3- · grade 3", len(d) == 63 and len(d23) == 56 and len(old) == 7 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
-    ok("G3-2 회차마다 45문항 · 합 2,835 · 쌍둥이 5,040", sum(e["count"] for e in d) == 2835 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
+    d23 = [x for x in d if x["year"] >= 2023 and x["id"] != "g3-2023-11-eon"]   # 2027-01-02: 2023학년도 수능 언어와 매체(g3-2023-11-eon)는 원문 세트(구 회차 묶음)로 본다
+    old = [x for x in d if x not in d23]   # 2013~2016 7회차 + 2022 학평·모평 9 + 2023학년도 수능 1 = 17회차(쌍둥이·오답률 없음)
+    ok("G3-1 회차 73개 (2023~2026 56 + 2013~2016 7 + 2022 9 + 2023학년도 수능 1) · id 는 g3- · grade 3", len(d) == 73 and len(d23) == 56 and len(old) == 17 and all(x["id"].startswith("g3-") and x.get("grade") == 3 for x in d), [x["id"] for x in d[:2]])
+    ok("G3-2 회차마다 45문항 · 합 3,285 · 쌍둥이 5,040", sum(e["count"] for e in d) == 3285 and all(e["count"] == 45 and len(e["questions"]) == 45 for e in d))
     months = sorted(set((e["year"], e["monthNo"]) for e in d23))
     want_months = [(2023, 3), (2023, 4), (2023, 6), (2023, 7), (2023, 9), (2023, 10), (2024, 3), (2024, 4), (2024, 6), (2024, 7), (2024, 9), (2024, 10), (2024, 11),
                    (2025, 3), (2025, 5), (2025, 6), (2025, 7), (2025, 9), (2025, 10), (2025, 11), (2026, 3), (2026, 5), (2026, 6), (2026, 7), (2026, 9), (2026, 10), (2026, 11), (2027, 11)]
@@ -242,7 +247,9 @@ def data_tests_g3():
                 bad.append((e["id"], q["no"], "lec"))
     ok("G3-4 2023~2026 2,520문항 선지5·정답·해설·출제의도·쌍둥이2·해설강의 전부 · 쌍둥이 5,040", not bad, bad[:5])
     # 2014 07월 학평 A형(g3-2014-07) · 2016 09월 모평 국어(g3-2016-09) — 원문 그대로(쌍둥이·오답률 없음)
-    leg_meta = {"g3-2013-06-A": (14, "A형"), "g3-2014-07": (14, "A형"), "g3-2014-09-A": (12, "A형"), "g3-2014-09-B": (12, "B형"), "g3-2015-09-A": (12, "A형"), "g3-2016-09": (12, None), "g3-2016-11": (11, None)}
+    leg_meta = {"g3-2013-06-A": (14, "A형"), "g3-2014-07": (14, "A형"), "g3-2014-09-A": (12, "A형"), "g3-2014-09-B": (12, "B형"), "g3-2015-09-A": (12, "A형"), "g3-2016-09": (12, None), "g3-2016-11": (11, None),
+                "g3-2022-03-hwa": (11, "화법과 작문"), "g3-2022-03-eon": (11, "언어와 매체"), "g3-2022-06-eon": (11, "언어와 매체"), "g3-2022-07-hwa": (11, "화법과 작문"), "g3-2022-07-eon": (11, "언어와 매체"),
+                "g3-2022-09-hwa": (11, "화법과 작문"), "g3-2022-09-eon": (11, "언어와 매체"), "g3-2022-10-hwa": (11, "화법과 작문"), "g3-2022-10-eon": (11, "언어와 매체"), "g3-2023-11-eon": (11, "언어와 매체")}
     obad = []
     for e in old:
         npass, el = leg_meta.get(e["id"], (0, "?"))
@@ -260,7 +267,7 @@ def data_tests_g3():
             L = q.get("lec") or {}
             if not L.get("mp4") or not L.get("mp4hd") or L.get("sec") is None:
                 obad.append((e["id"], q["no"], "lec"))
-    ok("G3-4b 2013~2016 학평·모평·수능 7회차 315문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문(14·14·12·12·12·12·11) 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
+    ok("G3-4b 2013~2016·2022~2023학년도 수능 17회차 765문항 — 선지5·정답·해설·출제의도·해설강의(1M4)·지문 전부 · 쌍둥이·오답률 없음", not obad, obad[:5])
     orphan = [q["no"] for e in d23 for q in e["questions"] if not q.get("pids")]
     ok("G3-5 지문 연결 42개 이상 · 지문 없는 문항은 언어와 매체 문법 단독(37~39)만",
        all(45 - sum(1 for q in e["questions"] if not q.get("pids")) >= 42 for e in d23) and len(orphan) == 84, len(orphan))
@@ -455,7 +462,7 @@ def run(pg, label, vw, vh):
     pg.click('#subjectTabs [data-sub="hig"]')
     pg.wait_for_timeout(400)
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] 고등 탭 모의고사 카드 설명 (고1·고2·고3 102회차)" % label, "102회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
+    ok("[%s] 고등 탭 모의고사 카드 설명 (고1·고2·고3 116회차)" % label, "116회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)

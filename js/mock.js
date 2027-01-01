@@ -1,5 +1,5 @@
 /* ==========================================================================
-   국어끝판왕 · 모의고사 (고1·고2·고3 102회차 · 2023~2026 학평·모평·수능 + 2013~2016 학평·모평 14회차)
+   국어끝판왕 · 모의고사 (고1·고2·고3 116회차 · 2023~2026 학평·모평·수능 + 2013~2016·2022~2023학년도 수능 학평·모평·수능 28회차)
    --------------------------------------------------------------------------
    · 홈 메뉴 ‘교과서 → 문제집 → 모의고사’ 차례의 ‘모의고사’ 한 줄에서 들어온다.
    · 회차 목록 → 회차(문항 선택·오답률) → 풀이(지문 · 발문 · 5지선다 · 채점 ·
@@ -29,7 +29,7 @@
   var grade = 1;            /* 지금 보는 학년: 1 = 고1, 2 = 고2, 3 = 고3 */
   var gradeData = { 1: null, 2: null, 3: null };  /* 학년별 회차 배열 (고2·고3은 [고2]/[고3]를 누를 때 내려받는다) */
   var gradeLoading = { 2: false, 3: false };
-  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20261231mk6', 3: 'data/mock_kor_g3.js?v=20261231mk6' };
+  var gradeSrc = { 2: 'data/mock_kor_g2.js?v=20270102mk1', 3: 'data/mock_kor_g3.js?v=20270102mk1' };
   var gradeVar = { 2: 'KOR_MOCKS_G2', 3: 'KOR_MOCKS_G3' };
   var view = 'list';        /* list | exam | solve */
   var exam = null;          /* 지금 연 회차 */
@@ -267,7 +267,7 @@
       }).join('') + '</div></div>' +
       '<div class="mk-intro card"><b>📝 ' + gl + ' 국어 모의고사</b>' +
       '<span>' + (grade === 3 ? '화법과 작문 · 언어와 매체 선택과목별 회차. ' : '') + 'EBSi 해설강의 · 쌍둥이 문제 2개씩 · 오답률 TOP15 포함. 회차를 골라 전체를 풀거나, 문항 선택과 오답률 상·하 TOP으로 원하는 문항만 골라 풀 수 있어요.' +
-      (mocks.some(function (e) { return e.questions && e.questions[0] && !e.questions[0].t1; }) ? ' 2013~2016 학평·모평은 원문 그대로(쌍둥이·오답률 없음).' : '') + '</span></div>';
+      (mocks.some(function (e) { return e.questions && e.questions[0] && !e.questions[0].t1; }) ? ' 2013~2016·2022 학평·모평·수능은 원문 그대로(쌍둥이·오답률 없음).' : '') + '</span></div>';
     years.forEach(function (y) {
       html += '<div class="mk-year"><span>' + y + '학년도</span><i></i><em>' + mocks.filter(function (e) { return e.year === y; }).length + '회차</em></div>';
       mocks.filter(function (e) { return e.year === y; }).forEach(function (e) {
@@ -619,7 +619,7 @@
       '</div>' +
       '<div class="mk-lec" id="mkLecBox" hidden></div>' +
       '</section>';
-    /* 쌍둥이 — 없는 회차(2013~2016 원문 그대로 탑재분)는 칸을 그리지 않는다 */
+    /* 쌍둥이 — 없는 회차(2013~2016·2022 원문 그대로 탑재분)는 칸을 그리지 않는다 */
     if (q.t1 || q.t2) {
       h += '<section class="card pad mk-twins" id="mkTwins">' +
         '<div class="mk-expl-h"><b>👯 쌍둥이 문제</b><span>' + (x.ok ? '정답이어도 한 번 더 확인해 보세요.' : '틀렸어요 — 같은 개념의 쌍둥이로 바로 확인해요.') + '</span></div>' +
@@ -778,7 +778,7 @@
     if (dataLoading) return;
     dataLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/mock_kor_g1.js?v=20261231mk6';
+    s.src = 'data/mock_kor_g1.js?v=20270102mk1';
     s.onload = function () {
       dataLoading = false;
       gradeData[1] = window.KOR_MOCKS || [];

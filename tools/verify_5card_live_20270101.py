@@ -106,8 +106,8 @@ def run(pg, label, vw, vh):
     pg.click('#subjectTabs [data-sub="hig"]')
     pg.wait_for_timeout(450)
     rows = pg.eval_on_selector_all("#courseGrid > .mrow.cg-big", "e=>e.slice(0,5).map(x=>x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] 고등 탭 — 모의고사 ‘고1·고2·고3 102회차’ · 같은 그리드" % label,
-       rows[2].startswith("모의고사|고1·고2·고3 102회차") and pg.evaluate(GEOM_JS)[0]["w"] > pg.evaluate(GEOM_JS)[1]["w"])
+    ok("[%s] 고등 탭 — 모의고사 ‘고1·고2·고3 116회차’ · 같은 그리드" % label,
+       rows[2].startswith("모의고사|고1·고2·고3 116회차") and pg.evaluate(GEOM_JS)[0]["w"] > pg.evaluate(GEOM_JS)[1]["w"])
     pg.screenshot(path=os.path.join(OUT, "live-%s-home-hig.png" % label))
 
     pg.click('#subjectTabs [data-sub="ele"]')
