@@ -17,6 +17,10 @@ import os
 import socketserver
 import threading
 import time
+import datetime
+_TODAY = datetime.date.today()
+TODAY_ISO = _TODAY.isoformat()
+TODAY_KO = '%d년 %d월 %d일' % (_TODAY.year, _TODAY.month, _TODAY.day)
 
 from playwright.sync_api import sync_playwright
 
@@ -314,7 +318,7 @@ def run_reading(pg, label, vw, vh, shots):
     pg.click('#rdStars .rd-star[data-star="5"]')
     pg.wait_for_timeout(80)
     ok("[%s] L3 별 5개 켜짐" % label, len(pg.query_selector_all("#rdStars .rd-star.on")) == 5 and "5 / 5" in pg.inner_text("#rdStarNote"))
-    ok("[%s] L4 완독 날짜 기본값 오늘" % label, pg.input_value("#rdDate") == "2026-12-25", pg.input_value("#rdDate"))
+    ok("[%s] L4 완독 날짜 기본값 오늘" % label, pg.input_value("#rdDate") == TODAY_ISO, pg.input_value("#rdDate"))
     pg.click("#rdSave")
     pg.wait_for_timeout(450)
     ok("[%s] L4-1 완독 기록에 점수·통과 배지·4영역 막대" % label,
@@ -370,7 +374,7 @@ def run_reading(pg, label, vw, vh, shots):
     rtxt = pg.evaluate("window.ReadingApp.reportTextOf(window.ReadingStore.allEntries()[0])")
     ok("[%s] C2 리포트 글 — 책·단계·퀴즈점수·4영역·별점·완독일·독후감" % label,
        "강아지똥" in rtxt and "1단계" in rtxt and "4/5" in rtxt and "80점" in rtxt and
-       "4영역" in rtxt and "어휘" in rtxt and "5/5" in rtxt and "2026년 12월 25일" in rtxt and "내 독후감:" in rtxt, rtxt)
+       "4영역" in rtxt and "어휘" in rtxt and "5/5" in rtxt and TODAY_KO in rtxt and "내 독후감:" in rtxt, rtxt)
     ok("[%s] C3 복사된 글자도 같은 리포트" % label, (not clip) or clip.strip() == rtxt.strip(), clip[:80])
 
     pg.reload(wait_until="load")
