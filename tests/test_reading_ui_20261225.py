@@ -496,11 +496,12 @@ with sync_playwright() as p:
     pg4.wait_for_timeout(1800)
     ok("H1 데모 홈 진입", pg4.evaluate("window.KorApp.state().view") == "home", pg4.evaluate("window.KorApp.state().view"))
     rows = pg4.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
-    ok("H2 기존 첫 타일 순서 유지 (교과서 → 개념·유형 → 모의고사)",
-       len(rows) >= 4 and rows[0].startswith("교과서 단원") and rows[1].startswith("개념·유형 단원") and rows[2].startswith("모의고사"), rows[:4])
+    ok("H2 홈 5카드 순서 (문제집 → 교과서 → 모의고사 → 중간기말기출 → 학교 학습지)",
+       len(rows) >= 5 and rows[0].startswith("문제집|") and rows[1].startswith("교과서|") and rows[2].startswith("모의고사|") and
+       rows[3].startswith("중간기말기출|") and rows[4].startswith("학교 학습지|"), rows[:6])
     ok("H3 📖 독서 진입 카드 (리드인 스타일 필독서 · 퀴즈 · 독후감)",
        any("📖" in r and "독서" in r and "리드인 스타일 필독서 · 퀴즈 · 독후감" in r for r in rows), rows)
-    ok("H4 홈 카드 큰 타일 6번째 (영역별 다음 · 보조 줄 앞)", len(rows) > 5 and "📖" in rows[5] and "독서" in rows[5] and "리드인" in rows[5], rows[:7])
+    ok("H4 홈 카드 독서 — 5카드·전체 단원·영역별 다음 · 보조 줄 앞", len(rows) > 7 and "📖" in rows[7] and "독서" in rows[7] and "리드인" in rows[7], rows[:9])
     pg4.screenshot(path=os.path.join(SHOTS, "08-home-card-390.png"), full_page=True)
     pg4.click('#courseGrid [data-cat="reading"]')
     pg4.wait_for_timeout(700)

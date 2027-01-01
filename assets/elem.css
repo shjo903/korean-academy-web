@@ -71,6 +71,20 @@
 .el-chev { flex: 0 0 auto; font-size: 20px; font-weight: 900; color: var(--sev-sub); }
 .el-set.done .el-chev { color: var(--p8, #40916C); }
 
+/* ---------- 단원: 묶음(소단원·유형 / 지문) 카드 — 2027-01-01 ---------- */
+.el-groups { display: flex; flex-direction: column; gap: 9px; }
+.el-grp { width: 100%; display: flex; align-items: center; gap: 11px; padding: 13px 12px 13px 13px; border: 0; border-radius: 18px;
+  background: #fff; box-shadow: 0 3px 12px rgba(80, 70, 120, .055); text-align: left; cursor: pointer; }
+.el-grp:hover { box-shadow: 0 7px 18px rgba(80, 70, 120, .1); }
+.el-grp:active { transform: scale(.995); }
+.el-gno { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--tone-bg, #FFF3EB); color: var(--tone-ink, #B45309); font-weight: 900; font-size: 20px; letter-spacing: -.02em; }
+.el-grp .el-st b { font-size: 18px; }
+.el-grp .el-sd { font-size: 12.5px; }
+.el-grp .el-go { font-size: 13px; padding: 6px 10px; }
+.el-grp.done .el-chev { color: var(--p8, #40916C); }
+.el-groups .el-grp + .el-grp { margin-top: 0; }
+
 /* ---------- 문제 풀이 ---------- */
 .el-passage { margin: 0 0 10px; padding: 14px 16px 16px; border-radius: 20px; background: #fff;
   border-left: 6px solid var(--tone, #FF922B); box-shadow: 0 6px 18px rgba(90, 70, 140, .06); }
@@ -224,6 +238,11 @@ body.el-lec-on { overflow: hidden; }
   .el-oxbtn { width: 46px; height: 46px; font-size: 22px; }
   .el-ud { font-size: 12px; }
   .el-ut b { font-size: 17.5px; }
+  .el-gno { width: 40px; height: 40px; border-radius: 13px; font-size: 18px; }
+  .el-grp { gap: 9px; padding: 12px 10px 12px 11px; }
+  .el-grp .el-st b { font-size: 16.5px; }
+  .el-grp .el-go { font-size: 12px; padding: 5px 8px; }
+  .el-grp .el-chev { font-size: 18px; }
   .el-lec-stx { font-size: 17px; }
   #elemView .el-bar .inner .btn { font-size: 15px; }
 }

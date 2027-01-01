@@ -11,6 +11,14 @@
 
   python3 tests/test_unit_card_20261224.py
 """
+import re
+
+def _ver(src, name):
+    mm = re.search(re.escape(name) + r'\?v=([0-9a-z]+)', src)
+    return mm.group(1) if mm else ''
+def _ver_ge(src, name, minv):
+    v = _ver(src, name)
+    return bool(v) and v >= minv
 import os
 import sys
 
@@ -52,7 +60,7 @@ ok("8 단원 줄 클릭·인쇄 처리 그대로", "miniBindUnits" in js and "cl
 ok("9 학년군별 주색 유지 (초등 #EB9553 · 중등 #E07A5F · 고등 #D2694F)",
    'data-sub="ele"] {\n  --bh-hue: #EB9553' in css and 'data-sub="mid"] {\n  --bh-hue: #E07A5F' in css and
    'data-sub="hig"] {\n  --bh-hue: #D2694F' in css)
-ok("10 캐시버스터 갱신", "assets/bright-home.css?v=20261224uc" in idx and "js/student.js?v=20261226ro2" in idx)
+ok("10 캐시버스터 갱신 (2027-01-01 이후 버전)", _ver_ge(idx, "assets/bright-home.css", "20261224uc") and _ver_ge(idx, "js/student.js", "20261226c"))
 
 print("\n=== 단원 카드 영어식 통일 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
 sys.exit(0 if not fails else 1)

@@ -150,10 +150,15 @@ with sync_playwright() as p:
     pg.screenshot(path=os.path.join(SHOTS, "korean-02-home-after-trial.png"))
 
     # ---------- 2. 인쇄 버튼 ----------
-    pg.wait_for_selector("[data-print]", timeout=5000)
-    n_print = pg.eval_on_selector_all("[data-print]", "els => els.length")
+    # 2027-01-01 — 홈 루트는 5카드라 단원 줄이 없다. 문제집 → 개념·유형 단원 목록의 단원 카드에서 🖨 를 누른다.
+    pg.click('#courseGrid [data-cat="workbook"]')
+    pg.wait_for_timeout(400)
+    pg.click('#courseGrid [data-cat="common"]')
+    pg.wait_for_selector("#courseGrid [data-print]", timeout=6000)
+    pg.wait_for_timeout(300)
+    n_print = pg.eval_on_selector_all("#courseGrid [data-print]", "els => els.length")
     ok("단원 카드마다 🖨 버튼", n_print > 0, n_print)
-    pg.click("[data-print]")
+    pg.click("#courseGrid [data-print]")
     pg.wait_for_timeout(400)
     ok("인쇄 시트 뜸", pg.is_visible("#printSheet"))
     body_txt = pg.inner_text("#printSheet")

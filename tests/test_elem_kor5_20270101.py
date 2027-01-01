@@ -307,27 +307,28 @@ html = read("index.html")
 js = read("js/elem.js")
 css = read("assets/elem.css")
 sj = read("js/student.js")
-ok("26 index.html — #elemView · elem.css?v=20270101a · js/elem.js?v=20270101a · student.js?v=20270101a",
-   'id="elemView"' in html and "assets/elem.css?v=20270101a" in html and "js/elem.js?v=20270101a" in html and
-   "js/student.js?v=20270101a" in html and html.find("assets/elem.css") < html.find("js/elem.js"))
+ok("26 index.html — #elemView · elem.css?v=20270101b · js/elem.js?v=20270101b · student.js?v=20270101b",
+   'id="elemView"' in html and "assets/elem.css?v=20270101b" in html and "js/elem.js?v=20270101b" in html and
+   "js/student.js?v=20270101b" in html and html.find("assets/elem.css") < html.find("js/elem.js"))
 ok("27 student.js — setView('elem') 로 #elemView 를 켠다", "show('elemView', v === 'elem')" in sj and "setView('elem')" in js)
-ok("28 홈 메뉴 — 초등 탭에서만 5학년(🌱)·6학년(📚) 두 줄, 누르면 그 학년으로 연다 (data-cat=\"elem\" data-grade)",
-   'data-cat="elem" data-grade="5"' in sj and 'data-cat="elem" data-grade="6"' in sj and
-   "title: '초등국어캐츠 5학년'" in sj and "title: '초등국어캐츠 6학년'" in sj and
-   "5-1·5-2 12단원 · 1,296문항 · 쌍둥이 · 문자강의" in sj and "6-1·6-2 12단원 · 1,300문항" in sj and
-   "(sb === 'ele' ?" in sj and sj.count("(sb === 'ele' ?") >= 2 and
-   "window.KorElem.open(b.getAttribute('data-grade') || '6')" in sj)
+ok("28 홈 메뉴 — 문제집 안·초등 탭에서만 알갱이 국어 5학년(🌱)·6학년(📚) 두 줄, 누르면 그 학년으로 연다 (data-elem)",
+   'data-elem="5"' in sj and 'data-elem="6"' in sj and
+   "title: '알갱이 국어 5학년'" in sj and "title: '알갱이 국어 6학년'" in sj and
+   "5-1 · 5-2 · 12단원 · 1,296문항 · 쌍둥이 · 문자강의" in sj and "6-1 · 6-2 · 12단원 · 1,300문항" in sj and
+   "sb === 'ele'" in sj and
+   "window.KorElem.open(b.getAttribute('data-elem'))" in sj and
+   "초등국어캐츠" not in sj and "초등국어캐츠" not in js)
 ok("29 elem.js — 학년별 데이터 지연 로딩 (window.KOR_ELEM_5 · window.KOR_ELEM_6 · 보는 학년만)",
    "window.KOR_ELEM_5 = " in src_data and "'5': 'data/elem_kor_5.js?v=20270101a'" in js and
    "'6': 'data/elem_kor_6.js?v=20261231e1'" in js and "function ensureGrade(g, cb)" in js and
    "var DATA = { '5': null, '6': null }" in js and "function dataOf(sem)" in js)
-ok("30 elem.js — 학년 카드 [초등 5학년][초등 6학년] · 학기 탭 · 단원 카드",
+ok("30 elem.js — 학년 카드 [알갱이 국어 5학년][알갱이 국어 6학년] · 학기 탭 · 단원 카드",
    all(x in js for x in ("el-grades", "el-gcard", "data-grade", "function openGrade(g)", "el-tab", "el-ucard",
-                         "초등 5학년", "초등 6학년", "5-1", "5-2")) and
+                         "알갱이 국어 5학년", "알갱이 국어 6학년", "5-1", "5-2")) and
    ".el-grades {" in css and ".el-gcard {" in css and ".el-gcard.on {" in css and
    "GRADES.map" in js and "\" data-grade=\"' + g.id" in js)
 ok("31 elem.js — 학습 화면 요소(단원 카드·세트·지문·문제·쌍둥이·문자강의)",
-   all(x in js for x in ('el-ucard', 'el-set', 'el-passage', 'el-qcard', 'el-choice', 'el-oxbtn',
+   all(x in js for x in ('el-ucard', 'el-grp', 'el-passage', 'el-qcard', 'el-choice', 'el-oxbtn',
                          'el-imgs', '쌍둥이 문제 →', '샤갈쌤 문자강의')))
 ok("32 elem.js — 문제 시작은 맨 위로 (scrollTop)", "function scrollTop()" in js and "scrollTop();" in js)
 ok("33 elem.js — 그림 경로 assets/elem/ + lazy", "var IMG = 'assets/elem/'" in js and 'loading="lazy"' in js)
@@ -352,8 +353,10 @@ ok("40 외부 URL·외부 라이브러리 없음 (elem.js · elem.css)",
 ok("41 테스트 훅 — window.KorElem {open, openGrade, state(grade), openUnit, openSet}",
    all(k in js for k in ("window.KorElem", "open: open", "openGrade: openGrade", "grade: S.grade",
                          "state: function", "openUnit: function", "openSet: function")))
-ok("42 세트 이름에 HTML 태그(<b>)·안내문 ‘다음을 보고…’ 노출 방지",
-   "lines.join(' ').replace(/<[^>]+>/g, '')" in js and "안내문만 있는 지문은 세트 이름으로 쓰지 않는다" in js)
+ok("42 묶음 이름에 HTML 태그(<b>)·안내문 ‘다음을 보고…’ 노출 방지 (plainPassage · passageLabel 이 안내문 첫 줄을 버린다)",
+   "function plainPassage(s) { return String(s == null ? '' : s).replace(/<[^>]+>/g, ''); }" in js and
+   "function passageLabel(passage, title)" in js and "/^(다음|아래)/.test(lines[0])" in js and
+   "function buildGroups(sem, unit)" in js)
 
 print("\n=== 초등국어캐츠 5학년 데이터·정적 검증 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
 if fails:

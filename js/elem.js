@@ -1,13 +1,14 @@
 /* ==========================================================================
-   국어끝판왕 · 초등국어캐츠 5학년 · 6학년 (5-1·5-2 · 6-1·6-2 · 1~6단원)
+   국어끝판왕 · 알갱이 국어 5학년 · 6학년 (5-1·5-2 · 6-1·6-2 · 1~6단원)
    --------------------------------------------------------------------------
-   · 홈(초등) 메뉴의 ‘초등국어캐츠 5학년’ · ‘초등국어캐츠 6학년’ 한 줄에서 들어온다(js/student.js).
+   · 홈(초등) 문제집 안의 ‘알갱이 국어 5학년’ · ‘알갱이 국어 6학년’ 에서 들어온다(js/student.js).
    · 데이터(보는 학년만 지연 로딩):
        data/elem_kor_5.js (window.KOR_ELEM_5) — tools/build_elem_kor5.py 생성.
-         초등국어캐츠 5학년 4권 · 원문 1,296문항 + 쌍둥이 1,296 + 무음 문자강의 2,592세트 + 그림 PNG 52장.
+         알갱이 국어 5학년 4권 · 원문 1,296문항 + 쌍둥이 1,296 + 무음 문자강의 2,592세트 + 그림 PNG 52장.
        data/elem_kor_6.js (window.KOR_ELEM_6) — tools/build_elem_kor.py 생성.
-         초등국어캐츠 6학년 6권 · 원문 1,300문항 + 쌍둥이 1,300 + 무음 문자강의 2,600세트 + 그림 PNG 44장.
-   · 흐름: 학년 카드 [초등 5학년][초등 6학년] → 학기 [5-1][5-2] / [6-1][6-2] → 단원 1~6 → 지문 묶음(세트) → 문제 풀이.
+         알갱이 국어 6학년 6권 · 원문 1,300문항 + 쌍둥이 1,300 + 무음 문자강의 2,600세트 + 그림 PNG 44장.
+   · 흐름: 학년 카드 [알갱이 국어 5학년][알갱이 국어 6학년] → 학기 [5-1][5-2] / [6-1][6-2] → 단원 1~6
+              → 묶음(소단원·유형 / 지문별) → 그 묶음 문제를 차례로 풀이.
        문제: 발문 · <보기> · 그림 → 객관식(복수 정답 포함)/○×/단답/기호/서술형 채점 →
              정답·해설 → [쌍둥이 문제 →] → [✍ 샤갈쌤 문자강의].
    · 문자강의는 소리 없이 글자로만 본다("audio": null).
@@ -24,10 +25,10 @@
   var SRC = { '5': 'data/elem_kor_5.js?v=20270101a', '6': 'data/elem_kor_6.js?v=20261231e1' };
   var GVAR = { '5': 'KOR_ELEM_5', '6': 'KOR_ELEM_6' };
   var GRADES = [
-    { id: '5', label: '초등 5학년', short: '5학년', icon: '🌱', qText: '1,296', sems: ['5-1', '5-2'] },
-    { id: '6', label: '초등 6학년', short: '6학년', icon: '📚', qText: '1,300', sems: ['6-1', '6-2'] }
+    { id: '5', label: '알갱이 국어 5학년', short: '5학년', icon: '🌱', qText: '1,296', sems: ['5-1', '5-2'] },
+    { id: '6', label: '알갱이 국어 6학년', short: '6학년', icon: '📚', qText: '1,300', sems: ['6-1', '6-2'] }
   ];
-  var BOOK_NAME = { '5-1': '알갱이 국어 5-1', '5-2': '알갱이 국어 5-2', '6-1': '알갱이 국어 6-1', '6-2': '초등국어캐츠 6-2' };
+  var BOOK_NAME = { '5-1': '알갱이 국어 5-1', '5-2': '알갱이 국어 5-2', '6-1': '알갱이 국어 6-1', '6-2': '알갱이 국어 6-2' };
   var IMG = 'assets/elem/';
   var CIRC = ['①', '②', '③', '④', '⑤'];
   var STAGES = ['구', '주', '개', '풀', '검'];
@@ -41,7 +42,7 @@
   var last = null;    /* 마지막으로 열었던 자리 {sem, unit, set, qi, mode} */
   var dataLoading = false;
   var S = { view: 'list', grade: '6', sem: '6-1', unit: 0, set: -1, qi: 0, mode: 'main', phase: 'ask',
-            sel: [], ox: [], text: '', ok: false };
+            sel: [], ox: [], text: '', ok: false, group: -1 };
 
   /* 문자강의 모달 상태 */
   var L = { open: false, key: '', rev: {}, steps: [], label: '' };
@@ -224,7 +225,7 @@
     var d = dataOf(S.sem);
     if (!d) return;
     var gi = gradeInfo(S.grade);
-    setHead('초등국어캐츠 ' + gi.short, gi.sems.join(' · ') + ' · 12단원 · ' + gi.qText + '문항');
+    setHead('알갱이 국어 ' + gi.short, gi.sems.join(' · ') + ' · 12단원 · ' + gi.qText + '문항');
     setBar('');
     var m = semMeta(S.sem);
     var imgN = (d.units[S.sem] || []).reduce(function (n, u) { return n + (u.images || 0); }, 0);
@@ -244,7 +245,7 @@
           '" data-sem="' + sem + '">' + SEM_LABEL[sem] + '</button>';
       }).join('') + '</div>' +
       '<div class="el-bookline">' + (BOOK_NAME[S.sem] || S.sem) + ' · 1~6단원 · ' +
-        m.q + '문항 · ' + m.sets + '세트 · 쌍둥이 ' + m.q + ' · 문자강의 ' + (m.q * 2) + '세트' +
+        m.q + '문항 · 쌍둥이 ' + m.q + ' · 문자강의 ' + (m.q * 2) + '세트' +
         (imgN ? ' · 그림 ' + imgN + '장' : '') + '</div>' +
       '<div class="el-units">';
     (d.units[S.sem] || []).forEach(function (u) {
@@ -253,7 +254,7 @@
       html += '<button class="el-ucard" type="button" data-unit="' + u.no + '">' +
         '<span class="el-uno">' + u.no + '</span>' +
         '<span class="el-ut"><b>' + esc(u.title) + '</b>' +
-        '<span class="el-ud">' + u.q + '문항 · ' + u.sets + '세트 · 쌍둥이 ' + u.q + ' · 문자강의 ' + (u.q * 2) + '세트' +
+        '<span class="el-ud">' + u.q + '문항 · 쌍둥이 ' + u.q + ' · 문자강의 ' + (u.q * 2) + '세트' +
           (u.images ? ' · 그림 ' + u.images + '장' : '') + '</span></span>' +
         '<span class="el-go' + (pct >= 100 ? ' done' : '') + '">' + (p.done ? pct + '%' : '시작') + '</span>' +
       '</button>';
@@ -279,7 +280,7 @@
     scrollTop();
   }
 
-  /* 학년 카드 [초등 5학년] ↔ [초등 6학년] — 그 학년 데이터를 (없으면 불러와서) 보여 준다 */
+  /* 학년 카드 [알갱이 국어 5학년] ↔ [알갱이 국어 6학년] — 그 학년 데이터를 (없으면 불러와서) 보여 준다 */
   function openGrade(g) {
     S.grade = (g === '5') ? '5' : '6';
     S.sem = S.grade + '-1';
@@ -292,23 +293,69 @@
     renderUnit();
   }
 
-  /* ---------- 단원: 지문 묶음(세트) 목록 ---------- */
-  function setLabel(st) {
-    if (st.title) return st.title;
-    if (st.passage) {
-      var lines = String(st.passage).split('\n').map(trim).filter(function (x) { return x; });
-      if (lines.length > 1 && /^(다음|아래|글을|시를)/.test(lines[0]) && lines[0].length < 40) lines.shift();
-      var body = lines.join(' ').replace(/<[^>]+>/g, '');
-      /* ‘다음을 보고, 물음에 답하시오.’ 같은 안내문만 있는 지문은 세트 이름으로 쓰지 않는다 */
-      if (/^(다음|아래)[^.。]{0,24}(답하시오|답하세요)/.test(body) && body.length < 42) body = '';
-      if (body) return body.length > 34 ? body.slice(0, 34) + '…' : body;
-    }
+  /* ---------- 단원: 묶음(소단원·유형 / 지문) 목록 ----------
+     2027-01-01 — 문항별(01~02, 03, 04~05 …) 나열 대신 학생이 이해하기 쉬운 '묶음'으로 묶는다.
+      ① 교재에 section 이 여럿이면(예: 6-2 평가 문제집 '필수문제 / 실력문제 / 단원평가',
+         '20강 … / 필수문제') → 소단원(강)·유형별
+      ② 아니면 → 지문(글감)별. 같은 지문(같은 이야기의 다른 부분 포함)에서 나온 세트를 한 묶음으로,
+         지문이 없는 단독 문제는 바로 앞 지문 묶음에 붙인다.
+     묶음은 화면에서만 만드는 것이라 저장 키(book.id|set.id|qid|m)는 세트 그대로다 —
+     기존 진도·정답 기록(kor.elem.v1)이 그대로 이어진다. */
+  var GCACHE = {};       /* '5-1|1' → [{name, sub, sets:[setIdx…], q, rangeText}] */
+
+  function plainPassage(s) { return String(s == null ? '' : s).replace(/<[^>]+>/g, ''); }
+  function normPassage(s) { return plainPassage(s).replace(/[\s\u00a0]+/g, '').replace(/[㉠-㉺]/g, ''); }
+  function triGrams(s) {
+    var out = {}, n = 3, i;
+    for (i = 0; i + n <= s.length; i++) out[s.substr(i, n)] = 1;
+    return out;
+  }
+  function gramSim(a, b) {
+    var ka = [], kb = [], k;
+    for (k in a) if (Object.prototype.hasOwnProperty.call(a, k)) ka.push(k);
+    for (k in b) if (Object.prototype.hasOwnProperty.call(b, k)) kb.push(k);
+    if (!ka.length || !kb.length) return 0;
+    var inter = 0;
+    for (k = 0; k < ka.length; k++) if (Object.prototype.hasOwnProperty.call(b, ka[k])) inter++;
+    return inter / (ka.length + kb.length - inter);
+  }
+  function cutText(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '…' : s; }
+  function isGenericTitle(t) { t = trim(t); return !t || /^(다음|아래|보기)/.test(t); }
+  function passageLabel(passage, title) {
+    if (!isGenericTitle(title)) return cutText(plainPassage(title).replace(/\s+/g, ' '), 24);
+    var lines = plainPassage(passage).split('\n').map(trim).filter(function (x) { return x; });
+    if (lines.length && /^(다음|아래)/.test(lines[0]) && lines[0].length <= 60) lines.shift();
+    if (!lines.length) return '';
+    var first = lines[0].replace(/^\([가-하]\)\s*/, '').replace(/\s+/g, ' ').trim();
+    if (first.length <= 22) return first;
+    var m = first.match(/^(.+?[.?!])(\s|$)/);
+    return cutText((m ? m[1] : first).trim(), 24);
+  }
+  function stemLabel(st) {
     var q0 = st.qs && st.qs[0];
-    if (q0) {
-      var s0 = String(q0.stem || '').split('\n')[0].replace(/<[^>]+>/g, '');
-      return s0.length > 34 ? s0.slice(0, 34) + '…' : s0;
+    if (!q0) return '';
+    var s0 = plainPassage(q0.stem).split('\n')[0].replace(/\s+/g, ' ').trim();
+    return cutText(s0, 24);
+  }
+  function padNo(n) { return n < 10 ? '0' + n : String(n); }
+  function rangeTextOf(ids) {
+    var nums = ids.map(function (x) { return Number(String(x).replace(/\D/g, '')); })
+                  .filter(function (n) { return !isNaN(n); }).sort(function (a, b) { return a - b; });
+    var runs = [], i;
+    for (i = 0; i < nums.length; i++) {
+      if (runs.length && nums[i] === runs[runs.length - 1][1] + 1) runs[runs.length - 1][1] = nums[i];
+      else runs.push([nums[i], nums[i]]);
     }
-    return '문항 ' + st.no;
+    function one(r) { return r[0] === r[1] ? padNo(r[0]) : padNo(r[0]) + '~' + padNo(r[1]); }
+    if (!runs.length) return '';
+    if (runs.length <= 3) return runs.map(one).join(' · ');
+    return one(runs[0]) + ' · ' + one(runs[1]) + ' 외 ' + (runs.length - 2) + '구간';
+  }
+  function secOf(st) {
+    var sec = trim(st.sec || '');
+    if (!sec) return { main: '', sub: '' };
+    var p = sec.split('/');
+    return { main: trim(p[0] || ''), sub: trim(p[1] || p[0] || '') };
   }
   function secPart(st) {
     var sec = String(st.sec || '');
@@ -316,39 +363,175 @@
     var p = sec.split('/');
     return trim(p[p.length - 1] || '');
   }
+  function finishGroup(name, sub, sets, list) {
+    var ids = [];
+    sets.forEach(function (si) {
+      var c = list[si];
+      if (c) c.set.qs.forEach(function (q) { ids.push(q.id); });
+    });
+    return { name: name, sub: sub || '', sets: sets, q: ids.length, rangeText: rangeTextOf(ids) };
+  }
+  /* ② 지문(글감)별 — 글자 3개 묶음(trigram) 자카드 닮음 ≥ 0.4 를 같은 지문으로 보고,
+     첫 줄(이름)이 같은 묶음은 하나로 합친다. 지문이 없는 단독 문제는 따로 한 묶음. */
+  function passageGroups(list) {
+    var clusters = [], gid = [], i;
+    for (i = 0; i < list.length; i++) {
+      var np = normPassage(list[i].set.passage);
+      if (!np) { gid.push(-1); continue; }
+      var g = triGrams(np), best = -1, bs = 0;
+      for (var ci = 0; ci < clusters.length; ci++) {
+        var sc = gramSim(g, clusters[ci].g);
+        if (sc > bs) { bs = sc; best = ci; }
+      }
+      if (bs >= 0.4) gid.push(best);
+      else {
+        var nm0 = passageLabel(list[i].set.passage, list[i].set.title) || stemLabel(list[i].set);
+        clusters.push({ g: g, name: nm0 || ('묶음 ' + (clusters.length + 1)) });
+        gid.push(clusters.length - 1);
+      }
+    }
+    if (!clusters.length) return [];
+    /* 이름이 같은 지문 묶음은 하나로 (예: 같은 첫 문장으로 시작하는 다른 회차 지문) */
+    var byName = {}, remap = [];
+    for (i = 0; i < clusters.length; i++) {
+      var nm = clusters[i].name;
+      if (nm && nm.length >= 5 && byName[nm] !== undefined) remap.push(byName[nm]);
+      else { if (nm && nm.length >= 5) byName[nm] = i; remap.push(i); }
+    }
+    var buckets = [], bIdx = {};
+    function bucket(ci, name) {
+      if (bIdx[ci] === undefined) { bIdx[ci] = buckets.length; buckets.push({ name: name, sets: [] }); }
+      return buckets[bIdx[ci]];
+    }
+    for (i = 0; i < list.length; i++) {
+      if (gid[i] >= 0) {
+        var rc = remap[gid[i]];
+        bucket(rc, clusters[rc].name || ('묶음 ' + (rc + 1))).sets.push(i);
+      } else {
+        bucket('solo', '지문 없이 푸는 문제').sets.push(i);
+      }
+    }
+    return buckets.map(function (b) { return finishGroup(b.name, '', b.sets, list); });
+  }
+  function buildGroups(sem, unit) {
+    var ck = sem + '|' + unit;
+    if (GCACHE[ck]) return GCACHE[ck];
+    var list = setsOf(sem, unit), i, out = [];
+    var sps = list.map(function (c) { return secOf(c.set); });
+    var secList = [], mains = [];
+    sps.forEach(function (sp) {
+      if (!sp.main && !sp.sub) return;
+      var key = sp.main + ' / ' + sp.sub;
+      if (secList.indexOf(key) < 0) secList.push(key);
+      if (mains.indexOf(sp.main) < 0) mains.push(sp.main);
+    });
+    if (secList.length >= 2) {
+      /* ① 교재의 section 으로: 앞부분(강·단원)이 여럿이면 앞부분끼리, 하나면 뒷부분(유형)끼리 */
+      var byMain = mains.length >= 2;
+      var order = [], bucket = {};
+      for (i = 0; i < list.length; i++) {
+        var sp = sps[i], k = byMain ? sp.main : sp.sub;
+        if (!k) {
+          /* section 이 비어 있는 세트는 바로 앞 묶음에 붙인다 */
+          var prev = order.length ? bucket[order[order.length - 1]] : null;
+          if (prev) prev.sets.push(i);
+          continue;
+        }
+        if (!bucket[k]) { bucket[k] = { name: k, subList: [], sets: [] }; order.push(k); }
+        if (byMain && sp.sub && bucket[k].subList.indexOf(sp.sub) < 0) bucket[k].subList.push(sp.sub);
+        bucket[k].sets.push(i);
+      }
+      order.forEach(function (k) {
+        out.push(finishGroup(bucket[k].name, bucket[k].subList.join(' · '), bucket[k].sets, list));
+      });
+    } else {
+      out = passageGroups(list);
+    }
+    if (!out.length) out = [finishGroup('전체 문제', '', list.map(function (c, i2) { return i2; }), list)];
+    GCACHE[ck] = out;
+    return out;
+  }
+  function groupIndexOfSet(si) {
+    var groups = buildGroups(S.sem, S.unit);
+    for (var i = 0; i < groups.length; i++) if (groups[i].sets.indexOf(si) >= 0) return i;
+    return -1;
+  }
+  function curGroup() { return buildGroups(S.sem, S.unit)[S.group] || null; }
+  function curGroupSets() { var g = curGroup(); return g ? g.sets : [S.set]; }
+  function groupProgress(g) {
+    var list = curList(), total = 0, done = 0;
+    if (!g) return { total: 0, done: 0 };
+    g.sets.forEach(function (si) {
+      var c = list[si];
+      if (!c) return;
+      c.set.qs.forEach(function (q) { total++; if (rec[qkey(c.book.id, c.set.id, q.id, 'main')] !== undefined) done++; });
+    });
+    return { total: total, done: done };
+  }
+  function groupPos(g, si, qi) {
+    /* 이 묶음 안에서 (세트 si, 문항 qi) 가 몇 번째 문항인지 (1부터) */
+    var list = curList(), n = 0;
+    if (!g) return 1;
+    for (var a = 0; a < g.sets.length; a++) {
+      var c = list[g.sets[a]];
+      if (!c) continue;
+      if (g.sets[a] === si) return n + Math.min(qi, c.set.qs.length - 1) + 1;
+      n += c.set.qs.length;
+    }
+    return n + 1;
+  }
+  /* 묶음 클릭 → 그 묶음에서 아직 안 푼 첫 문항부터 (다 풀었으면 처음부터) */
+  function openGroup(gi) {
+    var groups = buildGroups(S.sem, S.unit), g = groups[gi];
+    if (!g || !g.sets.length) return;
+    var list = curList(), si = g.sets[0], qi = 0, found = false, a, b;
+    for (a = 0; a < g.sets.length && !found; a++) {
+      var c = list[g.sets[a]];
+      if (!c) continue;
+      for (b = 0; b < c.set.qs.length; b++) {
+        if (rec[qkey(c.book.id, c.set.id, c.set.qs[b].id, 'main')] === undefined) { si = g.sets[a]; qi = b; found = true; break; }
+      }
+    }
+    openSet(si, qi, 'main');
+  }
+
   function renderUnit() {
     S.view = 'unit';
     var um = unitMeta(S.sem, S.unit);
     if (!um) { renderList(); return; }
     var list = curList();
+    var groups = buildGroups(S.sem, S.unit);
     var p = progressOf(S.sem, S.unit);
     setHead(S.sem + ' ' + S.unit + '단원', um.title);
     setBar('');
     var html = '<div class="el-intro card"><b>' + esc(S.sem + ' ' + S.unit + '단원 · ' + um.title) + '</b>' +
-      '<span>' + um.q + '문항 · ' + um.sets + '세트 · 쌍둥이 ' + um.q + ' · 샤갈쌤 문자강의 ' + (um.q * 2) + '세트' +
+      '<span>' + um.q + '문항 · 묶음 ' + groups.length + '개 · 쌍둥이 ' + um.q + ' · 샤갈쌤 문자강의 ' + (um.q * 2) + '세트' +
       (um.images ? ' · 그림 ' + um.images + '장' : '') + '</span>' +
       '<span class="el-prog">진행 ' + p.done + ' / ' + p.total + '문항</span></div>';
     if (last && last.sem === S.sem && last.unit === S.unit && list[last.set] && !isDone2(last, list)) {
-      var lc = list[last.set];
-      html += '<button class="el-continue" type="button" id="elCont">▶ 이어서 하기 · ' + esc(lc.set.no) + ' (' + (last.qi + 1) + '/' + lc.set.qs.length + ')</button>';
+      var lg = groups[groupIndexOfSet(last.set)] || null;
+      var gp0 = groupProgress(lg);
+      html += '<button class="el-continue" type="button" id="elCont">▶ 이어서 하기 · ' + esc(cutText(lg ? lg.name : '', 16)) +
+        ' (' + groupPos(lg, last.set, last.qi) + '/' + gp0.total + ')</button>';
     }
-    html += '<div class="el-sets">';
-    list.forEach(function (c, i) {
-      var sp = setProgress(c);
-      var pct = sp.total ? Math.round(sp.done * 100 / sp.total) : 0;
-      var sec = secPart(c.set);
-      html += '<button class="el-set' + (sp.done >= sp.total ? ' done' : '') + '" type="button" data-set="' + i + '">' +
-        '<span class="el-sno">' + esc(c.set.no || (i + 1)) + '</span>' +
-        '<span class="el-st"><b>' + esc(setLabel(c.set)) + '</b>' +
-        '<span class="el-sd">' + c.set.qs.length + '문항 · 쌍둥이 ' + c.set.qs.length + ' · 문자강의 ' + (c.set.qs.length * 2) +
-          (sec ? ' · ' + esc(sec) : '') + (sp.done ? ' · ' + pct + '%' : '') + '</span></span>' +
-        '<span class="el-chev">' + (sp.done >= sp.total ? '✓' : '›') + '</span>' +
+    html += '<div class="el-groups">';
+    groups.forEach(function (g, gi) {
+      var gp = groupProgress(g);
+      var pct = gp.total ? Math.round(gp.done * 100 / gp.total) : 0;
+      var allDone = gp.total > 0 && gp.done >= gp.total;
+      html += '<button class="el-grp' + (allDone ? ' done' : '') + '" type="button" data-group="' + gi + '">' +
+        '<span class="el-gno">' + (gi + 1) + '</span>' +
+        '<span class="el-st"><b>' + esc(g.name) + '</b>' +
+        '<span class="el-sd">' + esc(g.rangeText) + (g.rangeText ? ' · ' : '') + g.q + '문항 · 쌍둥이 ' + g.q + ' · 문자강의 ' + (g.q * 2) +
+          (g.sub ? ' · ' + esc(g.sub) : '') + '</span></span>' +
+        '<span class="el-go' + (allDone ? ' done' : '') + '">' + (allDone ? '완료' : (gp.done ? pct + '%' : '시작')) + '</span>' +
+        '<span class="el-chev">' + (allDone ? '✓' : '›') + '</span>' +
       '</button>';
     });
     html += '</div>';
     $('elBody').innerHTML = html;
-    all('#elBody [data-set]').forEach(function (b) {
-      b.addEventListener('click', function () { openSet(Number(b.getAttribute('data-set')), 0, 'main'); });
+    all('#elBody [data-group]').forEach(function (b) {
+      b.addEventListener('click', function () { openGroup(Number(b.getAttribute('data-group'))); });
     });
     var cont = $('elCont');
     if (cont) cont.addEventListener('click', function () { openSet(last.set, last.qi, last.mode || 'main'); });
@@ -368,6 +551,7 @@
   function openSet(si, qi, mode) {
     S.view = 'solve'; S.set = si; S.qi = qi || 0; S.mode = mode || 'main'; S.phase = 'ask';
     S.sel = []; S.ox = []; S.text = ''; S.ok = false;
+    S.group = groupIndexOfSet(si);
     rememberLast();
     renderSolve();
   }
@@ -512,8 +696,9 @@
     try { prevY = window.pageYOffset || document.documentElement.scrollTop || 0; } catch (e) {}
     var it = c.item, q = c.q, st = c.set;
     var isTw = S.mode === 'twin';
-    setHead(S.sem + ' ' + S.unit + '단원 · ' + (st.no || ''),
-      (isTw ? '쌍둥이 · ' : '') + q.id + '번 · ' + (S.qi + 1) + '/' + st.qs.length);
+    var cg = curGroup();
+    setHead(S.sem + ' ' + S.unit + '단원 · ' + (cg ? cg.name : (st.no || '')),
+      (isTw ? '쌍둥이 · ' : '') + q.id + '번 · ' + (cg ? groupPos(cg, S.set, S.qi) + '/' + cg.q : (S.qi + 1) + '/' + st.qs.length));
 
     var html = '';
     if (st.passage) {
@@ -552,11 +737,13 @@
     return '<button type="button" class="btn ' + cls + '" id="' + id + '">' + label + '</button>';
   }
   function nextTarget() {
+    /* 묶음 안에서만 다음 문제로 — 같은 세트의 다음 문항, 다 풀면 묶음의 다음 세트, 묶음 끝이면 묶음 목록으로 */
     var list = curList(), c = list[S.set];
     if (!c) return null;
     if (S.qi + 1 < c.set.qs.length) return { kind: 'q', qi: S.qi + 1 };
-    if (S.set + 1 < list.length) return { kind: 'set', set: S.set + 1 };
-    return { kind: 'unit' };
+    var gs = curGroupSets(), pos = gs.indexOf(S.set);
+    if (pos >= 0 && pos + 1 < gs.length) return { kind: 'set', set: gs[pos + 1] };
+    return { kind: 'group' };
   }
   function barHtml(c) {
     var it = c.item;
@@ -575,7 +762,7 @@
       h += btn('elNext', S.ok ? 'primary' : 'soft', '다음 문제 →');
     } else {
       var nt = nextTarget();
-      h += btn('elNext', 'primary', nt && nt.kind === 'q' ? '다음 문제 →' : (nt && nt.kind === 'set' ? '다음 세트 →' : '단원 목록으로'));
+      h += btn('elNext', 'primary', nt && (nt.kind === 'q' || nt.kind === 'set') ? '다음 문제 →' : '묶음 목록으로');
     }
     return h;
   }
@@ -683,7 +870,7 @@
     } else if (nt.kind === 'set') {
       openSet(nt.set, 0, 'main');
     } else {
-      S.view = 'unit'; renderUnit();
+      S.view = 'unit'; S.set = -1; S.qi = 0; renderUnit();
     }
   }
   function toast(msg) {
@@ -894,8 +1081,15 @@
         loadRec(); S.grade = gradeOf(sem); S.sem = sem; S.unit = unit; openSet(si || 0, qi || 0, mode || 'main');
       });
     },
+    openGroup: function (gi) { openGroup(gi); },
+    groups: function (sem, unit) {
+      return buildGroups(sem || S.sem, unit || S.unit).map(function (g) {
+        return { name: g.name, sub: g.sub, sets: g.sets.slice(), q: g.q, rangeText: g.rangeText };
+      });
+    },
     state: function () {
       return { view: S.view, grade: S.grade, sem: S.sem, unit: S.unit, set: S.set, qi: S.qi, mode: S.mode, phase: S.phase, ok: S.ok,
+        group: S.group, groups: buildGroups(S.sem, S.unit).length,
         lectureOpen: L.open, blanks: L.open ? lecBlanks().length : 0,
         revealed: L.open ? Object.keys(L.rev).length : 0, rec: rec };
     },

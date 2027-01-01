@@ -82,41 +82,43 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(2000)
     ok("[%s] 체험 홈" % label, pg.evaluate("window.KorApp.state().view") == "home")
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] 홈 기존 타일 순서 유지 — 교과서 → 개념·유형 → 모의고사 → 전체 단원" % label,
-       len(rows) >= 5 and rows[0].startswith("교과서 단원") and rows[1].startswith("개념·유형") and
-       rows[2].startswith("모의고사") and rows[3].startswith("전체 단원"), rows[:5])
-    ok("[%s] 홈 초등 탭에 5학년(1,296문항) · 6학년(1,300문항) 두 줄" % label,
-       any("초등국어캐츠 5학년" in r and "1,296문항" in r and "쌍둥이" in r and "문자강의" in r for r in rows) and
-       any("초등국어캐츠 6학년" in r and "1,300문항" in r for r in rows), rows)
-    ok("[%s] 5학년 줄이 6학년 줄보다 위" % label,
-       next(i for i, r in enumerate(rows) if "초등국어캐츠 5학년" in r) <
-       next(i for i, r in enumerate(rows) if "초등국어캐츠 6학년" in r))
-    elrows = pg.eval_on_selector_all('#courseGrid [data-cat="elem"]',
-                                     "e=>e.map(x=>x.getAttribute('data-grade')+'|'+x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] elem 두 줄 data-grade=5/6" % label,
-       len(elrows) == 2 and elrows[0].startswith("5|") and elrows[1].startswith("6|"), elrows)
+    ok("[%s] 홈 5카드(수학끝판왕 배치) — 문제집(와이드) → 교과서 | 모의고사 → 중간기말기출 | 학교 학습지" % label,
+       len(rows) >= 5 and rows[0].startswith("문제집|") and rows[1].startswith("교과서|") and
+       rows[2].startswith("모의고사|") and rows[3].startswith("중간기말기출|") and rows[4].startswith("학교 학습지|"), rows[:6])
+    ok("[%s] 초등 문제집 카드 — 알갱이 국어 5·6학년 (초등국어캐츠 이름 없음)" % label,
+       "알갱이 국어 5·6학년" in rows[0] and "초등국어캐츠" not in " ".join(rows), rows[:3])
+    ok("[%s] 초등 탭 모의고사·기출·학습지 — 이 과정에는 없습니다 안내" % label,
+       "이 과정에는 모의고사가 없습니다" in rows[2] and "이 과정에는 기출이 없습니다" in rows[3] and
+       "이 과정에는 학습지가 없습니다" in rows[4], rows[2:5])
     shot(pg, shot_prefix + "00-home")
 
-    # 5학년 줄 → 5학년 목록
-    pg.click('#courseGrid [data-cat="elem"][data-grade="5"]')
+    # 문제집 → 알갱이 국어 5학년 → 5학년 목록
+    pg.click('#courseGrid [data-cat="workbook"]')
+    pg.wait_for_timeout(300)
+    elrows = pg.eval_on_selector_all('#courseGrid [data-elem]',
+                                     "e=>e.map(x=>x.getAttribute('data-elem')+'|'+x.innerText.replace(/\\n/g,'|'))")
+    ok("[%s] 문제집 안 알갱이 국어 두 줄 data-elem=5/6 (5학년이 위 · 1,296문항/1,300문항)" % label,
+       len(elrows) == 2 and elrows[0].startswith("5|") and "알갱이 국어 5학년" in elrows[0] and "1,296문항" in elrows[0] and
+       elrows[1].startswith("6|") and "알갱이 국어 6학년" in elrows[1] and "1,300문항" in elrows[1], elrows)
+    pg.click('#courseGrid [data-elem="5"]')
     pg.wait_for_selector("#elBody .el-ucard", timeout=10000)
     pg.wait_for_timeout(400)
     ok("[%s] 5학년 elem 화면 진입 (home 숨김 · elemView 표시 · grade=5)" % label,
        pg.evaluate("window.KorApp.state().view") == "elem" and pg.is_visible("#elemView") and
        not pg.is_visible("#homeView") and pg.evaluate("window.KorElem.state().grade") == "5")
-    ok("[%s] 머리 ‘초등국어캐츠 5학년’ · 5-1 · 5-2 · 12단원 · 1,296문항" % label,
-       pg.inner_text("#elTitle") == "초등국어캐츠 5학년" and "1,296문항" in pg.inner_text("#elSub"))
+    ok("[%s] 머리 ‘알갱이 국어 5학년’ · 5-1 · 5-2 · 12단원 · 1,296문항" % label,
+       pg.inner_text("#elTitle") == "알갱이 국어 5학년" and "1,296문항" in pg.inner_text("#elSub"))
     gc = pg.eval_on_selector_all("#elBody .el-gcard", "e=>e.map(x=>x.className+'|'+x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] 학년 카드 [초등 5학년](켜짐) · [초등 6학년]" % label,
-       len(gc) == 2 and "on|" in gc[0] and "초등 5학년" in gc[0] and "1,296문항" in gc[0] and
-       "on|" not in gc[1] and "초등 6학년" in gc[1] and "1,300문항" in gc[1], gc)
+    ok("[%s] 학년 카드 [알갱이 국어 5학년](켜짐) · [알갱이 국어 6학년]" % label,
+       len(gc) == 2 and "on|" in gc[0] and "알갱이 국어 5학년" in gc[0] and "1,296문항" in gc[0] and
+       "on|" not in gc[1] and "알갱이 국어 6학년" in gc[1] and "1,300문항" in gc[1], gc)
     ok("[%s] 5-1 단원 6개 · 이름 순서(2022 개정 교과서 목차)" % label,
        pg.eval_on_selector_all("#elBody .el-ucard b", "e=>e.map(x=>x.innerText)") ==
        ["대화를 나누어요", "체험한 일을 글로 써요", "발표하고 질문해요", "대상을 설명해요",
         "의논하며 토의해요", "작품을 즐겨요"])
-    ok("[%s] 5-1 단원 카드 문항 수 99·111… · 머리줄 654문항 · 342세트 · 그림 32장" % label,
+    ok("[%s] 5-1 단원 카드 문항 수 99·111… · 머리줄 654문항 · 알갱이 국어 5-1 · 그림 32장" % label,
        all(x in pg.inner_text("#elBody .el-units") for x in ["99문항", "111문항"]) and
-       all(x in pg.inner_text(".el-bookline") for x in ["654문항", "342세트", "그림 32장"]),
+       all(x in pg.inner_text(".el-bookline") for x in ["알갱이 국어 5-1", "654문항", "그림 32장"]),
        pg.inner_text(".el-bookline"))
     ok("[%s] 가로 넘침 없음(목록 5-1)" % label, not overflow(pg, vw), pg.evaluate("document.documentElement.scrollWidth"))
     shot(pg, shot_prefix + "01-list-5-1")
@@ -128,8 +130,8 @@ def run(pg, label, vw, vh):
        pg.eval_on_selector_all("#elBody .el-ucard b", "e=>e.map(x=>x.innerText)") ==
        ["작품에 대한 의견을 나누어요", "올바른 문장으로 글을 써요", "표준어와 방언을 알아봐요",
         "의견을 조정해요", "추론하며 읽어요", "작품을 감상해요"])
-    ok("[%s] 5-2 머리줄 642문항 · 326세트 · 그림 20장 · 가로 넘침 없음" % label,
-       all(x in pg.inner_text(".el-bookline") for x in ["642문항", "326세트", "그림 20장"]) and not overflow(pg, vw),
+    ok("[%s] 5-2 머리줄 642문항 · 그림 20장 · 가로 넘침 없음" % label,
+       all(x in pg.inner_text(".el-bookline") for x in ["642문항", "그림 20장"]) and not overflow(pg, vw),
        pg.inner_text(".el-bookline"))
     ok("[%s] 5-2 1·3단원 99문항" % label,
        pg.inner_text("#elBody .el-units").count("99문항") == 2 and pg.inner_text("#elBody .el-units").count("111문항") == 4)
@@ -139,8 +141,8 @@ def run(pg, label, vw, vh):
     pg.click('#elBody [data-grade="6"]')
     pg.wait_for_selector("#elBody .el-ucard", timeout=15000)
     pg.wait_for_timeout(600)
-    ok("[%s] 6학년 카드 → 초등국어캐츠 6학년 · 6-1 단원 6개 (6학년 데이터 그때 로딩)" % label,
-       pg.evaluate("window.KorElem.state().grade") == "6" and pg.inner_text("#elTitle") == "초등국어캐츠 6학년" and
+    ok("[%s] 6학년 카드 → 알갱이 국어 6학년 · 6-1 단원 6개 (6학년 데이터 그때 로딩)" % label,
+       pg.evaluate("window.KorElem.state().grade") == "6" and pg.inner_text("#elTitle") == "알갱이 국어 6학년" and
        pg.eval_on_selector_all("#elBody .el-ucard b", "e=>e.map(x=>x.innerText)") ==
        ["자신의 삶과 관련지어 읽어요", "바르게 고쳐 써요", "절차를 지키며 토론해요", "상황에 맞게 표현해요",
         "자신의 글쓰기 과정을 살펴봐요", "비판적으로 읽어요"] and
@@ -162,17 +164,21 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(350)
     pg.click('#elBody [data-unit="1"]')
     pg.wait_for_timeout(400)
-    ok("[%s] 5-1 1단원 세트 목록 61세트 · 머리 ‘대화를 나누어요’" % label,
-       pg.evaluate("window.KorElem.state().view") == "unit" and pg.eval_on_selector_all("#elBody .el-set", "e=>e.length") == 61 and
-       "대화를 나누어요" in pg.inner_text("#elSub"))
-    ok("[%s] 세트 이름에 <b> 태그 글자 노출 0" % label, "<b>" not in pg.inner_text("#elBody .el-sets"))
+    gnames = pg.eval_on_selector_all("#elBody .el-grp .el-st b", "e=>e.map(x=>x.innerText)")
+    ok("[%s] 5-1 1단원 묶음 목록 13개 (문항별 61세트를 지문별 + 지문 없이 푸는 문제로) · 머리 ‘대화를 나누어요’" % label,
+       pg.evaluate("window.KorElem.state().view") == "unit" and len(gnames) == 13 and
+       "지문 없이 푸는 문제" in gnames and "대화를 나누어요" in pg.inner_text("#elSub") and
+       pg.eval_on_selector_all("#elBody .el-set", "e=>e.length") == 0, gnames)
+    ok("[%s] 묶음 이름에 <b> 태그·안내문 노출 0 · 범위·문항 수 표시" % label,
+       "<b>" not in pg.inner_text("#elBody .el-groups") and
+       all(x in pg.inner_text("#elBody .el-grp") for x in ["01~"]))
     ok("[%s] 가로 넘침 없음(단원 5-1 1)" % label, not overflow(pg, vw))
     shot(pg, shot_prefix + "04-unit-5-1-1")
 
     # 01~02 세트 → 01번 객관식 → 문자강의 잠금/열림 → 쌍둥이 → 다음 문제
-    pg.click('#elBody [data-set="0"]')
+    pg.click('#elBody [data-group="0"]')
     pg.wait_for_timeout(400)
-    ok("[%s] 5-1 1단원 01번 — 지문(지훈·준우) · 발문 · 선지 5개 ①~⑤" % label,
+    ok("[%s] 묶음 1 클릭 → 5-1 1단원 01번 — 지문(지훈·준우) · 발문 · 선지 5개 ①~⑤" % label,
        "지훈" in pg.inner_text(".el-passage") and "지훈이가 어제 겪은 일" in pg.inner_text(".el-stem") and
        pg.eval_on_selector_all(".el-choice .el-cnum", "e=>e.map(x=>x.innerText)") == ["①", "②", "③", "④", "⑤"])
     ok("[%s] 원문·쌍둥이 전환 단추 (원문 눌림)" % label,
@@ -276,8 +282,9 @@ def run(pg, label, vw, vh):
     # 5-2 — 낱말 답 order 에는 기호 단추 없음 · [검] 빈칸 없는 강의(마지막 빈칸=풀 잠금) · 교과서 단원 이름
     pg.evaluate("KorElem.openUnit('5-2', 2)")
     pg.wait_for_timeout(500)
-    ok("[%s] 5-2 2단원 진입 — 머리 ‘올바른 문장으로 글을 써요’ · 세트 79개" % label,
-       "올바른 문장으로 글을 써요" in pg.inner_text("#elSub") and pg.eval_on_selector_all("#elBody .el-set", "e=>e.length") == 79)
+    ok("[%s] 5-2 2단원 진입 — 머리 ‘올바른 문장으로 글을 써요’ · 묶음 8개(지문별 7 + 지문 없이 푸는 문제)" % label,
+       "올바른 문장으로 글을 써요" in pg.inner_text("#elSub") and
+       pg.eval_on_selector_all("#elBody .el-grp", "e=>e.length") == 8)
     open_set(pg, "5", "5-2", 1, "S030", "57")
     ok("[%s] 5-2 1단원 57번 — 낱말 답(친구, 위로) order 에 기호 단추 0 · 입력칸 있음" % label,
        pg.eval_on_selector_all(".el-sym", "e=>e.length") == 0 and pg.is_visible("#elInp") and
@@ -340,7 +347,9 @@ def full_render_check(pg):
     print("\n===== 전수 렌더 (5학년 2,592 + 6학년 2,600 = 5,192) =====")
     pg.goto(BASE + "?demo=1", wait_until="load")
     pg.wait_for_timeout(1800)
-    pg.click('#courseGrid [data-cat="elem"][data-grade="5"]')
+    pg.click('#courseGrid [data-cat="workbook"]')
+    pg.wait_for_timeout(300)
+    pg.click('#courseGrid [data-elem="5"]')
     pg.wait_for_selector("#elBody .el-ucard", timeout=10000)
 
     def sweep(var, sems):
@@ -421,7 +430,7 @@ with sync_playwright() as pw:
     ctx.close()
     b.close()
 
-print("\n=== 초등국어캐츠 5학년 실브라우저 검증 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
+print("\n=== 알갱이 국어 5학년 실브라우저 검증 : %s ===" % ("전부 통과" if not fails else "실패 %d" % len(fails)))
 if fails:
     print(" - " + "\n - ".join(fails))
 raise SystemExit(0 if not fails else 1)

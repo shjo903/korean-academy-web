@@ -137,7 +137,10 @@ with sync_playwright() as p:
     pg.goto(BASE, wait_until="load")
     pg.wait_for_timeout(1400)
     pg.click("#trialPillBtn")
-    pg.wait_for_timeout(1200)
+    try:   # 미리보기 끄기는 서버 로그아웃 응답을 기다린다 — 응답이 느리면 조금 더 기다린다 (2027-01-01)
+        pg.wait_for_function("()=>window.KorApp.state().view==='login'", timeout=9000)
+    except Exception:
+        pass
     ok("14 [🧪 체험모드] 한 번 → 끄고 로그인 화면", state() == "login", state())
     ok("15 로그인 화면 [원장님 체험모드로 바로 열기] 보임",
        pg.evaluate("(function(){var n=document.getElementById('dirTrialBtn');return !!n && !n.hidden;})()"))

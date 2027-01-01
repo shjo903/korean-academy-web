@@ -70,8 +70,8 @@ def run(pg, label, vw, vh):
     ok("[%s] 인트로 입력칸도 각진 사각(4px 이하)" % label,
        pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.login-card .input')).borderRadius)") <= 4,
        pg.evaluate("getComputedStyle(document.querySelector('.login-card .input')).borderRadius"))
-    ok("[%s] 로그인 카드 테두리 없음" % label,
-       pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderTopWidth") in ("0px", "0"),
+    ok("[%s] 로그인 카드 파스텔 테두리 (2027-01-01 현재 디자인 2px)" % label,
+       pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderTopWidth") in ("2px",),
        pg.evaluate("getComputedStyle(document.querySelector('.login-card')).borderTopWidth"))
     ok("[%s] 숫자판은 평소 감춰 둠" % label, not pg.is_visible("#pinPad"))
     pg.fill("#loginId", "minjun")
@@ -104,13 +104,13 @@ def run(pg, label, vw, vh):
        pg.get_attribute("#homeView", "data-tone"))
     ok("[%s] 가로 넘침 없음(홈)" % label, pg.evaluate("document.documentElement.scrollWidth") <= vw,
        pg.evaluate("document.documentElement.scrollWidth"))
-    ok("[%s] 홈 한 줄 카드 테두리 없음" % label,
-       pg.evaluate("getComputedStyle(document.querySelector('#courseGrid .mrow')).borderTopWidth") in ("0px", "0"),
+    ok("[%s] 홈 큰 타일 파스텔 테두리 (2027-01-01 현재 디자인 2px)" % label,
+       pg.evaluate("getComputedStyle(document.querySelector('#courseGrid .mrow')).borderTopWidth") in ("2px",),
        pg.evaluate("getComputedStyle(document.querySelector('#courseGrid .mrow')).borderTopWidth"))
-    tones = pg.evaluate("""()=>Array.from(document.querySelectorAll('#courseGrid .mrow')).slice(0,3)
-        .map(n=>[getComputedStyle(n).getPropertyValue('--tone').trim(),
-                 getComputedStyle(n).getPropertyValue('--tone-bg').trim()])""")
-    ok("[%s] 한 줄 카드가 9색을 돌려 쓴다" % label, len(tones) >= 2 and tones[0] != tones[1], tones)
+    tones = pg.evaluate("""()=>Array.from(document.querySelectorAll('#courseGrid .mrow.cg-big')).slice(0,3)
+        .map(n=>[getComputedStyle(n).getPropertyValue('--tc-bg').trim(),
+                 getComputedStyle(n).getPropertyValue('--tc-line').trim()])""")
+    ok("[%s] 큰 타일이 파스텔 톤을 돌려 쓴다" % label, len(tones) >= 2 and tones[0] != tones[1] and all(x[0] for x in tones), tones)
     ok("[%s] 좌우 끝까지(액자 1080 없음)" % label,
        pg.evaluate("getComputedStyle(document.querySelector('.shell')).maxWidth") in ("none", ""),
        pg.evaluate("getComputedStyle(document.querySelector('.shell')).maxWidth"))

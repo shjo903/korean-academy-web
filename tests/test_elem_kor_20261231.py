@@ -209,16 +209,17 @@ html = read("index.html")
 js = read("js/elem.js")
 css = read("assets/elem.css")
 sj = read("js/student.js")
-ok("23 index.html — #elemView · elem.css?v=20270101a · js/elem.js?v=20270101a",
-   'id="elemView"' in html and "assets/elem.css?v=20270101a" in html and "js/elem.js?v=20270101a" in html and
+ok("23 index.html — #elemView · elem.css?v=20270101b · js/elem.js?v=20270101b",
+   'id="elemView"' in html and "assets/elem.css?v=20270101b" in html and "js/elem.js?v=20270101b" in html and
    html.find("assets/elem.css") < html.find("js/elem.js"))
 ok("24 student.js — setView('elem') 로 #elemView 를 켠다",
    "show('elemView', v === 'elem')" in sj and "setView('elem')" in js and "v === 'elem'" in sj)
-ok("25 홈 메뉴 — 초등 탭에서만 ‘📚 초등국어캐츠 6학년’ 한 줄 (data-cat=\"elem\" · data-grade=\"6\")",
-   'data-cat="elem" data-grade="6"' in sj and "title: '초등국어캐츠 6학년'" in sj and "sb === 'ele' ?" in sj and
-   "window.KorElem.open(b.getAttribute('data-grade')" in sj and "6-1·6-2 12단원 · 1,300문항" in sj)
+ok("25 홈 메뉴 — 문제집 안·초등 탭에서만 ‘📚 알갱이 국어 6학년’ (data-elem=\"6\") · 1,300문항",
+   'data-elem="6"' in sj and "title: '알갱이 국어 6학년'" in sj and "sb === 'ele'" in sj and
+   "window.KorElem.open(b.getAttribute('data-elem')" in sj and "6-1 · 6-2 · 12단원 · 1,300문항" in sj and
+   "초등국어캐츠" not in sj and "초등국어캐츠" not in js)
 ok("26 elem.js — 학습 화면 요소(학기 탭·단원 카드·세트·지문·문제·쌍둥이·문자강의)",
-   all(x in js for x in ('el-tab', 'el-ucard', 'el-set', 'el-passage', 'el-qcard', 'el-choice', 'el-oxbtn',
+   all(x in js for x in ('el-tab', 'el-ucard', 'el-grp', 'el-passage', 'el-qcard', 'el-choice', 'el-oxbtn',
                          'el-imgs', '쌍둥이 문제 →', '샤갈쌤 문자강의')))
 ok("27 elem.js — 문제 시작은 맨 위로 (scrollTop)", "function scrollTop()" in js and "scrollTop();" in js)
 ok("28 elem.js — 그림 경로 assets/elem/ + lazy",

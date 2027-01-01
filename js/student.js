@@ -314,7 +314,7 @@
     show('gameView', v === 'game');
     show('encyView', v === 'ency');
     show('mockView', v === 'mock');   /* 2026-12-18 모의고사 (js/mock.js) */
-    show('elemView', v === 'elem');   /* 2026-12-31 초등국어캐츠 6학년 (js/elem.js) */
+    show('elemView', v === 'elem');   /* 2026-12-31 알갱이 국어 6학년 (js/elem.js) */
     if (v === 'login') setAccent(SUBJECTS[0] || null);   /* 하원 뒤 로그인 화면은 과목 색을 걷어 내고 기본값으로 */
     /* 홈으로 돌아올 때는 탭·단원 카드를 지금 과목으로 다시 그린다.
        (학습·게임에서 나온 과목과 홈 탭이 어긋나면 색과 탭이 서로 다른 과목을 가리킨다 — 2026-12-03) */
@@ -459,6 +459,28 @@
   /* =====================================================================
      홈
      ===================================================================== */
+  /* 2027-01-01 — 상단 [초등][중등][고등] 탭: 학생 학년에 맞는 탭이 먼저 열린다.
+     초1~6 → 초등 · 중1~3 → 중등 · 고1~3 → 고등.
+     원장님 미리보기·체험(?demo=1)은 예전처럼 첫 탭(초등) 그대로,
+     학년을 알 수 없는 체험 학생은 마지막으로 보던 탭(기억이 없으면 첫 탭). */
+  var TAB_KEY = 'kor.tab.v1';
+  function tabRemember(sb) { try { window.localStorage.setItem(TAB_KEY, sb); } catch (e) {} }
+  function tabLast() {
+    try { var v = window.localStorage.getItem(TAB_KEY); if (v === 'ele' || v === 'mid' || v === 'hig') return v; } catch (e) {}
+    return '';
+  }
+  function tabForGrade(grade) {
+    var g = String(grade || '').replace(/\s+/g, '');
+    if (!g) return '';
+    if (/^(중|중등|중학교)/.test(g)) return 'mid';
+    if (/^(고|고등|고교)/.test(g)) return 'hig';
+    if (/^(초|초등|초교)/.test(g)) return 'ele';
+    return '';
+  }
+  function initialTab(st) {
+    if (preview || window.KOR_DEMO_PREVIEW) return '';
+    return tabForGrade(st && st.grade) || tabLast();
+  }
   function enterHome() {
     var st = sessionStudent();
     if (!st) { setView('login'); return; }
@@ -468,6 +490,8 @@
     if ($('homeAvatar')) $('homeAvatar').textContent = String(st.name || '?').slice(0, 1);
     if ($('greet')) $('greet').textContent = '오늘의 공부를 골라요';   /* '원장님님' 방지 */
     subject = (SUBJECTS[0] && SUBJECTS[0].id) || 'ele';
+    var _tab0 = initialTab(st);                        /* 2027-01-01 — 학생 학년 탭이 먼저 (초·중·고) */
+    if (_tab0 && subjectOf(_tab0).id === _tab0) subject = _tab0;
     try {
       var qs = String((window.location && window.location.search) || '');
       var m = qs.match(/subject=(ele|mid|hig)/);
@@ -585,6 +609,7 @@
           return;
         }
         subject = want;
+        tabRemember(subject);               /* 2027-01-01 — 마지막으로 보던 탭 기억(체험 학생 기본 탭) */
         setAccent(subjectOf(subject));      /* 화면 전체를 그 과목 1색으로 */
         renderSubjectTabs(); renderUnits(); renderPlan();
         /* 초·중·고 탭을 바꿔도 과목은 ‘국어’ 하나 — 수업 전환 알림은 보내지 않는다 */
@@ -7280,6 +7305,8 @@
   function miniRender() {
     var grid = $('courseGrid');
     if (!grid) return;
+    /* 2027-01-01 — 홈 뿌리일 때만 5카드 그리드(문제집 와이드 + 2열: 교과서|모의고사, 중간기말기출|학교 학습지) */
+    try { if (grid.classList) grid.classList.toggle('cg-home-grid', mini.lv === '' && view === 'home'); } catch (e) {}
     /* 2026-12-24 — 목록을 바꾸면 맨 위부터 (큰 가로 타일 홈에서 아래 타일을 누르면 새 목록도 맨 위부터) */
     var _rk = [mini.lv, mini.cat || '', mini.book || '', mini.area || '', mini.grade || '', subject].join('|');
     if (mini._rk !== _rk) { mini._rk = _rk; if (window.scrollTo) window.scrollTo(0, 0); }
@@ -7294,39 +7321,48 @@
     var sb = subject;
     var ids = miniIdsForGrade(sb);
     var s = subjectOf(sb);
-    var books = {};
-    ids.forEach(function (id) { books[miniBookOf(id)] = (books[miniBookOf(id)] || 0) + 1; });
-    var nBook = ids.filter(function (id) { return miniBookOf(id) !== '공통'; }).length;
-    var nCommon = ids.filter(function (id) { return miniBookOf(id) === '공통'; }).length;
+    /* 2027-01-01 — 5카드 설명은 학년 스테퍼와 상관없이 이 탭(초·중·고)의 모든 단원으로 센다 */
+    var allIds = miniUnitsOf(sb);
+    var bookIds = allIds.filter(function (id) { return miniBookOf(id) !== '공통'; });
+    var commonIds = allIds.filter(function (id) { return miniBookOf(id) === '공통'; });
+    var bookNames = [];
+    bookIds.forEach(function (id) { var bk = miniBookOf(id); if (bookNames.indexOf(bk) < 0) bookNames.push(bk); });
+    var nBook = bookIds.length;
+    var nCommon = commonIds.length;
 
-    /* ---------- 홈 뿌리 ---------- */
+    /* ---------- 홈 뿌리 ----------
+       2027-01-01 — 수학끝판왕과 같은 5카드 배치
+         1행(가로 전체 1칸) 문제집 · 2행(2열) 교과서 | 모의고사 · 3행(2열) 중간기말기출 | 학교 학습지
+       (그 아래 전체 단원 · 영역별 · 독서 · 누적오답 · 암기법 대백과 · 게임은 그대로 보존) */
     if (mini.lv === '') {
       if (crumbs) crumbs.innerHTML = '';
       var due = mini.due < 0 ? 0 : mini.due;
+      var hasMock = sb === 'hig';
+      var packDesc = sb === 'ele'
+        ? ('알갱이 국어 5·6학년' + (nCommon ? ' · 개념·유형 ' + nCommon + '단원' : ''))
+        : (nCommon ? '개념·유형 ' + nCommon + '단원 · ' + (sb === 'hig' ? '고전 어휘·비문학 독해' : '문법·문학·독해')
+                   : '이 과정에는 문제집 단원이 없습니다');
       grid.innerHTML =
-        /* 2026-12-24 — 차콜×골드 큰 가로 타일(.cg-big) + 픽사풍 3D 아이콘 */
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="book"', icon: cgIcon('textbook'), title: '교과서 단원',
-          desc: nBook ? nBook + '단원 · 내신 교과서 진도(' + esc(Object.keys(books).filter(function (b) { return b !== '공통'; }).join(' · ') || '교과서') + ')'
-                      : '이 교재에는 교과서 단원이 없습니다' }) +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="common"', icon: cgIcon('concept'), title: '개념·유형 단원',
-          desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 교재에는 개념 단원이 없습니다' }) +
-        /* 2026-12-18 원장님 — 모의고사는 교과서 → 문제집 다음 자리 */
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="mock"', icon: cgIcon('mock'), title: '모의고사',
-          desc: '고1·고2·고3 102회차 · 2023~2026 학평·모평·수능 · 2013~2016 14회차 · EBSi 해설강의·쌍둥이' }) +
-        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="all"', icon: cgIcon('all'), title: '전체 단원',
-          desc: ids.length + '단원 · 교과서·개념 한자리' }) +
-        /* 2027-01-01 초등국어캐츠 5학년 — 초등 탭에서만 보인다 (js/elem.js) */
-        (sb === 'ele' ? miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="elem" data-grade="5"', icon: '🌱', title: '초등국어캐츠 5학년',
-          style: '--tc-bg:#EDF8F1;--tc-line:#CBEBD8;--tc-rim:#B3E0C8;--tc-sub:#2E7D5A;--tc-a:#2FAE78',
-          desc: '5-1·5-2 12단원 · 1,296문항 · 쌍둥이 · 문자강의' }) : '') +
-        /* 2026-12-31 초등국어캐츠 6학년 — 초등 탭에서만 보인다 (js/elem.js) */
-        (sb === 'ele' ? miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="elem" data-grade="6"', icon: '📚', title: '초등국어캐츠 6학년',
-          style: '--tc-bg:#FFF3EB;--tc-line:#FBD9C2;--tc-rim:#F8C9A8;--tc-sub:#A85A33;--tc-a:#FF922B',
-          desc: '6-1·6-2 12단원 · 1,300문항 · 쌍둥이 · 문자강의' }) : '') +
+        /* 1행 — 문제집 (가로 전체 1칸 · 큰 와이드 카드) */
+        miniRow({ cls: 'cg-big cg-first', ic2: 'cg-ic', attr: 'data-cat="workbook"', icon: cgIcon('workbook'), title: '문제집',
+          desc: packDesc }) +
+        /* 2행 — 교과서 | 모의고사 */
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="book"', icon: cgIcon('textbook'), title: '교과서',
+          desc: nBook ? nBook + '단원 · ' + esc(bookNames.join(' · ') || '교과서')
+                      : '이 과정에는 교과서 단원이 없습니다' }) +
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="mock"' + (hasMock ? '' : ' data-none="1"'), icon: cgIcon('mock'), title: '모의고사',
+          desc: hasMock ? '고1·고2·고3 102회차 · 학평·모평·수능' : '이 과정에는 모의고사가 없습니다' }) +
+        /* 3행 — 중간기말기출 | 학교 학습지 */
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="exam"', icon: cgIcon('exam'), title: '중간기말기출',
+          desc: '이 과정에는 기출이 없습니다' }) +
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="school"', icon: cgIcon('school'), title: '학교 학습지',
+          desc: '이 과정에는 학습지가 없습니다' }) +
+        miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="all"', icon: cgIcon('all'), title: '전체 단원',
+          desc: allIds.length + '단원 · 교과서·개념 한자리' }) +
         miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-ic', attr: 'data-cat="area"', icon: cgIcon('area'), title: '영역별',
           desc: MINI_AREAS.length + '영역 · 어휘·문법·문학·읽기·쓰기·듣기말하기·매체' }) +
-        /* 2026-12-25 — 📖 독서 (리드인 스타일 5단계 필독서 · reading.html 전용 화면) */
-        miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-cat="reading"', icon: '📖', title: '독서',
+        /* 2026-12-25 — 📖 독서 (리드인 스타일 5단계 필독서 · reading.html 전용 화면) — 2027-01-01 5카드 아래에 보존 */
+        miniRow({ cls: 'cg-big cg-wide', ic2: 'cg-emoji', attr: 'data-cat="reading"', icon: '📖', title: '독서',
           style: '--tc-bg:#FFF7E6;--tc-line:#FBDDA8;--tc-rim:#F8E3B8;--tc-sub:#A16207;--tc-a:#FBBF24',
           desc: '리드인 스타일 필독서 · 퀴즈 · 독후감' }) +
         '<div class="cg-gap" style="height:4px"></div>' +
@@ -7340,8 +7376,11 @@
         b.addEventListener('click', function () {
           var c = b.getAttribute('data-cat');
           if (c === 'ency') { openEncy(subject); return; }
-          if (c === 'mock') { if (window.KorMock) window.KorMock.open(); return; }
-          if (c === 'elem') { if (window.KorElem) window.KorElem.open(b.getAttribute('data-grade') || '6'); return; }
+          if (c === 'mock') {
+            if (sb === 'hig') { if (window.KorMock) window.KorMock.open(); }
+            else { mini.lv = 'mockNone'; mini.cat = 'mock'; miniRender(); }
+            return;
+          }
           if (c === 'reading') { window.location.href = 'reading.html'; return; }
           mini.lv = c; mini.cat = c;
           miniRender();
@@ -7350,18 +7389,81 @@
       return;
     }
 
-    /* ---------- 교과서 · 개념 · 전체 · 게임 ---------- */
+    /* ---------- 문제집 — 알갱이 국어(초등) + 개념·유형 단원 ---------- */
+    if (mini.lv === 'workbook') {
+      if (crumbs) crumbs.innerHTML = miniCrumb(['문제집', mini.grade]);
+      if (cnt) cnt.textContent = nCommon ? ('개념·유형 ' + nCommon + '단원') : '';
+      var wRows = '';
+      if (sb === 'ele') {
+        wRows += miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-elem="5"', icon: '🌱', title: '알갱이 국어 5학년',
+          style: '--tc-bg:#EDF8F1;--tc-line:#CBEBD8;--tc-rim:#B3E0C8;--tc-sub:#2E7D5A;--tc-a:#2FAE78',
+          desc: '5-1 · 5-2 · 12단원 · 1,296문항 · 쌍둥이 · 문자강의' }) +
+          miniRow({ cls: 'cg-big', ic2: 'cg-emoji', attr: 'data-elem="6"', icon: '📚', title: '알갱이 국어 6학년',
+          style: '--tc-bg:#FFF3EB;--tc-line:#FBD9C2;--tc-rim:#F8C9A8;--tc-sub:#A85A33;--tc-a:#FF922B',
+          desc: '6-1 · 6-2 · 12단원 · 1,300문항 · 쌍둥이 · 문자강의' });
+      }
+      wRows += miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-cat="common"', icon: cgIcon('concept'), title: '개념·유형 단원',
+        desc: nCommon ? nCommon + '단원 · 맞춤법·문법·문학·독해' : '이 과정에는 개념·유형 단원이 없습니다' });
+      grid.innerHTML = wRows;
+      $all('#courseGrid [data-elem]').forEach(function (b) {
+        b.addEventListener('click', function () { if (window.KorElem) window.KorElem.open(b.getAttribute('data-elem')); });
+      });
+      $all('#courseGrid [data-cat="common"]').forEach(function (b) {
+        b.addEventListener('click', function () { mini.lv = 'common'; mini.cat = 'common'; miniRender(); });
+      });
+      return;
+    }
+
+    /* ---------- 중간기말기출 · 학교 학습지 — 아직 자료가 없다 (과·사와 같은 톤의 안내) ---------- */
+    if (mini.lv === 'exam' || mini.lv === 'school') {
+      var emptyNm = mini.lv === 'exam' ? '중간기말기출' : '학교 학습지';
+      if (crumbs) crumbs.innerHTML = miniCrumb([emptyNm, mini.grade]);
+      if (cnt) cnt.textContent = '';
+      grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">' + (mini.lv === 'exam' ? '📄' : '📋') + '</div>' +
+        '<div class="ceb-t">' + (mini.lv === 'exam' ? '이 과정에는 기출이 없습니다' : '이 과정에는 학습지가 없습니다') + '</div>' +
+        '<div class="ceb-d">' + esc(s.name) + ' 자료가 들어오면 이 자리에 열립니다.</div></div>';
+      return;
+    }
+
+    /* ---------- 모의고사 — 고1·고2·고3 전용 (초등·중등 탭은 안내 + 고등 모의고사로 가는 길) ---------- */
+    if (mini.lv === 'mockNone') {
+      if (crumbs) crumbs.innerHTML = miniCrumb(['모의고사', mini.grade]);
+      if (cnt) cnt.textContent = '';
+      grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">📝</div>' +
+        '<div class="ceb-t">이 과정에는 모의고사가 없습니다</div>' +
+        '<div class="ceb-d">모의고사는 고1·고2·고3 전용이에요. 고등 탭에서 볼 수 있어요.</div></div>' +
+        miniRow({ cls: 'cg-big', ic2: 'cg-ic', attr: 'data-goto="mock"', icon: cgIcon('mock'), title: '고등 모의고사 보기',
+          desc: '고1·고2·고3 102회차 · 학평·모평·수능' });
+      $all('#courseGrid [data-goto="mock"]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          subject = 'hig'; tabRemember(subject);
+          setAccent(subjectOf(subject)); renderSubjectTabs(); renderUnits(); renderPlan();
+          mini.lv = ''; mini.cat = ''; mini.grade = '';
+          if (window.KorMock) window.KorMock.open();
+        });
+      });
+      return;
+    }
+
+    /* ---------- 교과서 · 개념·유형 · 전체 · 게임 ---------- */
     if (mini.lv === 'book' || mini.lv === 'common' || mini.lv === 'all' || mini.lv === 'game') {
-      var names = { book: '교과서 단원', common: '개념·유형 단원', all: '전체 단원', game: '게임' };
-      var list = ids;
-      if (mini.lv === 'book') list = ids.filter(function (id) { return miniBookOf(id) !== '공통'; });
-      else if (mini.lv === 'common') list = ids.filter(function (id) { return miniBookOf(id) === '공통'; });
+      var names = { book: '교과서', common: '개념·유형 단원', all: '전체 단원', game: '게임' };
+      var kindAll;
+      if (mini.lv === 'book') kindAll = bookIds;
+      else if (mini.lv === 'common') kindAll = commonIds;
+      else kindAll = allIds;
+      /* 2027-01-01 — 학년 스테퍼의 학년으로 거르되, 그 학년에 그 종류 단원이 없으면 숨기지 않고 이 과정 전체를 보여 준다 */
+      var list = (mini.lv === 'all' || mini.lv === 'game') ? kindAll : kindAll.filter(function (id) {
+        var g0 = mini.grade || miniGradeDefault(sb);
+        return miniGradeHit(String((UNITS[id] && UNITS[id].grade) || ''), g0);
+      });
+      if (!list.length) list = kindAll;
       if (crumbs) crumbs.innerHTML = miniCrumb([names[mini.lv], mini.grade]);
       if (cnt) cnt.textContent = list.length + '단원';
       if (!list.length) {
         grid.innerHTML = '<div class="catemptybox"><div class="ceb-i">' + s.mark + '</div>' +
-          '<div class="ceb-t">' + esc(names[mini.lv]) + '이 아직 없습니다</div>' +
-          '<div class="ceb-d">위 − + 로 다른 학년을 보거나, 자료가 들어오면 이 자리에 열립니다.</div></div>';
+          '<div class="ceb-t">이 과정에는 ' + esc(names[mini.lv]) + '이 없습니다</div>' +
+          '<div class="ceb-d">자료가 들어오면 이 자리에 열립니다.</div></div>';
         return;
       }
       grid.innerHTML = miniOrdered(list).map(miniUnitRow).join('');

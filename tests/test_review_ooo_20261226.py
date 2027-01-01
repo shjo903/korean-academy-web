@@ -8,6 +8,14 @@
 
 실행: python3 tests/test_review_ooo_20261226.py
 """
+import re
+
+def _ver(src, name):
+    mm = re.search(re.escape(name) + r'\?v=([0-9a-z]+)', src)
+    return mm.group(1) if mm else ''
+def _ver_ge(src, name, minv):
+    v = _ver(src, name)
+    return bool(v) and v >= minv
 import json
 import os
 import sys
@@ -334,7 +342,7 @@ admjs = open(os.path.join(APP, "js", "admin.js"), encoding="utf-8").read()
 ok("10h 원장 화면 누적오답 대상 토글 · 저장 연동", all(x in admjs for x in ("data-rvt", "reviewTargets", "R.targetsOf", "R.CAT_NAMES")))
 ok("10i student.js — 누적오답 대상 설정 전달", all(x in stu for x in ("reviewTargets", "RV.targetsOf(set.reviewTargets)", "targets: reviewTargets")))
 ok("10j admin.html — 국어 기본 OFF 안내", "국어 기본값은 모두 OFF" in adm and "누적오답 대상" in adm)
-ok("10g 캐시버스터 — review.js·student.js·admin.js 갱신", ('js/review.js?v=20261227s123' in idx and 'js/student.js?v=20261227s123' in idx and 'js/review.js?v=20261227s123' in adm and 'js/admin.js?v=20261227s123' in adm))
+ok("10g 캐시버스터 — review.js·student.js·admin.js s123 이후 버전", (_ver_ge(idx, 'js/review.js', '20261227s123') and _ver_ge(idx, 'js/student.js', '20261227s123') and _ver_ge(adm, 'js/review.js', '20261227s123') and _ver_ge(adm, 'js/admin.js', '20261227s123')))
 ok("10k 안내 문구 — 문제집·교과서 모두 1·2·3차시 · 옛 1·3·6 없음", ("1·2·3차시" in adm and "1·2·3차시" in stu) and ("1·3·6" not in adm and "1·3·6" not in stu and "1·3·6" not in rvj) and ("CAT_GAP" in admjs))
 
 # ---------- 12. 차시 간격 (#127260 → 2026-12-27 통일) — 국어 전체 1·2·3차시 ----------

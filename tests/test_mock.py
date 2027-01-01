@@ -421,6 +421,9 @@ def shot(pg, name):
 def open_mock(pg):
     pg.goto(BASE + "?demo=1", wait_until="load")
     pg.wait_for_timeout(1800)
+    # 2027-01-01 — 모의고사는 고등 전용. 초등 탭 카드는 ‘이 과정에는 모의고사가 없습니다’ 안내라 고등 탭에서 연다.
+    pg.click('#subjectTabs [data-sub="hig"]')
+    pg.wait_for_timeout(350)
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(300)
@@ -432,9 +435,27 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(1800)
     ok("[%s] 체험 홈" % label, pg.evaluate("window.KorApp.state().view") == "home")
     rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
-    ok("[%s] 홈 메뉴 차례 교과서 → 개념·유형 → 모의고사" % label,
-       len(rows) >= 3 and rows[0].startswith("📖") and "모의고사" in rows[2] and rows[1].startswith("🧠"), rows[:4])
-    ok("[%s] 모의고사 줄 설명 (고1·고2·고3 102회차)" % label, "102회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
+    ok("[%s] 홈 5카드(수학끝판왕 배치) — 문제집 → 교과서 → 모의고사 → 중간기말기출 → 학교 학습지" % label,
+       len(rows) >= 5 and rows[0].startswith("문제집|") and rows[1].startswith("교과서|") and rows[2].startswith("모의고사|") and
+       rows[3].startswith("중간기말기출|") and rows[4].startswith("학교 학습지|"), rows[:6])
+    ok("[%s] 초등 탭 모의고사 카드 — 이 과정에는 모의고사가 없습니다 (고등 전용)" % label,
+       "이 과정에는 모의고사가 없습니다" in rows[2], rows[2])
+    pg.click('#courseGrid [data-cat="mock"]')
+    pg.wait_for_timeout(400)
+    ok("[%s] 초등 탭 모의고사 카드 → 안내 + [고등 모의고사 보기] 한 줄" % label,
+       "이 과정에는 모의고사가 없습니다" in pg.inner_text("#courseGrid") and pg.query_selector('#courseGrid [data-goto="mock"]') is not None,
+       pg.inner_text("#courseGrid")[:120])
+    pg.click('#courseGrid [data-goto="mock"]')
+    pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
+    pg.wait_for_timeout(300)
+    ok("[%s] [고등 모의고사 보기] → 고등 탭으로 바뀌며 모의고사 화면 진입" % label,
+       pg.evaluate("window.KorApp.state().view") == "mock" and pg.evaluate("window.KorApp.state().subject") == "hig")
+    pg.click("#mkBack") if pg.query_selector("#mkBack") else pg.evaluate("window.KorMock.close()")
+    pg.wait_for_timeout(500)
+    pg.click('#subjectTabs [data-sub="hig"]')
+    pg.wait_for_timeout(400)
+    rows = pg.eval_on_selector_all("#courseGrid .mrow", "e=>e.map(x=>x.innerText.replace(/\\n/g,'|'))")
+    ok("[%s] 고등 탭 모의고사 카드 설명 (고1·고2·고3 102회차)" % label, "102회차" in rows[2] and "고1·고2·고3" in rows[2], rows[2])
     pg.click('#courseGrid [data-cat="mock"]')
     pg.wait_for_selector("#mkBody .mk-row", timeout=8000)
     pg.wait_for_timeout(350)
@@ -465,8 +486,8 @@ def run(pg, label, vw, vh):
     ok("[%s] 전체 풀기 → 풀이 화면 · 지문 + 발문 + 선지 5개" % label,
        pg.evaluate("window.KorMock.state().view") == "solve" and pg.query_selector(".mk-passage") is not None
        and len(pg.query_selector_all("#mkBody .mk-choice")) == 5)
-    ok("[%s] 풀 때는 선지 번호 감춤" % label,
-       pg.eval_on_selector("#mkBody .mk-choice .mk-num", "e=>e.textContent.trim()") == "")
+    ok("[%s] 선지 번호 — 앞 원형 배지 1~5 (2026-12-26 번호를 앞으로)" % label,
+       pg.eval_on_selector_all("#mkBody .mk-choice .mk-num", "e=>e.map(x=>x.textContent.trim()).join('')") == "12345")
     shot(pg, "03-solve-%s" % label)
 
     info = pg.evaluate("""()=>{var s=window.KorMock.state(); var e=window.KOR_MOCKS.find(x=>x.id===s.exam);
@@ -476,8 +497,8 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(500)
     ok("[%s] 오답 채점 → 정답 선지 초록 · 고른 선지 분홍" % label,
        pg.eval_on_selector_all("#mkBody .mk-choice.ok", "e=>e.length") == 1 and pg.eval_on_selector_all("#mkBody .mk-choice.no", "e=>e.length") == 1)
-    ok("[%s] 채점 후 선지 번호 ①~⑤ 보임" % label,
-       pg.eval_on_selector_all("#mkBody .mk-choice .mk-num", "e=>e.map(x=>x.textContent.trim()).join('')") == "①②③④⑤")
+    ok("[%s] 채점 후에도 선지 번호 1~5 그대로" % label,
+       pg.eval_on_selector_all("#mkBody .mk-choice .mk-num", "e=>e.map(x=>x.textContent.trim()).join('')") == "12345")
     ok("[%s] 해설·쌍둥이 버튼" % label, pg.query_selector("#mkExpl") is not None and pg.query_selector("#mkTwin1") is not None and pg.query_selector("#mkTwin2") is not None)
     ok("[%s] 기록이 기기에 저장됨" % label, pg.evaluate("!!JSON.parse(localStorage.getItem('kor.mock.v1')||'{}')[window.KorMock.state().exam]"))
     shot(pg, "04-graded-%s" % label)
@@ -486,8 +507,9 @@ def run(pg, label, vw, vh):
     pg.wait_for_timeout(400)
     lec = pg.evaluate("""()=>{var b=document.getElementById('mkLecBox'); var v=b.querySelector('video');
         return {shown:!b.hidden, src:v?v.getAttribute('src'):''};}""")
-    ok("[%s] EBSi 해설강의 영상 자리 열림(시작초 포함)" % label,
-       lec["shown"] and info["mp4"].split("/")[-1][:20] in lec["src"] and ("#t=%d" % info["sec"]) in lec["src"], lec)
+    ok("[%s] EBSi 해설강의 영상 자리 열림(시작초 포함 · EBSi 영상 주소)" % label,
+       lec["shown"] and "ebsi.co.kr/" in lec["src"] and info["mp4"].split("_")[-1][:12] in lec["src"] and
+       ("#t=%d" % info["sec"]) in lec["src"], lec)
     shot(pg, "05-lecture-%s" % label)
 
     pg.click("#mkTwin1")

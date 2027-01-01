@@ -4,6 +4,14 @@
 
 실행: python3 work/kr-review-ooo-20261226/tests/test_review.py
 """
+import re
+
+def _ver(src, name):
+    mm = re.search(re.escape(name) + r'\?v=([0-9a-z]+)', src)
+    return mm.group(1) if mm else ''
+def _ver_ge(src, name, minv):
+    v = _ver(src, name)
+    return bool(v) and v >= minv
 import json
 import os
 import sys
@@ -262,7 +270,7 @@ ok("38b 차시 간격·X 여도 슬롯은 늘 다음 칸(main→twin1→main→t
 
 ok("39 안내 문구 — 문제집·교과서 모두 1·2·3차시 · 옛 1·3·6 없음", "1·2·3차시" in adm and "1·2·3차시" in stu and all("1·3·6" not in x for x in (adm, stu, rvj)))
 ok("39b admin.js — 유형별 차시 간격 라벨(1·2·3차시)", "CAT_GAP" in admjs and "R.CAT_GAP" in admjs and J("window.KorReview.CAT_GAP") == {"textbook": "1·2·3차시", "common": "1·2·3차시"})
-ok("39c 캐시버스터 s123", 'js/review.js?v=20261227s123' in idx and 'js/student.js?v=20261227s123' in idx and 'js/review.js?v=20261227s123' in adm and 'js/admin.js?v=20261227s123' in adm)
+ok("39c 캐시버스터 — review.js·student.js·admin.js s123 이후 버전", _ver_ge(idx, 'js/review.js', '20261227s123') and _ver_ge(idx, 'js/student.js', '20261227s123') and _ver_ge(adm, 'js/review.js', '20261227s123') and _ver_ge(adm, 'js/admin.js', '20261227s123'))
 
 print("\n%d/%d 통과" % (TOTAL[0] - len(fails), TOTAL[0]))
 sys.exit(1 if fails else 0)

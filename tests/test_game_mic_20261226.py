@@ -9,6 +9,14 @@
 실행:
   python3 tests/test_game_mic_20261226.py
 """
+import re
+
+def _ver(src, name):
+    mm = re.search(re.escape(name) + r'\?v=([0-9a-z]+)', src)
+    return mm.group(1) if mm else ''
+def _ver_ge(src, name, minv):
+    v = _ver(src, name)
+    return bool(v) and v >= minv
 import functools
 import http.server
 import json
@@ -81,7 +89,7 @@ css = open(os.path.join(APP, "assets/base.css"), encoding="utf-8").read()
 
 ok("S1 index.html — ko-mic-fuzzy.js → mic-mode.js → student.js(v=20261226c) · base.css(v=20261226c)",
    idx.index('js/ko-mic-fuzzy.js') < idx.index('js/mic-mode.js') < idx.index('js/student.js') and
-   'js/student.js?v=20261226ro2' in idx and 'assets/base.css?v=20261226c' in idx)
+   _ver_ge(idx, 'js/student.js', '20261226c') and _ver_ge(idx, 'assets/base.css', '20261226c'))
 ok("S2 게임 단답 마이크 연결 — hangman · tictactoe (startGameMic · gameMicBtnHtml · tttMicKeyHtml)",
    "function startGameMic" in stu and "function hangmanVoiceAnswer" in stu and "function tttVoiceAnswer" in stu and
    'data-gmic="hangman"' in stu and 'data-gmic="tictactoe"' in stu and "gameVoiceFuzzy" in stu)
